@@ -33,7 +33,7 @@ async function safeEntry(file: string, directory = false) {
   try {
     const info = await NodeFSP.lstat(file);
     if (!(directory ? info.isDirectory() : info.isFile()))
-      throw new Error("Invalid research material NodePath.");
+      throw new Error("Invalid research material path.");
   } catch (error) {
     if (!isMissing(error)) throw error;
   }
@@ -46,6 +46,26 @@ async function readOptional(file: string) {
   } catch (error) {
     if (isMissing(error)) return null;
     throw error;
+  }
+}
+
+// Only the subject's own description is used. Bound reads even for a hand-edited file.
+export async function readSubjectDescription(root: string) {
+  const file = NodePath.join(root, "subject.md");
+  await safeEntry(file);
+  const handle = await NodeFSP.open(file, "r").catch((error: unknown) => {
+    if (isMissing(error)) return null;
+    throw error;
+  });
+  if (!handle) return "";
+  try {
+    const bytes = Buffer.alloc(16384);
+    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
+    return new TextDecoder()
+      .decode(bytes.subarray(0, bytesRead), { stream: bytesRead === bytes.length })
+      .trim();
+  } finally {
+    await handle.close();
   }
 }
 
@@ -110,7 +130,28 @@ export function paperLibrary(stateDir: string) {
       throw error;
     }
   }
+  async function readPage(root: string, paperId: string, page: number, start = 0, quote?: string) {
+    const paper = await linkedPaper(root, paperId);
+    if (!Number.isSafeInteger(page) || page < 1 || page > paper.pages)
+      throw new Error("Page is outside this PDF.");
+    const { text } = await extractPdf(await readOriginal(paperId), page);
+    if (quote !== undefined && (!quote.trim() || text.slice(start, start + quote.length) !== quote))
+      throw new Error("The selected passage does not match the original PDF page.");
+    if (!Number.isSafeInteger(start) || start < 0 || start > text.length)
+      throw new Error("Offset is outside this PDF page.");
+    // Include surrounding evidence for a selection. Ordinary page reads paginate from their requested offset.
+    const offset = quote === undefined ? start : Math.max(0, start - 2000);
+    const end = Math.min(text.length, offset + 12000);
+    return {
+      paper,
+      page,
+      offset,
+      text: text.slice(offset, end),
+      nextOffset: end < text.length ? end : null,
+    };
+  }
   return {
+    readPage,
     async list(root: string) {
       const papers = await links(root);
       return {
@@ -165,13 +206,13 @@ export function paperLibrary(stateDir: string) {
       return (await readOriginal(id)).toString("base64");
     },
     async save(root: string, passage: PaperPassage, comment: string) {
-      const paper = await linkedPaper(root, passage.paperId);
-      const { text } = await extractPdf(await readOriginal(paper.id), passage.page);
-      if (
-        !passage.text.trim() ||
-        text.slice(passage.start, passage.start + passage.text.length) !== passage.text
-      )
-        throw new Error("The selected passage does not match the original PDF page.");
+      const { paper } = await readPage(
+        root,
+        passage.paperId,
+        passage.page,
+        passage.start,
+        passage.text,
+      );
       const id = digest(
         JSON.stringify([paper.id, passage.page, passage.start, passage.text, comment]),
       );

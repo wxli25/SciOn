@@ -3,6 +3,9 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { expect, it } from "vite-plus/test";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
+import { paperExplanationContext } from "./PaperExplanation.ts";
 import { paperLibrary } from "./PaperLibrary.ts";
 
 it("shares an original across subjects and restores the exact note after reopening", async () => {
@@ -21,6 +24,48 @@ it("shares an original across subjects and restores the exact note after reopeni
     const paper = await lib.import(a, "Observations.pdf", pdf);
     expect(paper.pages).toBe(2);
     await expect(lib.read(b, paper.id)).rejects.toThrow("not linked");
+    await expect(lib.readPage(b, paper.id, 2)).rejects.toThrow("not linked");
+    await expect(lib.readPage(a, paper.id, 3)).rejects.toThrow("outside this PDF");
+    const page = await lib.readPage(a, paper.id, 2, 46, "Signal drift decreased.");
+    expect(page.text.indexOf("Signal drift decreased.")).toBe(0);
+    expect(page.text.lastIndexOf("Signal drift decreased.")).toBe(46);
+    expect(await lib.readPage(a, paper.id, 2, 46)).toMatchObject({
+      offset: 46,
+      text: "Signal drift decreased.",
+      nextOffset: null,
+    });
+    await NodeFSP.writeFile(NodePath.join(a, "subject.md"), "Study the drift baseline.");
+    const subject = { id: ProjectId.make("alpha"), title: "Drift", workspaceRoot: a };
+    const citation = {
+      version: 1 as const,
+      environmentId: EnvironmentId.make("test"),
+      threadId: ThreadId.make("main"),
+      paper: { projectId: subject.id, paperId: paper.id, page: 2, title: "Untrusted title" },
+      text: "Signal drift decreased.",
+      start: 46,
+      end: 69,
+      prefix: "",
+      suffix: "",
+      explainIn: "zh",
+    };
+    const context = await paperExplanationContext(state, subject, citation);
+    expect(context).toContain("in zh");
+    const materials = JSON.parse(context.split("\n").at(-1)!);
+    expect(materials).toMatchObject({
+      paper: paper.title,
+      paperId: paper.id,
+      subjectDescription: "Study the drift baseline.",
+      page: 2,
+      pageText: page.text,
+    });
+    expect(collectAssistantCitations(materials.sourceLink)[0]?.citation).toEqual({
+      ...citation,
+      explainIn: undefined,
+      paper: { ...citation.paper, title: paper.title },
+    });
+    await expect(
+      paperExplanationContext(state, { ...subject, id: ProjectId.make("beta") }, citation),
+    ).rejects.toThrow("different subject");
     expect(await lib.import(b, "Different title.pdf", pdf)).toMatchObject({ id: paper.id });
     expect(await NodeFSP.readdir(NodePath.join(state, "papers"))).toEqual([paper.id + ".pdf"]);
     expect(await NodeFSP.readdir(b)).toEqual([".scion"]);

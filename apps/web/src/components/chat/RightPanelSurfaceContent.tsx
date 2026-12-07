@@ -2,6 +2,7 @@ import { useGT } from "gt-react";
 import { ResearchPanel } from "../research/ResearchPanel";
 import type {
   AssistantCitation,
+  PaperCitation,
   EditorId,
   EnvironmentId,
   IssueTrackerKind,
@@ -78,6 +79,7 @@ export function RightPanelSurfaceContent(props: {
   /** What the diff is read under, as the Changes totals are; see `useWorkspaceRevision`. */
   readonly workspaceRevision: string | null;
   readonly getShortcutContext: () => ShortcutMatchContext;
+  readonly onExplainPaper?: ((citation: PaperCitation) => Promise<boolean>) | undefined;
   readonly onCitePaper: (citation: AssistantCitation) => boolean;
   readonly onSendAnnotation: (
     annotation: PreviewAnnotationPayload,
@@ -104,6 +106,7 @@ export function RightPanelSurfaceContent(props: {
           threadRef={threadRef}
           projectId={props.files.projectId}
           onCite={props.onCitePaper}
+          onExplain={props.onExplainPaper}
         />
       );
     case "preview":

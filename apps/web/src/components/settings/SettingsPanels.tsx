@@ -528,6 +528,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode
       ? [gt("Environment identification")]
       : []),
+    ...(settings.researchOutputLanguage !== DEFAULT_UNIFIED_SETTINGS.researchOutputLanguage
+      ? [gt("Research output language")]
+      : []),
     ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt("Language")] : []),
     ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
       ? [gt("Time format")]
@@ -715,6 +718,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth,
       effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
+      researchOutputLanguage: DEFAULT_UNIFIED_SETTINGS.researchOutputLanguage,
       language: DEFAULT_UNIFIED_SETTINGS.language,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
@@ -1172,6 +1176,40 @@ export function GeneralSettingsPanel() {
                   {m(TIMESTAMP_FORMAT_LABELS.locale)}
                 </SelectItem>
                 {SUPPORTED_LOCALES.map((locale) => (
+                  <SelectItem hideIndicator key={locale} value={locale}>
+                    {nativeLanguageName(locale)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+        <SettingsRow
+          {...setting("research-output-language")}
+          control={
+            <Select
+              value={settings.researchOutputLanguage}
+              onValueChange={(value) => {
+                if (value === "en" || value === "zh" || value === "interface")
+                  updateSettings({ researchOutputLanguage: value });
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-full sm:w-40"
+                aria-label={gt("Research output language")}
+              >
+                <SelectValue>
+                  {settings.researchOutputLanguage === "interface"
+                    ? gt("Follow interface language")
+                    : nativeLanguageName(settings.researchOutputLanguage)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem hideIndicator value="interface">
+                  {gt("Follow interface language")}
+                </SelectItem>
+                {(["en", "zh"] as const).map((locale) => (
                   <SelectItem hideIndicator key={locale} value={locale}>
                     {nativeLanguageName(locale)}
                   </SelectItem>

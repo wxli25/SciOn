@@ -17,6 +17,7 @@ import {
   expandAssistantCitationsForProvider,
   formatAssistantCitationHref,
   parseAssistantCitationHref,
+  paperExplanationSelection,
   renderAssistantCitationsAsText,
   serializeAssistantCitation,
   withAssistantCitationComment,
@@ -77,6 +78,15 @@ describe("assistant citation references", () => {
     const marker = serializeAssistantCitation(reference);
     expect(parseAssistantCitationHref(formatAssistantCitationHref(reference))).toEqual(reference);
     expect(collectAssistantCitations("Compare " + marker)[0]?.citation).toEqual(reference);
+    const explanation = { ...reference, explainIn: "zh" };
+    const href = formatAssistantCitationHref(explanation);
+    expect(paperExplanationSelection(serializeAssistantCitation(explanation))).toEqual(explanation);
+    expect(paperExplanationSelection(marker)).toBeUndefined();
+    expect(parseAssistantCitationHref(href + "&explainIn=en")).toBeNull();
+    expect(
+      parseAssistantCitationHref(href.replace("explainIn=zh", "explainIn=invalid_language")),
+    ).toBeNull();
+    expect(parseAssistantCitationHref(href.replace("end=69", "end=68"))).toBeNull();
     const expanded = expandAssistantCitationsForProvider(marker);
     expect(expanded).toContain(paper.paperId);
     expect(expanded).toContain(reference.text);

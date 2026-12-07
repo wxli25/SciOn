@@ -1,7 +1,11 @@
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
-import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
+import { paperExplanationContext } from "../research/PaperExplanation.ts";
+import {
+  paperExplanationSelection,
+  expandAssistantCitationsForProvider,
+} from "@t3tools/shared/assistantCitations";
 import {
   CommandId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
@@ -426,6 +430,7 @@ export const layer: Layer.Layer<
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const projects = yield* ProjectService.ProjectService;
+    const serverConfig = yield* ServerConfig.ServerConfig;
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
@@ -1350,13 +1355,46 @@ export const layer: Layer.Layer<
       });
       let effectiveHandoffs = handoffs;
       let resumeFellBack = false;
-      const messageText = withMessageSenderNote(
+      let messageText = withMessageSenderNote(
         providerMessage,
         projectComposerContextForProvider({
           text: providerMessage.text,
           records: providerMessage.context?.records ?? [],
         }),
       );
+      if (projection.thread.lineage.sideChat) {
+        const selected = paperExplanationSelection(providerMessage.text);
+        if (selected) {
+          const project = yield* projects.getShell(projection.thread.projectId);
+          if (
+            Option.isNone(project) ||
+            selected.threadId !== projection.thread.lineage.parentThreadId ||
+            project.value.id !== selected.paper.projectId
+          ) {
+            yield* settleStartFailure({
+              signal: "paper-explanation-source",
+              title: "Could not open the selected passage",
+              error: new Error("This passage does not belong to the current subject conversation."),
+            });
+            return;
+          }
+          const result = yield* Effect.result(
+            Effect.tryPromise({
+              try: () => paperExplanationContext(serverConfig.stateDir, project.value, selected),
+              catch: (cause) => new ProviderTurnStartError({ runId, cause }),
+            }),
+          );
+          if (result._tag === "Failure") {
+            yield* settleStartFailure({
+              signal: "paper-explanation-source",
+              title: "Could not open the selected passage",
+              error: result.failure.cause instanceof Error ? result.failure.cause : result.failure,
+            });
+            return;
+          }
+          messageText += "\n\n" + result.success;
+        }
+      }
       const slashCommand = isSlashCommandMessage(providerMessage);
       const goalDriver =
         session.driver === "codex" ||

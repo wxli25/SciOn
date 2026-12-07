@@ -1,3 +1,4 @@
+import { paperExplanationSelection } from "@t3tools/shared/assistantCitations";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
@@ -21,6 +22,7 @@ import {
   type AssistantCitation,
   type EnvironmentId,
   type MessageId,
+  type PaperCitation,
   type OrchestrationV2TurnItem,
   type RunAttemptId,
   type ServerProviderSkill,
@@ -1080,7 +1082,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
       .filter(isVisiblePendingApproval)
       .map((approval) => [approval.requestId, approval]),
   );
+  const paperSelections = new Map<RunId, PaperCitation>();
+  for (const entry of timelineEntries) {
+    if (entry.kind !== "message" || entry.message.role !== "user" || !entry.message.runId) continue;
+    const selection = paperExplanationSelection(entry.message.text);
+    if (selection) paperSelections.set(entry.message.runId, selection);
+  }
   const sharedState: TimelineRowSharedState = {
+    paperSelections,
     pendingApprovals: pendingApprovalsByRequestId,
     respondingRequestIds,
     canOperateThread,

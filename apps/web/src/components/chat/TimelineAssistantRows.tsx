@@ -5,6 +5,8 @@ import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basen
 import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
+import { formatAssistantCitationHref } from "@t3tools/shared/assistantCitations";
+import { AssistantCitationEmbed } from "./AssistantCitationChip";
 import ChatMarkdown from "../ChatMarkdown";
 import { GitForkIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
@@ -39,6 +41,15 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
       ? gt("(empty response)")
       : text;
 
+  const selection = row.message.runId && ctx.paperSelections?.get(row.message.runId);
+  // Keep the original selection reachable even when the provider omits a link from its final reply.
+  const source = selection && { ...selection, explainIn: undefined };
+  const showSource =
+    source &&
+    row.showAssistantMeta &&
+    !row.message.streaming &&
+    text.trim() &&
+    !text.includes(formatAssistantCitationHref(source));
   return (
     <>
       <div className="relative min-w-0 px-1 py-0.5">
@@ -72,6 +83,9 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
               onImageExpand={ctx.onImageExpand}
             />
           </AssistantCitationSource>
+          {showSource && (
+            <AssistantCitationEmbed citation={source} leading={false} trailing={false} />
+          )}
         </div>
         {!row.showAssistantMeta && row.projectedItem?.item.status === "interrupted" ? (
           <div className="mt-1.5 flex">

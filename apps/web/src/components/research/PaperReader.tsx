@@ -36,6 +36,7 @@ function PaperDocument({
   threadRef,
   passage,
   onCite,
+  onExplain,
 }: ReaderProps & { data: string }) {
   const gt = useGT();
   const save = useSavePaperNote();
@@ -99,6 +100,7 @@ function PaperDocument({
     };
     const result = await api.contextMenu.show(
       [
+        ...(onExplain ? [{ id: "explain", label: gt("Explain") }] : []),
         {
           id: "cite",
           label: gt("Cite", { $context: "verb, button that quotes the selected text" }),
@@ -108,6 +110,7 @@ function PaperDocument({
       { x: event.clientX, y: event.clientY },
     );
     if (!viewer.current) return;
+    if (result === "explain") await onExplain?.(source);
     if (result === "cite") onCite(source);
     if (result === "note") await save(source, "");
   };
@@ -140,6 +143,7 @@ type ReaderProps = {
   projectId: ProjectId;
   threadRef: ScopedThreadRef;
   passage?: PaperPassage | undefined;
+  onExplain?: ((citation: PaperCitation) => Promise<boolean>) | undefined;
   onCite: (cite: AssistantCitation) => boolean;
 };
 export function PaperReader(props: ReaderProps) {

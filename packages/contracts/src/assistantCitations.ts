@@ -38,8 +38,11 @@ export const MessageCitation = Schema.Struct({
 export const PaperCitation = Schema.Struct({
   ...citationFields,
   paper: PaperSource,
+  explainIn: Schema.optional(
+    Schema.String.check(Schema.isPattern(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/)),
+  ),
   messageId: Schema.optional(Schema.Never),
-});
+}).check(Schema.makeFilter(({ start, end, text }) => end === start + text.length));
 export type PaperCitation = typeof PaperCitation.Type;
 export const AssistantCitation = Schema.Union([MessageCitation, PaperCitation]).check(
   validSelection,

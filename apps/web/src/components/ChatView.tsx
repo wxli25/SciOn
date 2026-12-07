@@ -1,3 +1,5 @@
+import { getI18nSnapshot } from "../i18n/runtime";
+import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import { usePaperCitationRoute } from "./research/paperNavigation";
 import { researchWorkbench } from "~/researchWorkbench";
 import { m } from "../i18n/messages";
@@ -79,6 +81,7 @@ import {
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
   type AssistantCitation,
+  type PaperCitation,
   type ResponseContextRecord,
   type ChatFileAttachment,
   type EnvironmentId,
@@ -3115,6 +3118,18 @@ export default function ChatView(props: ChatViewProps) {
                   )
                 ? gt("Available once the thread's worktree is set up.")
                 : null;
+  const explainPaper = useStableCallback((citation: PaperCitation) => {
+    const explainIn =
+      settings.researchOutputLanguage === "interface"
+        ? getI18nSnapshot().locale
+        : settings.researchOutputLanguage;
+    const question = gt("Explain this passage.");
+    return sideChat.open({
+      text: question + "\n\n" + serializeAssistantCitation({ ...citation, explainIn }),
+      attachments: [],
+      titleSeed: question,
+    });
+  });
   const openSideChatStable = useStableCallback(() => void sideChat.open());
   const openSurfaceInMainView = useOpenSurfaceInMainView(activeThreadRef);
   const sendSideChatStable = useStableCallback(sideChat.open);
@@ -3512,6 +3527,7 @@ export default function ChatView(props: ChatViewProps) {
       workspaceRevision={workspaceRevision.revision}
       getShortcutContext={getShortcutContextStable}
       onCitePaper={citeAssistantTextStable}
+      onExplainPaper={sideChat.available && !sideChatDisabledReason ? explainPaper : undefined}
       onSendAnnotation={sendPreviewAnnotationStable}
       onCloseSurface={closeRightPanelSurface}
       sideChatParentPanel={sideChatParentPanel}

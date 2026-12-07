@@ -4,6 +4,7 @@ import {
   ASSISTANT_CITATION_MAX_ID_LENGTH,
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   AssistantCitation,
+  type PaperCitation,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -52,7 +53,10 @@ export function formatAssistantCitationHref(citation: AssistantCitation): string
     prefix: citation.prefix,
     suffix: citation.suffix,
   });
-  if (citation.paper) query.set("title", citation.paper.title);
+  if (citation.paper) {
+    query.set("title", citation.paper.title);
+    if (citation.explainIn) query.set("explainIn", citation.explainIn);
+  }
   if (citation.comment !== undefined) query.set("comment", citation.comment);
   return `${CITATION_HREF_PREFIX}${path}?${query}`;
 }
@@ -79,6 +83,8 @@ export function parseAssistantCitationHref(href: string): AssistantCitation | nu
     }
     const requiredKeys = ["text", "start", "end", "prefix", "suffix"];
     if (paper) requiredKeys.push("title");
+    const explainIn = paper ? url.searchParams.get("explainIn") : null;
+    if (explainIn !== null) requiredKeys.push("explainIn");
     const comment = url.searchParams.get("comment");
     if (
       url.searchParams.size !== requiredKeys.length + (comment === null ? 0 : 1) ||
@@ -96,6 +102,7 @@ export function parseAssistantCitationHref(href: string): AssistantCitation | nu
         threadId: decodeURIComponent(parts[1]!),
         ...(paper
           ? {
+              ...(explainIn === null ? {} : { explainIn }),
               paper: {
                 projectId: decodeURIComponent(parts[3]!),
                 paperId: parts[4],
@@ -147,6 +154,15 @@ export function collectAssistantCitations(text: string) {
     });
   }
   return citations;
+}
+
+/** The explicit reader action is encoded only on a paper citation in its opening question. */
+export function paperExplanationSelection(message: string): PaperCitation | undefined {
+  if (!message.includes("&explainIn=")) return undefined;
+  for (const { citation } of collectAssistantCitations(message)) {
+    if (citation.paper && citation.explainIn) return citation;
+  }
+  return undefined;
 }
 
 export function assistantCitationsToPlainText(prompt: string): string {

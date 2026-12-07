@@ -2,6 +2,7 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   PAPER_MAX_BYTES,
   type AssistantCitation,
+  type PaperCitation,
   type ProjectId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -43,13 +44,20 @@ type Props = {
   kind: ResearchPanelKind;
   projectId: ProjectId | undefined;
   threadRef: ScopedThreadRef;
+  onExplain?: ((citation: PaperCitation) => Promise<boolean>) | undefined;
   onCite: (citation: AssistantCitation) => boolean;
 };
 export function ResearchPanel(props: Props) {
   if (props.kind === "memory" || !props.projectId) return <EmptyPanel kind={props.kind} />;
   return <MaterialsPanel {...props} projectId={props.projectId} />;
 }
-function MaterialsPanel({ kind, projectId, threadRef, onCite }: Props & { projectId: ProjectId }) {
+function MaterialsPanel({
+  kind,
+  projectId,
+  threadRef,
+  onCite,
+  onExplain,
+}: Props & { projectId: ProjectId }) {
   const gt = useGT();
   const { environmentId } = threadRef;
   const materials = useEnvironmentQuery(
@@ -99,6 +107,7 @@ function MaterialsPanel({ kind, projectId, threadRef, onCite }: Props & { projec
         threadRef={threadRef}
         projectId={projectId}
         onCite={onCite}
+        onExplain={onExplain}
       />
     );
   const papers = materials.data?.papers ?? [];

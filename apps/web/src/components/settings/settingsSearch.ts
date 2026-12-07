@@ -798,6 +798,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "research-output-language",
+    title: msg("Research output language"),
+    to: "/settings/general",
+    searchTerms: [msg("Language")],
+  },
+  {
     id: "time-format",
     title: msg("Time format"),
     to: "/settings/general",
