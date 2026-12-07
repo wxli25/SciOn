@@ -19,7 +19,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { FxSettings } from "../settings.ts";
-import { FxDriver } from "./driver.ts";
+import { FxDriver } from "../server.ts";
 
 const homeRelativeSettings = Schema.decodeSync(FxSettings)({ binaryPath: "~/.local/bin/fx" });
 

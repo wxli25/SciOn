@@ -22,6 +22,24 @@ export const isProviderDriverKind = Schema.is(ProviderDriverKind);
 export const ProviderInstanceId = slugSchema.pipe(Schema.brand("ProviderInstanceId"));
 export type ProviderInstanceId = typeof ProviderInstanceId.Type;
 
+/** Agents offered for SciOn conversations. Other driver IDs remain decodable in saved history. */
+export const SCION_AGENT_DRIVERS: ReadonlyArray<ProviderDriverKind> = [
+  ProviderDriverKind.make("codex"),
+  ProviderDriverKind.make("claudeAgent"),
+];
+export const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
+
+export function isScionAgentInstance(
+  driver: ProviderDriverKind,
+  instanceId: string,
+  allowDevReplay: boolean,
+): boolean {
+  return (
+    SCION_AGENT_DRIVERS.includes(driver) ||
+    (allowDevReplay && driver === "acpRegistry" && instanceId === DEV_REPLAY_INSTANCE_ID)
+  );
+}
+
 export const ProviderInstanceEnvironmentVariableName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(ENVIRONMENT_VARIABLE_NAME_MAX_CHARS),
   Schema.isPattern(ENVIRONMENT_VARIABLE_NAME_PATTERN),

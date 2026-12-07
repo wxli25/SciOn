@@ -758,21 +758,24 @@ it("keeps an import opt-out on the page when storage cannot save it", async () =
 
 it("opens the list of agents to add once the checks find none, even after a wrong first status", async () => {
   using _now = setup();
-  const pi = {
+  const legacy = {
     ...readyClaude,
     instanceId: ProviderInstanceId.make("pi"),
     driver: ProviderDriverKind.make("pi"),
+    displayName: "Legacy Pi",
   };
-  // Pi's first status says installed before its check runs.
   appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, [
-    { ...pi, status: "warning", auth: { status: "unknown" } },
+    legacy,
+    { ...readyClaude, status: "warning", auth: { status: "unknown" } },
   ]);
   await using _screen = await mountWelcome();
   await act(async () =>
     appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, [
-      { ...pi, installed: false, status: "error", auth: { status: "unknown" } },
+      legacy,
+      { ...readyClaude, installed: false, status: "error", auth: { status: "unknown" } },
     ]),
   );
+  expect(pageText()).not.toContain("Legacy Pi");
   const fold = () =>
     [...document.querySelectorAll("button")].find((element) =>
       element.textContent?.startsWith("Set up an agent"),
@@ -782,7 +785,7 @@ it("opens the list of agents to add once the checks find none, even after a wron
   // Turning an agent on starts a new check; the open list stays where the user is working.
   await act(async () =>
     appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, [
-      { ...pi, installed: false, status: "warning", auth: { status: "unknown" } },
+      { ...readyClaude, installed: false, status: "warning", auth: { status: "unknown" } },
     ]),
   );
   expect(fold()?.getAttribute("aria-expanded")).toBe("true");

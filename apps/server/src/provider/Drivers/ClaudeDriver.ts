@@ -97,7 +97,7 @@ export type ClaudeDriverEnv =
 export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.Path> = {
   driverKind: DRIVER_KIND,
   metadata: {
-    displayName: "Claude",
+    displayName: "Claude Code",
     supportsMultipleInstances: true,
   },
   configSchema: ClaudeSettings,

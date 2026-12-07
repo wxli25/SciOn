@@ -13,6 +13,7 @@ import {
   deriveProviderInstanceEntries,
   getDefaultProviderInstanceModel,
   isProviderInstancePickerReady,
+  providerInstanceEntriesFor,
   resolveDefaultProviderModelSelection,
   resolveSelectableProviderInstance,
   shouldShowInstanceBadge,
@@ -56,6 +57,26 @@ const model = (slug: string, isCustom = false, isDefault = false) => ({
   isCustom,
   ...(isDefault ? { isDefault: true } : {}),
   capabilities: {},
+});
+
+it("omits an enabled legacy agent advertised by a connected environment from the subject picker", () => {
+  const legacy = provider({ provider: ProviderDriverKind.make("cursor"), instanceId: "oldCursor" });
+  const claude = provider({
+    provider: ProviderDriverKind.make("claudeAgent"),
+    instanceId: "labClaude",
+  });
+  const providers = [legacy, claude];
+  const entries = providerInstanceEntriesFor(
+    providers,
+    {
+      providerInstances: Object.fromEntries(
+        providers.map(({ instanceId, driver }) => [instanceId, { driver, enabled: true }]),
+      ),
+      projectSettingsOverrides: {},
+    },
+    null,
+  );
+  expect(entries.map((entry) => entry.instanceId)).toEqual([claude.instanceId]);
 });
 
 describe("isProviderInstancePickerReady", () => {

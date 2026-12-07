@@ -1,6 +1,7 @@
 import { pipe } from "effect/Function";
 import {
   DEFAULT_MODEL_BY_PROVIDER,
+  isScionAgentInstance,
   defaultInstanceIdForDriver,
   resolveProjectProviderInstanceEnabled,
   type ModelSelection,
@@ -193,7 +194,9 @@ export function providerInstanceEntriesFor(
   projectId: ProjectId | null,
 ): ReadonlyArray<ProviderInstanceEntry> {
   return pipe(
-    deriveProviderInstanceEntries(providers),
+    deriveProviderInstanceEntries(
+      providers.filter((p) => isScionAgentInstance(p.driver, p.instanceId, import.meta.env.DEV)),
+    ),
     (entries) => applyProviderInstanceSettings(entries, settings, projectId),
     sortProviderInstanceEntries,
   );

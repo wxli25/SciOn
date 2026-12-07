@@ -1,11 +1,11 @@
 import {
   CommandId,
-  DEFAULT_MODEL,
+  DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   type ModelSelection,
   OrchestrationDispatchCommandError,
   type ProjectId,
-  ProviderInstanceId,
+  resolveProjectProviderInstanceEnabled,
   ThreadId,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { ThreadLaunchService } from "../orchestration-v2/ThreadLaunchService.ts";
+import { ProviderInstanceRegistry } from "../provider/ProviderInstanceRegistry.ts";
 import { ProjectService } from "../project/ProjectService.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 
@@ -22,6 +23,7 @@ export const makeOpenSubject = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
   const projects = yield* ProjectService;
+  const registry = yield* ProviderInstanceRegistry;
   const launches = yield* ThreadLaunchService;
   const settings = yield* ServerSettingsService;
 
@@ -66,21 +68,48 @@ export const makeOpenSubject = Effect.gen(function* () {
       if (create) {
         // The assignment commits before launch. Both IDs are reused if the process or
         // socket stops between the two writes, and the orchestrator deduplicates the command.
+        const machineSettings = yield* settings.getSettings;
         const defaults = resolveProjectSettings(
-          yield* settings.getSettings,
+          machineSettings,
           input.projectId,
           project.value,
         ).settings;
+        const enabled = (yield* registry.listInstances).filter((instance) =>
+          resolveProjectProviderInstanceEnabled(
+            machineSettings,
+            input.projectId,
+            instance.instanceId,
+          ),
+        );
+        // A saved default can refer to an agent that this version no longer offers.
+        let modelSelection = [defaults.defaultModelSelection, input.preferredModel].find(
+          (selection) =>
+            selection != null &&
+            enabled.some((instance) => instance.instanceId === selection.instanceId),
+        );
+        if (!modelSelection) {
+          const first = enabled[0];
+          if (!first)
+            return yield* new OrchestrationDispatchCommandError({
+              message: "No providers available",
+            });
+          const { models } = yield* first.snapshot.getSnapshot;
+          const model =
+            models.find((entry) => entry.isDefault)?.slug ??
+            models[0]?.slug ??
+            DEFAULT_MODEL_BY_PROVIDER[first.driverKind];
+          if (!model)
+            return yield* new OrchestrationDispatchCommandError({
+              message: "No providers available",
+            });
+          modelSelection = { instanceId: first.instanceId, model };
+        }
         yield* launches.launch({
           commandId: CommandId.make(`subject-main:${threadId}`),
           threadId,
           projectId: input.projectId,
           title: project.value.title,
-          modelSelection: defaults.defaultModelSelection ??
-            input.preferredModel ?? {
-              instanceId: ProviderInstanceId.make("codex"),
-              model: DEFAULT_MODEL,
-            },
+          modelSelection,
           runtimeMode: defaults.defaultRuntimeMode,
           interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
           workspaceStrategy: { type: "root" },

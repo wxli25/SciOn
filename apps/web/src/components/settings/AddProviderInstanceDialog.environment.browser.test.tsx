@@ -86,6 +86,7 @@ vi.mock(import("./ProviderWizardAuthenticationStep"), async (original) => ({
   ),
 }));
 
+import { providerClients } from "./providerDriverMeta";
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 
 const remoteEnvironmentId = EnvironmentId.make("remote-device");
@@ -98,9 +99,10 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-const dialog = () => (
+const dialog = (includeUpstreamDrivers = false) => (
   <AddProviderInstanceDialog
     open
+    {...(includeUpstreamDrivers ? { definitions: providerClients.definitions } : {})}
     environmentId={remoteEnvironmentId}
     environmentLabel="Remote device"
     onOpenChange={actions.onOpenChange}
@@ -172,7 +174,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
 
   it("includes the explicitly added default accent color when creating a provider", async () => {
     setup();
-    await using _screen = await render(dialog());
+    await using _screen = await render(dialog(true));
     await click("Show more");
     await click("Use Kilo Code");
     await act(async () =>
@@ -190,9 +192,18 @@ describe("AddProviderInstanceDialog environment routing", () => {
     });
   });
 
-  it("keeps fx and the ACP Registry under Show more", async () => {
+  it("offers the two SciOn agent drivers", async () => {
     setup();
     await using _screen = await render(dialog());
+    expect(radio("Codex")).toBeDefined();
+    expect(radio("Claude Code")).toBeDefined();
+    expect(document.querySelectorAll('[role="radio"]')).toHaveLength(2);
+    expect(document.body.textContent).not.toContain("Show more");
+  });
+
+  it("keeps fx and the ACP Registry under Show more", async () => {
+    setup();
+    await using _screen = await render(dialog(true));
     expect(radio("Codex")).toBeDefined();
     expect(radio("fx")).toBeUndefined();
     expect(document.body.textContent).not.toContain("Use Kilo Code");
@@ -214,7 +225,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     setup();
     const mutation = deferred<{ readonly _tag: "Success"; readonly value: unknown }>();
     settingsHooks.mutate.mockReturnValueOnce(mutation.promise);
-    await using _screen = await render(dialog());
+    await using _screen = await render(dialog(true));
     await click("Show more");
     await click("Use Kilo Code");
 
@@ -246,7 +257,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
 
   it("creates a local command in the selected environment without a sign-in step", async () => {
     setup();
-    await using _screen = await render(dialog());
+    await using _screen = await render(dialog(true));
     await click("Show more");
     await click("Use local command");
     await click("Next");
@@ -325,7 +336,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     setup();
     const mutation = deferred<{ readonly _tag: "Success"; readonly value: unknown }>();
     settingsHooks.mutate.mockReturnValueOnce(mutation.promise);
-    await using _screen = await render(dialog());
+    await using _screen = await render(dialog(true));
     await click("Show more");
     await click("Use Kilo Code");
 

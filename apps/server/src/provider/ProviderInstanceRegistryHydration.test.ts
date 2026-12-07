@@ -1,5 +1,6 @@
 import {
   DEFAULT_SERVER_SETTINGS,
+  DEV_REPLAY_INSTANCE_ID,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -23,7 +24,6 @@ import * as ServerConfig from "../config.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import {
-  DEV_REPLAY_INSTANCE_ID,
   deriveProviderInstanceConfigMap,
   layerSettingsWatcher,
   providerHostLayer,
@@ -40,6 +40,32 @@ function settingsWith(overrides: Partial<ServerSettings>): ServerSettings {
 }
 
 describe("deriveProviderInstanceConfigMap", () => {
+  it("only restores SciOn agents and admits the recorded instance in development", () => {
+    const settings = settingsWith({
+      providerInstances: {
+        [ProviderInstanceId.make("oldAgent")]: {
+          driver: ProviderDriverKind.make("cursor"),
+          enabled: true,
+        },
+        [ProviderInstanceId.make("labClaude")]: { driver: ProviderDriverKind.make("claudeAgent") },
+        [ProviderInstanceId.make("anotherAcp")]: { driver: ProviderDriverKind.make("acpRegistry") },
+        [DEV_REPLAY_INSTANCE_ID]: { driver: ProviderDriverKind.make("acpRegistry") },
+      },
+    });
+    expect(Object.keys(deriveProviderInstanceConfigMap(settings)).sort()).toEqual([
+      "claudeAgent",
+      "codex",
+      "labClaude",
+    ]);
+    expect(Object.keys(deriveProviderInstanceConfigMap(settings, true)).sort()).toEqual([
+      "claudeAgent",
+      "codex",
+      "devReplay",
+      "labClaude",
+    ]);
+    expect(settings.providerInstances[ProviderInstanceId.make("oldAgent")]).toBeDefined();
+  });
+
   it("turns a machine-disabled instance on when a project enables it", () => {
     const settings = settingsWith({
       providerInstances: {

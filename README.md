@@ -19,6 +19,8 @@ vp run build:desktop
 vp run scenarios scenarios/subject-main-thread.e2e.ts scenarios/subject-restart.e2e.ts --target web --video off --retries 0
 ```
 
+**验收通用对话**　在独立 Windows 测试账户的设置中连接 Codex 和 Claude Code。打开一个课题，用第一家发送一份测试附件，让它读取附件并把一句结论写入课题的 `outputs/`。在同一输入框切换到另一家，追问刚才的结论并让它读回文件。核对旧消息、回复和磁盘文件，测试停止生成、模型与权限选择，再退出重开课题。正式设置和输入框应只显示这两种 agent。源码开发模式额外提供 Replay (dev)，可离线复验界面和对话流程。
+
 **验收右栏**　在课题对话中打开右侧面板，选择「论文」，再用加号打开「摘记」和「记忆」。切换标签、关闭其中一个，再收起整个右栏，输入框里的草稿应当保留。仓库根目录可运行 `vp run scenarios scenarios/research-panel-tabs.e2e.ts --target web --video off --retries 0` 复验中英文交互。
 
 Windows 免安装预览使用下列 PowerShell 命令构建。在独立测试账户里运行输出目录中的 `Start-SciOn.cmd`。启动器将窗口配置和服务数据放在该账户的 `%LOCALAPPDATA%\SciOn-Preview` 下。

@@ -1,6 +1,7 @@
 import {
   AntigravitySettings,
   ClaudeSettings,
+  SCION_AGENT_DRIVERS,
   CodexSettings,
   isProviderDriverKind,
   ProviderDriverKind,
@@ -50,7 +51,7 @@ export const providerClients = makeProviderClientRegistry([
   },
   {
     driverKind: ProviderDriverKind.make("claudeAgent"),
-    label: "Claude",
+    label: "Claude Code",
     modelFamilies: ["Claude "],
     acpRegistryAgentIds: ["claude-acp"],
     settingsSchema: ClaudeSettings,
@@ -70,6 +71,11 @@ export const providerClients = makeProviderClientRegistry([
   piClient,
   acpRegistryClient,
 ]);
+
+// Keep the full metadata registry for rendering older messages and model names.
+export const scionProviderClients = providerClients.definitions.filter((definition) =>
+  SCION_AGENT_DRIVERS.includes(definition.driverKind),
+);
 
 export function getProviderClient(driver: string | null | undefined) {
   return isProviderDriverKind(driver) ? providerClients.get(driver) : undefined;

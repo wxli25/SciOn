@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
   DEFAULT_UNIFIED_SETTINGS,
+  DEV_REPLAY_INSTANCE_ID,
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -385,7 +386,7 @@ describe("EnvironmentProviderSettings routing", () => {
 
   it("routes explicit ACP browser authentication consent to the selected environment", async () => {
     await setup();
-    const instanceId = ProviderInstanceId.make("acpRegistry_antigravity");
+    const instanceId = DEV_REPLAY_INSTANCE_ID;
     const action = {
       elicitationId: "google-login-1",
       url: "https://accounts.google.com/login",
@@ -397,7 +398,7 @@ describe("EnvironmentProviderSettings routing", () => {
         [instanceId]: {
           driver: ProviderDriverKind.make("acpRegistry"),
           enabled: true,
-          config: { agentId: "antigravity" },
+          config: { source: "local", commandPath: "node" },
         },
       },
     };
@@ -473,7 +474,7 @@ describe("EnvironmentProviderSettings provider list", () => {
     await setup();
     await setProviders([provider()]);
     await using _screen = await render(panel());
-    const select = page.getByRole("button", { name: "Select Claude" });
+    const select = page.getByRole("button", { name: "Select Claude Code" });
     await expect.element(select).toHaveAttribute("aria-pressed", "false");
     const row = page.elementLocator(select.element().closest('[data-slot="settings-row"]')!);
 
@@ -542,7 +543,7 @@ describe("EnvironmentProviderSettings instance removal", () => {
     );
   });
 
-  it("warns that resetting an enabled default-off provider turns it off", async () => {
+  it("keeps legacy providers out of the list and handles their saved deep links", async () => {
     await setup();
     const antigravityId = ProviderInstanceId.make("antigravity");
     const antigravity = ProviderDriverKind.make("antigravity");
@@ -558,14 +559,14 @@ describe("EnvironmentProviderSettings instance removal", () => {
     };
     await setProviders([{ ...provider(), instanceId: antigravityId, driver: antigravity }]);
     await using _screen = await render(panel({ targetInstanceId: antigravityId }));
-    await userEvent.click(page.getByRole("button", { name: /^Reset .* provider settings/ }));
-
-    expect(state.confirm).toHaveBeenCalledWith(
-      expect.stringContaining("It will also be turned off."),
-      {
-        variant: "destructive",
-      },
-    );
+    await expect
+      .element(page.getByText("This provider instance is no longer available on this device."))
+      .toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Select Codex" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Select Claude Code" })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: /Select Antigravity/i }))
+      .not.toBeInTheDocument();
     expect(state.mutateProviderInstance).not.toHaveBeenCalled();
   });
 

@@ -30,6 +30,12 @@ test(
       return runPromise(
         Effect.gen(function* () {
           const client = yield* rpcClient(home, host);
+          const { providers } = yield* client["server.getConfig"]({});
+          expect(providers.map((provider) => provider.instanceId).sort()).toEqual([
+            "claudeAgent",
+            "codex",
+            "devReplay",
+          ]);
           const alpha = yield* client["projects.createNew"]({ name: "Alpha", plainFolder: true });
           const beta = yield* client["projects.createNew"]({ name: "Beta", plainFolder: true });
           const pending = yield* client["projects.createNew"]({
@@ -49,11 +55,24 @@ test(
           const open = (projectId: typeof alpha.projectId) =>
             client["projects.openSubject"]({ projectId, preferredModel: modelSelection });
           expect((yield* open(alpha.projectId)).threadId).toBe(first.threadId);
+          // A saved default from an older installation must not strand new subjects.
+          yield* client["server.updateSettings"]({
+            patch: {
+              defaultModelSelection: {
+                instanceId: ProviderInstanceId.make("cursor"),
+                model: "old-model",
+              },
+            },
+          });
           const simultaneous = yield* Effect.all(
             Array.from({ length: 5 }, () => open(beta.projectId)),
             { concurrency: "unbounded" },
           );
           expect(new Set(simultaneous.map((entry) => entry.threadId)).size).toBe(1);
+          const betaHistory = yield* client["orchestration.getThreadProjection"]({
+            threadId: simultaneous[0]!.threadId,
+          });
+          expect(betaHistory.thread.modelSelection).toEqual(modelSelection);
           return {
             alpha,
             beta,
@@ -98,6 +117,28 @@ test(
       );
     } finally {
       await restarted.stop();
+    }
+    // Reopening the same profile outside development must not start its saved replay agent.
+    const production = startSecondServer(undefined, home);
+    try {
+      const { host } = await production.ready;
+      await runPromise(
+        Effect.gen(function* () {
+          const client = yield* rpcClient(home, host);
+          const { providers } = yield* client["server.getConfig"]({});
+          expect(providers.map((provider) => provider.instanceId).sort()).toEqual([
+            "claudeAgent",
+            "codex",
+          ]);
+          const reopened = yield* client["projects.openSubject"]({
+            projectId: state.alpha.projectId,
+            preferredModel: null,
+          });
+          expect(reopened.threadId).toBe(state.alphaThread);
+        }).pipe(Effect.scoped),
+      );
+    } finally {
+      await production.stop();
     }
     using db = new NodeSqlite.DatabaseSync(dbPath, { readOnly: true });
     for (const project of [state.alpha, state.beta, state.pending]) {

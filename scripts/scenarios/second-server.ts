@@ -19,7 +19,7 @@ export const SECOND_HOME = `${T3_HOME}-second-environment`;
 /** A second server on its own T3 home, running until interrupted. `--dev-url` admits the web
  * origin through CORS and registers the replay agent; `paired` gets the Add environment input. */
 const runSecondServer = Effect.fn("scenario.secondServer")(function* (
-  devUrl: string,
+  devUrl: string | undefined,
   existingHome: string | undefined,
   paired: (target: { readonly host: string; readonly token: string }) => void,
 ) {
@@ -43,8 +43,7 @@ const runSecondServer = Effect.fn("scenario.secondServer")(function* (
       String(port),
       "--base-dir",
       home,
-      "--dev-url",
-      devUrl,
+      ...(devUrl === undefined ? [] : ["--dev-url", devUrl]),
     ],
     env: {
       PATH: `${path.join(home, "bin")}${delimiter}${hostEnvironment.PATH ?? ""}`,
@@ -72,7 +71,7 @@ const runSecondServer = Effect.fn("scenario.secondServer")(function* (
 });
 
 /** Starts the second server for the web app at `devUrl`. `ready` settles with its pairing input. */
-export function startSecondServer(devUrl: string, existingHome?: string) {
+export function startSecondServer(devUrl: string | undefined, existingHome?: string) {
   const pairing = Promise.withResolvers<{ readonly host: string; readonly token: string }>();
   const server = Effect.runFork(
     runSecondServer(devUrl, existingHome, pairing.resolve).pipe(

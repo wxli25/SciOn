@@ -1,5 +1,7 @@
 import {
   defaultInstanceIdForDriver,
+  DEV_REPLAY_INSTANCE_ID,
+  isScionAgentInstance,
   ProviderDriverKind,
   ProviderInstanceId,
   providerInstanceConfigEnabledFlag,
@@ -26,6 +28,10 @@ import { BUILT_IN_DRIVERS, type BuiltInDriversEnv } from "./builtInDrivers.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import * as ProviderOrchestrationAdapterInfrastructure from "./ProviderOrchestrationAdapterInfrastructure.ts";
+import {
+  AcpRegistryDriver,
+  type AcpRegistryDriverEnv,
+} from "@t3tools/provider-acp-registry/server";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
 import * as ProviderHostLive from "./ProviderHostLive.ts";
 import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -35,7 +41,7 @@ import type * as PortScanner from "../preview/PortScanner.ts";
 
 type ProviderInstanceRegistryHydrationEnv =
   | Exclude<
-      BuiltInDriversEnv,
+      BuiltInDriversEnv | AcpRegistryDriverEnv,
       | ProviderOrchestrationAdapterInfrastructure.ProviderOrchestrationAdapterInfrastructure
       | AcpRegistrySupport.AcpRegistryCatalog
       | ProviderHost.ProviderHost
@@ -54,8 +60,13 @@ type ProviderInstanceRegistryHydrationEnv =
 
 export const deriveProviderInstanceConfigMap = (
   settings: ServerSettings,
+  allowDevReplay = false,
 ): ProviderInstanceConfigMap => {
-  const merged: Record<string, ProviderInstanceConfig> = { ...settings.providerInstances };
+  const merged: Record<string, ProviderInstanceConfig> = Object.fromEntries(
+    Object.entries(settings.providerInstances).filter(([id, instance]) =>
+      isScionAgentInstance(instance.driver, id, allowDevReplay),
+    ),
+  );
 
   for (const driver of BUILT_IN_DRIVERS) {
     if (driver.metadata.hasDefaultInstance === false) continue;
@@ -86,8 +97,6 @@ export const deriveProviderInstanceConfigMap = (
   return merged as ProviderInstanceConfigMap;
 };
 
-export const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
-
 /**
  * Dev servers run from source keep a free ACP agent that replays recorded turns, so UI checks
  * need no paid model. Bundled servers, such as desktop dev, have no agent script and skip it.
@@ -96,22 +105,24 @@ export const seedDevReplayInstance = Effect.fn(
   "ProviderInstanceRegistryHydration.seedDevReplayInstance",
 )(function* () {
   const config = yield* ServerConfig.ServerConfig;
-  if (config.devUrl === undefined) return;
+  if (config.devUrl === undefined) return false;
   const path = yield* Path.Path;
   const agentPath = yield* path.fromFileUrl(
     new URL("../../scripts/dev-replay-agent.ts", import.meta.url),
   );
-  if (!(yield* (yield* FileSystem.FileSystem).exists(agentPath))) return;
+  if (!(yield* (yield* FileSystem.FileSystem).exists(agentPath))) return false;
   const commandPath = yield* HostProcess.ExecutablePath;
   const serverSettings = yield* Settings.ServerSettingsService;
   const existing = (yield* serverSettings.getSettings).providerInstances[DEV_REPLAY_INSTANCE_ID];
   const existingConfig = existing?.config as Record<string, unknown> | undefined;
   // Rewritten only when stale: the node and checkout paths can move.
   if (
-    existingConfig?.commandPath === commandPath &&
+    existing?.driver === "acpRegistry" &&
+    existingConfig?.source === "local" &&
+    existingConfig.commandPath === commandPath &&
     (existingConfig.commandArgs as ReadonlyArray<unknown> | undefined)?.[0] === agentPath
   ) {
-    return;
+    return true;
   }
   // Keeps user edits, such as turning the provider off.
   const instance: ProviderInstanceConfig = {
@@ -125,6 +136,7 @@ export const seedDevReplayInstance = Effect.fn(
     instanceId: DEV_REPLAY_INSTANCE_ID,
     instance,
   });
+  return true;
 });
 
 // A label is display-only, so only kind and config can change what a vault returns.
@@ -138,6 +150,7 @@ export const layerSettingsWatcher = (
   settingsChanges: Stream.Stream<ServerSettings>,
   // The settings the registry was built from: a change queued during startup differs from these.
   initialSettings: ServerSettings | undefined,
+  allowDevReplay = false,
 ) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
@@ -151,7 +164,7 @@ export const layerSettingsWatcher = (
           serverSettings.getSettings.pipe(
             Effect.flatMap((current) =>
               Effect.gen(function* () {
-                yield* mutator.reconcile(deriveProviderInstanceConfigMap(current));
+                yield* mutator.reconcile(deriveProviderInstanceConfigMap(current, allowDevReplay));
                 // Reconcile leaves instances parked on an unreadable secret alone,
                 // and a corrected secret provider is what can make them readable.
                 const next = vaultConfigs(current);
@@ -179,8 +192,10 @@ export const layer: Layer.Layer<
 > = Layer.unwrap(
   Effect.gen(function* () {
     const serverSettings = yield* Settings.ServerSettingsService;
-    yield* seedDevReplayInstance().pipe(
-      Effect.catchCause((cause) => Effect.logWarning("Dev replay agent unavailable", cause)),
+    const allowDevReplay = yield* seedDevReplayInstance().pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Dev replay agent unavailable", cause).pipe(Effect.as(false)),
+      ),
     );
     // Subscribe before the seed read so saves during registry construction are queued.
     const settingsChanges = yield* serverSettings.subscribeChanges;
@@ -190,7 +205,7 @@ export const layer: Layer.Layer<
     const initialConfigMap =
       initialSettings === undefined
         ? ({} as ProviderInstanceConfigMap)
-        : deriveProviderInstanceConfigMap(initialSettings);
+        : deriveProviderInstanceConfigMap(initialSettings, allowDevReplay);
 
     // Drivers launch from the host environment, minus launch overrides a policy ignores.
     const hostEnvironment = ManagedProviders.providerHostEnvironment(
@@ -199,8 +214,8 @@ export const layer: Layer.Layer<
     );
     // Instances of drivers the policy leaves out stay listed, as unavailable, so their threads
     // explain why instead of losing their provider.
-    const layerMutable = ProviderInstanceRegistry.layer({
-      drivers: BUILT_IN_DRIVERS,
+    const layerMutable = ProviderInstanceRegistry.layer<BuiltInDriversEnv | AcpRegistryDriverEnv>({
+      drivers: allowDevReplay ? [...BUILT_IN_DRIVERS, AcpRegistryDriver] : BUILT_IN_DRIVERS,
       configMap: initialConfigMap,
       blockedReason: (driver) =>
         ManagedProviders.disallowedDriverReason(serverSettings.managedPolicy, driver),
@@ -212,7 +227,7 @@ export const layer: Layer.Layer<
       Layer.provide(SecretResolver.layer),
     );
 
-    return layerSettingsWatcher(settingsChanges, initialSettings).pipe(
+    return layerSettingsWatcher(settingsChanges, initialSettings, allowDevReplay).pipe(
       Layer.provideMerge(layerMutable),
     );
   }),
