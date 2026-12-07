@@ -7,6 +7,7 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as OrchestrationCommandReceipts from "../persistence/OrchestrationCommandReceipts.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
+import * as SubjectContext from "../research/SubjectContext.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as McpAppRequests from "../mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "../mcpApps/McpSignIn.ts";
@@ -173,6 +174,7 @@ const layerRunExecutionServiceProvided = RunExecutionService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
       McpAppModelContext.layer,
+      SubjectContext.layer,
       PreviewAgentActivity.layer,
       layerCheckpointServiceProvided,
       layerEventSink,
@@ -207,6 +209,7 @@ const layerProviderTurnControlServiceProvided = ProviderTurnControlService.layer
     Layer.mergeAll(
       layerEventSink,
       McpAppModelContext.layer,
+      SubjectContext.layer,
       ProjectionStore.layer,
       layerProviderSessionManagerProvided,
     ),

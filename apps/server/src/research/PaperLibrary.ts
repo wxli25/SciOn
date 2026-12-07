@@ -4,6 +4,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import {
   PAPER_MAX_BYTES,
+  SUBJECT_DESCRIPTION_MAX_LENGTH,
   ResearchPaper,
   ResearchNote,
   type PaperPassage,
@@ -49,6 +50,8 @@ async function readOptional(file: string) {
   }
 }
 
+const DESCRIPTION_BYTES = SUBJECT_DESCRIPTION_MAX_LENGTH;
+
 // Only the subject's own description is used. Bound reads even for a hand-edited file.
 export async function readSubjectDescription(root: string) {
   const file = NodePath.join(root, "subject.md");
@@ -59,7 +62,7 @@ export async function readSubjectDescription(root: string) {
   });
   if (!handle) return "";
   try {
-    const bytes = Buffer.alloc(16384);
+    const bytes = Buffer.alloc(DESCRIPTION_BYTES);
     const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
     return new TextDecoder()
       .decode(bytes.subarray(0, bytesRead), { stream: bytesRead === bytes.length })
@@ -67,6 +70,27 @@ export async function readSubjectDescription(root: string) {
   } finally {
     await handle.close();
   }
+}
+
+/** Replaces subject.md with the text edited in the Memory panel. */
+export function writeSubjectDescription(root: string, description: string, previous: string) {
+  const file = NodePath.join(root, "subject.md");
+  return serialize(root, async () => {
+    // The panel shows a bounded read; saving over a longer file would cut its end off.
+    const info = await NodeFSP.stat(file).catch((error: unknown) => {
+      if (isMissing(error)) return null;
+      throw error;
+    });
+    if (info && info.size > DESCRIPTION_BYTES)
+      throw new Error("subject.md is too long to edit here. Edit the file itself.");
+    if ((await readSubjectDescription(root)) !== previous.trim())
+      throw new Error("subject.md has changed since it was opened here. Save again to replace it.");
+    const text = description.trim();
+    if (Buffer.byteLength(text) >= DESCRIPTION_BYTES)
+      throw new Error("The subject description is too long to save here.");
+    await atomicWrite(file, text ? text + "\n" : "");
+    return text;
+  });
 }
 
 async function atomicWrite(file: string, data: Buffer | string) {

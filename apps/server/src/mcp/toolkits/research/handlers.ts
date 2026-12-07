@@ -2,8 +2,10 @@ import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../../../config.ts";
 import * as Projects from "../../../project/ProjectService.ts";
+import { subjectMemory } from "../../../research/MemoryService.ts";
 import { noteCatalog } from "../../../research/NoteCatalog.ts";
 import { paperLibrary } from "../../../research/PaperLibrary.ts";
 import * as Access from "../../McpToolAccess.ts";
@@ -97,6 +99,23 @@ export const layer = Access.toLayer(ResearchToolkit, {
           suffix: "",
         }),
       };
+    }),
+  ),
+  research_remember: Access.actsAsCaller(({ text, id }) =>
+    Effect.gen(function* () {
+      const { source } = yield* callerSubject;
+      const memory = yield* subjectMemory(yield* SqlClient.SqlClient)
+        .save({ projectId: source.projectId, id, text })
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new OrchestratorMcpFailure({
+                code: cause.cause === undefined ? "invalid_request" : "orchestration_error",
+                message: cause.message,
+              }),
+          ),
+        );
+      return { memory };
     }),
   ),
 });

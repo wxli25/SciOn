@@ -1,5 +1,10 @@
 import type { ProjectId } from "@t3tools/contracts";
-import { paperLibrary } from "./research/PaperLibrary.ts";
+import { subjectMemory } from "./research/MemoryService.ts";
+import {
+  paperLibrary,
+  readSubjectDescription,
+  writeSubjectDescription,
+} from "./research/PaperLibrary.ts";
 import {
   AgentToolsListError,
   GitCommandError,
@@ -1619,6 +1624,7 @@ export const layerWsRpc = (
       const npmRelease = yield* NpmRelease.NpmRelease;
       const config = yield* ServerConfig.ServerConfig;
       const papers = paperLibrary(config.stateDir);
+      const memory = subjectMemory(sql);
       const materialError = (cause: unknown) =>
         new OrchestrationDispatchCommandError({
           message: cause instanceof Error ? cause.message : "Could not access subject materials.",
@@ -3230,6 +3236,24 @@ export const layerWsRpc = (
           researchOperation(projectId, (root) => papers.read(root, paperId)),
         [WS_METHODS.researchSaveNote]: ({ projectId, passage, comment }) =>
           researchOperation(projectId, (root) => papers.save(root, passage, comment)),
+        [WS_METHODS.researchBackground]: ({ projectId }) =>
+          Effect.all({
+            subject: researchOperation(projectId, async (root) => ({
+              root,
+              description: await readSubjectDescription(root),
+            })),
+            memory: memory.list(projectId).pipe(Effect.mapError(materialError)),
+          }).pipe(Effect.map(({ subject, memory }) => ({ ...subject, memory }))),
+        [WS_METHODS.researchSaveDescription]: ({ projectId, description, previous }) =>
+          researchOperation(projectId, (root) =>
+            writeSubjectDescription(root, description, previous),
+          ),
+        [WS_METHODS.researchSaveMemory]: (input) =>
+          // The subject must still exist; its folder is not touched.
+          researchOperation(input.projectId, () => Promise.resolve()).pipe(
+            Effect.andThen(memory.save(input)),
+            Effect.mapError(materialError),
+          ),
         [WS_METHODS.projectsOpenSubject]: (input) =>
           startup.enqueueCommand(openSubject(input)).pipe(
             Effect.catchTags({

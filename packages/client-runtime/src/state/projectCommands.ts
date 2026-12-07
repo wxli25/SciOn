@@ -239,6 +239,20 @@ export function createProjectEnvironmentAtoms<R, E>(
       label: "research:savenote",
       tag: WS_METHODS.researchSaveNote,
     }),
+    researchBackground: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "research:background",
+      tag: WS_METHODS.researchBackground,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+    }),
+    researchSaveDescription: createEnvironmentRpcCommand(runtime, {
+      label: "research:savedescription",
+      tag: WS_METHODS.researchSaveDescription,
+    }),
+    researchSaveMemory: createEnvironmentRpcCommand(runtime, {
+      label: "research:savememory",
+      tag: WS_METHODS.researchSaveMemory,
+    }),
     openSubject: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:open-subject",
       tag: WS_METHODS.projectsOpenSubject,

@@ -9,9 +9,10 @@ import {
 import { withAssistantCitationComment } from "@t3tools/shared/assistantCitations";
 import { useRef, useState } from "react";
 import { useGT } from "gt-react";
-import { useEnvironmentQuery } from "../../state/query";
+import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { projectEnvironment } from "../../state/projects";
+import { MemoryPanel } from "./MemoryPanel";
 import { PaperReader } from "./PaperReader";
 import { showPaper, usePaperReader } from "./paperNavigation";
 import { msg, useMessages } from "gt-react";
@@ -49,7 +50,9 @@ type Props = {
   onCite: (citation: AssistantCitation) => boolean;
 };
 export function ResearchPanel(props: Props) {
-  if (props.kind === "memory" || !props.projectId) return <EmptyPanel kind={props.kind} />;
+  if (!props.projectId) return <EmptyPanel kind={props.kind} />;
+  if (props.kind === "memory")
+    return <MemoryPanel projectId={props.projectId} threadRef={props.threadRef} />;
   return <MaterialsPanel {...props} projectId={props.projectId} />;
 }
 function MaterialsPanel({
@@ -64,7 +67,7 @@ function MaterialsPanel({
   const materials = useEnvironmentQuery(
     projectEnvironment.researchList({ environmentId, input: { projectId } }),
   );
-  const upload = useAtomCommand(projectEnvironment.researchImport);
+  const upload = useAtomCommand(projectEnvironment.researchImport, { reportFailure: false });
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -92,7 +95,7 @@ function MaterialsPanel({
       if (result._tag === "Success") {
         materials.refresh();
         if (input.current) showPaper(threadRef, projectId, result.value.id);
-      }
+      } else setError(formatEnvironmentQueryError(result.cause));
     } catch {
       setError(gt("Could not read the selected file."));
     } finally {

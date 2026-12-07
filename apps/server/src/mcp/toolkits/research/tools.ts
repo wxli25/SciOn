@@ -3,13 +3,16 @@ import {
   NonNegativeInt,
   PositiveInt,
   PaperId,
+  ResearchBackground,
   ResearchMaterials,
+  ResearchMemoryInput,
   ResearchNote,
   ResearchPaper,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../../../config.ts";
 import * as Projects from "../../../project/ProjectService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -87,5 +90,19 @@ export const ResearchToolkit = Toolkit.make(
   })
     .annotate(Tool.Readonly, true)
     .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("research_remember", {
+    ...shared,
+    dependencies: [...shared.dependencies, SqlClient.SqlClient],
+    description:
+      "Save one entry in the long-term memory of the calling thread's subject. Use it when the user asks you to remember something for later conversations, or accepts your offer to: a preference, a term and its translation, where the work stands, an open question. Never store what a paper says; that belongs in a note with its source. One fact per entry, in the user's language. Pass id to replace an entry from the subject background; id with empty text deletes it. Returns the memory after the change.",
+    parameters: Schema.Struct({
+      text: ResearchMemoryInput.fields.text,
+      id: ResearchMemoryInput.fields.id,
+    }),
+    success: Schema.Struct({ memory: ResearchBackground.fields.memory }),
+  })
+    .annotate(Tool.Readonly, false)
+    .annotate(Tool.Destructive, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
 );

@@ -1,5 +1,8 @@
 import {
+  ResearchBackground,
+  ResearchDescriptionInput,
   ResearchMaterials,
+  ResearchMemoryInput,
   ResearchImportInput,
   ResearchPaper,
   ResearchReadInput,
@@ -524,6 +527,9 @@ export const WS_METHODS = {
   researchImport: "research.import",
   researchRead: "research.read",
   researchSaveNote: "research.saveNote",
+  researchBackground: "research.background",
+  researchSaveDescription: "research.saveDescription",
+  researchSaveMemory: "research.saveMemory",
   projectsOpenSubject: "projects.openSubject",
   projectsEnsureScratch: "projects.ensureScratch",
   projectsCreateNew: "projects.createNew",
@@ -1803,6 +1809,24 @@ const WsResearchSaveNoteRpc = Rpc.make(WS_METHODS.researchSaveNote, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsResearchBackgroundRpc = Rpc.make(WS_METHODS.researchBackground, {
+  payload: Schema.Struct({ projectId: ProjectId }),
+  success: ResearchBackground,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchSaveDescriptionRpc = Rpc.make(WS_METHODS.researchSaveDescription, {
+  payload: ResearchDescriptionInput,
+  success: Schema.String,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchSaveMemoryRpc = Rpc.make(WS_METHODS.researchSaveMemory, {
+  payload: ResearchMemoryInput,
+  success: ResearchBackground.fields.memory,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsOpenSubjectRpc = Rpc.make(WS_METHODS.projectsOpenSubject, {
   payload: Schema.Struct({ projectId: ProjectId, preferredModel: Schema.NullOr(ModelSelection) }),
   success: Schema.Struct({ threadId: ThreadId }),
@@ -2798,6 +2822,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsResearchImportRpc,
   WsResearchReadRpc,
   WsResearchSaveNoteRpc,
+  WsResearchBackgroundRpc,
+  WsResearchSaveDescriptionRpc,
+  WsResearchSaveMemoryRpc,
   WsProjectsOpenSubjectRpc,
   WsProjectsEnsureScratchRpc,
   WsProjectsCreateNewRpc,

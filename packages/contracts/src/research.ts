@@ -49,3 +49,32 @@ export const ResearchSaveInput = Schema.Struct({
   passage: PaperPassage,
   comment: Schema.String.check(Schema.isMaxLength(8000)),
 });
+
+// A subject's background is everything the agent is told without asking: the description the
+// user keeps in subject.md and the long-term memory entries kept in the app data directory.
+/** subject.md is read up to this many bytes, so a longer description could not be shown again. */
+export const SUBJECT_DESCRIPTION_MAX_LENGTH = 16384;
+export const RESEARCH_MEMORY_MAX_LENGTH = 1000;
+export const ResearchMemoryEntry = Schema.Struct({
+  id: PositiveInt,
+  text: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(RESEARCH_MEMORY_MAX_LENGTH)),
+});
+export type ResearchMemoryEntry = typeof ResearchMemoryEntry.Type;
+export const ResearchBackground = Schema.Struct({
+  root: Schema.String,
+  description: Schema.String,
+  memory: Schema.Array(ResearchMemoryEntry),
+});
+export type ResearchBackground = typeof ResearchBackground.Type;
+/** `previous` is the description the editor loaded; the save is refused when the file has changed since. */
+export const ResearchDescriptionInput = Schema.Struct({
+  projectId: ProjectId,
+  description: Schema.String.check(Schema.isMaxLength(SUBJECT_DESCRIPTION_MAX_LENGTH)),
+  previous: Schema.String,
+});
+/** Without an id the text becomes a new entry; with one it replaces that entry, and empty text deletes it. */
+export const ResearchMemoryInput = Schema.Struct({
+  projectId: ProjectId,
+  id: Schema.optional(PositiveInt),
+  text: Schema.String.check(Schema.isMaxLength(RESEARCH_MEMORY_MAX_LENGTH)),
+});
