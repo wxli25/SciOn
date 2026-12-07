@@ -2537,6 +2537,10 @@ export function AboutSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="about" title={gt("App")}>
+        <SettingsRow
+          title="SciOn"
+          description={gt("SciOn is an unofficial derivative of T3 Code.")}
+        />
         {primaryPolicy ? (
           <SettingsRow
             title={gt("Organization")}

@@ -47,6 +47,8 @@ describe("DesktopEnvironment", () => {
         resourcesPath: "/install/resources",
       });
 
+      assert.equal(environment.baseDir, "/Users/alice/AppData/Local/SciOn/service");
+      assert.equal(environment.displayName, "SciOn");
       assert.equal(environment.appRoot, "/install/resources/app.asar");
       assert.equal(environment.serverRoot, "/install/resources/server.asar");
       assert.equal(
@@ -68,8 +70,8 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.t3/dev");
-      assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.scion/dev");
+      assert.equal(production.stateDir, "/Users/alice/.scion/userdata");
     }),
   );
 });

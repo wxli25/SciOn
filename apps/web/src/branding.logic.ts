@@ -4,7 +4,10 @@ export function formatAppDisplayName(input: {
   readonly baseName: string;
   readonly stageLabel: string;
 }): string {
-  if (input.stageLabel.trim().toLowerCase() === "latest") {
+  if (
+    input.stageLabel.trim().toLowerCase() === "latest" ||
+    (input.baseName === "SciOn" && input.stageLabel === "Beta")
+  ) {
     return input.baseName;
   }
 

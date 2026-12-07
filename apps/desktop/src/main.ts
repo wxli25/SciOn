@@ -1,6 +1,9 @@
 import * as MacPermissions from "./permissions/MacPermissions.ts";
 import { handleStdioError } from "./app/stdioErrors.ts";
 
+// The desktop preview starts with upstream usage collection disabled.
+process.env.T3CODE_TELEMETRY_ENABLED = "false";
+
 for (const stream of [process.stdout, process.stderr]) {
   stream.on("error", handleStdioError);
 }

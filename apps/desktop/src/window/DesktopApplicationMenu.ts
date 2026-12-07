@@ -420,6 +420,14 @@ export const make = Effect.gen(function* () {
         role: "help",
         label: m(msg("Help", { $context: "menu bar title" })),
         submenu: [
+          ...(environment.platform === "darwin"
+            ? []
+            : [
+                {
+                  role: "about" as const,
+                  label: m(msg("About {appName}"), { appName: environment.displayName }),
+                },
+              ]),
           {
             label: m(msg("Check for Updates...")),
             click: checkForUpdatesClick,

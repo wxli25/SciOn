@@ -23,7 +23,7 @@ vp run scenarios scenarios/subject-main-thread.e2e.ts scenarios/subject-restart.
 
 **验收右栏**　在课题对话中打开右侧面板，选择「论文」，再用加号打开「摘记」和「记忆」。切换标签、关闭其中一个，再收起整个右栏，输入框里的草稿应当保留。仓库根目录可运行 `vp run scenarios scenarios/research-panel-tabs.e2e.ts --target web --video off --retries 0` 复验中英文交互。
 
-Windows 免安装预览使用下列 PowerShell 命令构建。在独立测试账户里运行输出目录中的 `Start-SciOn.cmd`。启动器将窗口配置和服务数据放在该账户的 `%LOCALAPPDATA%\SciOn-Preview` 下。
+Windows 免安装预览使用下列 PowerShell 命令构建。在独立测试账户里直接打开 `win-unpacked/SciOn.exe`。服务数据默认保存在 `%LOCALAPPDATA%\SciOn\service`，窗口配置保存在 `%APPDATA%\SciOn\window`。
 
 ```powershell
 $env:T3CODE_DESKTOP_UNTRUSTED_BUNDLE = 'true'
