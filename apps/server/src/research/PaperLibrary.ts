@@ -7,6 +7,7 @@ import {
   SUBJECT_DESCRIPTION_MAX_LENGTH,
   ResearchPaper,
   ResearchNote,
+  type AnswerExcerpt,
   type PaperPassage,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -111,6 +112,13 @@ async function links(root: string) {
   const doc = JSON.parse(raw);
   if (doc.version !== 1) throw new Error("Unknown paper index version.");
   return decodePapers(doc.papers);
+}
+
+/** A note as notes.md keeps it: a heading for readers, then the block SciOn reads back. */
+function noteBlock(heading: string, source: object, quote: string, comment: string) {
+  const metadata = Buffer.from(JSON.stringify(source)).toString("base64");
+  const body = comment.replaceAll("&", "&amp;").replaceAll("<!--", "&lt;!--");
+  return `\n### ${heading}\n<!-- scion-note:${metadata} -->\n> ${quote.replace(/\r?\n/g, "\n> ")}\n\n${body}\n<!-- /scion-note -->\n`;
 }
 
 async function notes(root: string) {
@@ -243,16 +251,73 @@ export function paperLibrary(stateDir: string) {
       return serialize(root, async () => {
         const existing = (await notes(root)).find((note) => note.id === id);
         if (existing) return existing;
-        const metadata = Buffer.from(JSON.stringify({ id, passage })).toString("base64");
-        const quote = passage.text.replace(/\r?\n/g, "\n> ");
-        const body = comment.replaceAll("&", "&amp;").replaceAll("<!--", "&lt;!--");
         const heading = paper.title.replace(/[\r\n]/g, " ");
         await NodeFSP.appendFile(
           NodePath.join(root, "notes.md"),
-          `\n### ${heading} · p. ${passage.page}\n<!-- scion-note:${metadata} -->\n> ${quote}\n\n${body}\n<!-- /scion-note -->\n`,
+          noteBlock(`${heading} · p. ${passage.page}`, { id, passage }, passage.text, comment),
           "utf8",
         );
         return { id, passage, comment };
+      });
+    },
+    /**
+     * Saves a sentence an agent wrote. `cited` are the paper passages the answer linked beside it;
+     * only those that still match their PDF are kept, so a link the agent made up is not evidence.
+     */
+    async saveAnswer(
+      root: string,
+      answer: AnswerExcerpt,
+      cited: ReadonlyArray<PaperPassage>,
+      comment: string,
+    ) {
+      if (!answer.text.trim() || answer.end <= answer.start)
+        throw new Error("Select text in the answer before saving.");
+      const evidence: Array<{ passage: PaperPassage; title: string }> = [];
+      for (const { paperId, page, start, text } of cited) {
+        if (
+          evidence.some(
+            ({ passage }) =>
+              passage.paperId === paperId &&
+              passage.page === page &&
+              passage.start === start &&
+              passage.text === text,
+          )
+        )
+          continue;
+        const title = await readPage(root, paperId, page, start, text).then(
+          ({ paper }) => paper.title,
+          () => null,
+        );
+        if (title !== null) evidence.push({ passage: { paperId, page, start, text }, title });
+      }
+      const id = digest(
+        JSON.stringify([
+          "answer",
+          answer.threadId,
+          answer.messageId,
+          answer.start,
+          answer.text,
+          comment,
+        ]),
+      );
+      return serialize(root, async () => {
+        const existing = (await notes(root)).find((note) => note.id === id);
+        if (existing) return existing;
+        const source = { id, answer, evidence: evidence.map(({ passage }) => passage) };
+        const line = (text: string) => text.replace(/\s+/g, " ").trim();
+        const by = line(answer.agent + (answer.model ? ` (${answer.model})` : ""));
+        // Listed after the block for people who open the file; SciOn reads the marker instead.
+        const sources = evidence.map(({ passage, title }) => {
+          const quote = line(passage.text);
+          return `- ${line(title)} · p. ${passage.page}: ${quote.length > 300 ? quote.slice(0, 300) + "…" : quote}\n`;
+        });
+        await NodeFSP.appendFile(
+          NodePath.join(root, "notes.md"),
+          noteBlock("Answer" + (by ? " by " + by : ""), source, answer.text, comment) +
+            (sources.length > 0 ? "Paper passages cited next to it:\n" + sources.join("") : ""),
+          "utf8",
+        );
+        return { ...source, comment };
       });
     },
   };

@@ -64,18 +64,26 @@ export const layer = Access.toLayer(ResearchToolkit, {
       const { library, root, source } = yield* callerSubject;
       const materials = yield* reading(() => library.list(root), "Could not list the notes.");
       const { projectId, ...thread } = source;
-      return noteCatalog(materials, offset, (note, paper) =>
-        serializeAssistantCitation({
-          ...thread,
-          paper: { projectId, paperId: paper.id, page: note.passage.page, title: paper.title },
-          noteId: note.id,
-          text: note.passage.text,
-          start: note.passage.start,
-          end: note.passage.start + note.passage.text.length,
-          prefix: "",
-          suffix: "",
-        }),
-      );
+      return noteCatalog(materials, offset, {
+        paper: (passage, paper, noteId) =>
+          serializeAssistantCitation({
+            ...thread,
+            paper: { projectId, paperId: paper.id, page: passage.page, title: paper.title },
+            ...(noteId === undefined ? {} : { noteId }),
+            text: passage.text,
+            start: passage.start,
+            end: passage.start + passage.text.length,
+            prefix: "",
+            suffix: "",
+          }),
+        // Opens the message the sentence was saved from, in the conversation that holds it.
+        answer: ({ agent: _agent, model: _model, ...selection }) =>
+          serializeAssistantCitation({
+            version: 1,
+            environmentId: thread.environmentId,
+            ...selection,
+          }),
+      });
     }),
   ),
   research_read_page: Access.readsAsCaller(({ paperId, page, start = 0, quote }) =>

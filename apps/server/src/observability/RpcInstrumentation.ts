@@ -206,6 +206,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.researchImport]: "orchestration",
   [WS_METHODS.researchRead]: "orchestration",
   [WS_METHODS.researchSaveNote]: "orchestration",
+  [WS_METHODS.researchSaveAnswerNote]: "orchestration",
   [WS_METHODS.researchBackground]: "orchestration",
   [WS_METHODS.researchSaveDescription]: "orchestration",
   [WS_METHODS.researchSaveMemory]: "orchestration",

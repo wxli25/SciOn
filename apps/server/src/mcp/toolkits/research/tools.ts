@@ -1,12 +1,12 @@
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   NonNegativeInt,
+  NoteId,
   PositiveInt,
   PaperId,
   ResearchBackground,
   ResearchMaterials,
   ResearchMemoryInput,
-  ResearchNote,
   ResearchPaper,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
@@ -28,6 +28,15 @@ const shared = {
     Invocation.McpInvocationContext,
   ],
 };
+/** A paper excerpt as an agent receives it. `sourceLink` is absent once the paper is unlinked. */
+const excerpt = {
+  paperId: PaperId,
+  page: PositiveInt,
+  start: NonNegativeInt,
+  quote: Schema.String,
+  paper: Schema.optionalKey(Schema.String),
+  sourceLink: Schema.optionalKey(Schema.String),
+};
 export const ResearchToolkit = Toolkit.make(
   // No `parameters`: an explicit empty struct is not a valid MCP input schema.
   Tool.make("research_list_papers", {
@@ -42,20 +51,21 @@ export const ResearchToolkit = Toolkit.make(
   Tool.make("research_list_notes", {
     ...shared,
     description:
-      "List the notes the user saved in the calling thread's subject, oldest first. Each has the exact excerpt, its PDF page and position, and the user's remark. A remark is the user's own judgement, not a claim of the paper. Quote excerpts verbatim and cite a note by copying its sourceLink into your answer. One call returns one batch: when nextOffset is not null, tell the user how many notes remain and ask before reading on.",
+      "List the notes the user saved in the calling thread's subject, oldest first. A note from a paper has the exact excerpt, its PDF page and position, and the user's remark. A note with answerBy is a sentence that agent wrote in this subject's conversation: it is the agent's statement, not a paper's words, and its evidence lists the paper passages the answer cited beside it, each checked against its PDF. A remark is the user's own judgement, not a claim of the paper. Quote excerpts verbatim and cite a note or a piece of evidence by copying its sourceLink into your answer. One call returns one batch: when nextOffset is not null, tell the user how many notes remain and ask before reading on.",
     parameters: Schema.Struct({ offset: Schema.optional(NonNegativeInt) }),
     success: Schema.Struct({
       total: NonNegativeInt,
       notes: Schema.Array(
         Schema.Struct({
-          id: ResearchNote.fields.id,
-          paperId: PaperId,
-          page: PositiveInt,
-          start: NonNegativeInt,
-          quote: Schema.String,
+          id: NoteId,
+          ...excerpt,
+          // Absent on a note saved from an answer, which has answerBy and evidence instead.
+          paperId: Schema.optionalKey(PaperId),
+          page: Schema.optionalKey(PositiveInt),
+          start: Schema.optionalKey(NonNegativeInt),
           remark: Schema.String,
-          paper: Schema.optionalKey(Schema.String),
-          sourceLink: Schema.optionalKey(Schema.String),
+          answerBy: Schema.optionalKey(Schema.String),
+          evidence: Schema.optionalKey(Schema.Array(Schema.Struct(excerpt))),
         }),
       ),
       nextOffset: Schema.NullOr(NonNegativeInt),

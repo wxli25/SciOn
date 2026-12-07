@@ -1,4 +1,5 @@
 import type { ProjectId } from "@t3tools/contracts";
+import { answerSource } from "./research/AnswerSource.ts";
 import { subjectMemory } from "./research/MemoryService.ts";
 import {
   paperLibrary,
@@ -1625,6 +1626,7 @@ export const layerWsRpc = (
       const config = yield* ServerConfig.ServerConfig;
       const papers = paperLibrary(config.stateDir);
       const memory = subjectMemory(sql);
+      const answerWriter = answerSource(sql, providerInstances);
       const materialError = (cause: unknown) =>
         new OrchestrationDispatchCommandError({
           message: cause instanceof Error ? cause.message : "Could not access subject materials.",
@@ -3236,6 +3238,15 @@ export const layerWsRpc = (
           researchOperation(projectId, (root) => papers.read(root, paperId)),
         [WS_METHODS.researchSaveNote]: ({ projectId, passage, comment }) =>
           researchOperation(projectId, (root) => papers.save(root, passage, comment)),
+        [WS_METHODS.researchSaveAnswerNote]: ({ projectId, answer, evidence, comment }) =>
+          answerWriter(projectId, answer.threadId, answer.messageId).pipe(
+            Effect.mapError(materialError),
+            Effect.flatMap((writer) =>
+              researchOperation(projectId, (root) =>
+                papers.saveAnswer(root, { ...answer, ...writer }, evidence, comment),
+              ),
+            ),
+          ),
         [WS_METHODS.researchBackground]: ({ projectId }) =>
           Effect.all({
             subject: researchOperation(projectId, async (root) => ({

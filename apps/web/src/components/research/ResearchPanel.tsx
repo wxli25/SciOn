@@ -3,15 +3,18 @@ import {
   PAPER_MAX_BYTES,
   type AssistantCitation,
   type PaperCitation,
+  type PaperPassage,
   type ProjectId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
 import { withAssistantCitationComment } from "@t3tools/shared/assistantCitations";
 import { useRef, useState } from "react";
 import { useGT } from "gt-react";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { projectEnvironment } from "../../state/projects";
+import { useCitationSourceLinkProps } from "../chat/AssistantCitationChip";
 import { MemoryPanel } from "./MemoryPanel";
 import { PaperReader } from "./PaperReader";
 import { showPaper, usePaperReader } from "./paperNavigation";
@@ -39,6 +42,15 @@ function EmptyPanel({ kind }: { kind: ResearchPanelKind }) {
     >
       <p className="text-center text-sm text-muted-foreground">{messages(panel.empty)}</p>
     </section>
+  );
+}
+
+/** Opens the conversation at the message a note's sentence was saved from. */
+function AnswerSource({ citation, label }: { citation: AssistantCitation; label: string }) {
+  return (
+    <Link {...useCitationSourceLinkProps(citation)} className="min-w-0 text-start underline">
+      {label}
+    </Link>
   );
 }
 
@@ -116,6 +128,24 @@ function MaterialsPanel({
     );
   const papers = materials.data?.papers ?? [];
   const notes = materials.data?.notes ?? [];
+  const cite = gt("Cite", { $context: "verb, button that quotes the selected text" });
+  /** A passage of a linked paper, as a link that opens its page with the passage marked. */
+  const passageLink = (passage: PaperPassage) => {
+    const paper = papers.find((p) => p.id === passage.paperId);
+    return (
+      <button
+        type="button"
+        disabled={!paper?.available}
+        className="min-w-0 text-start underline"
+        onClick={() => showPaper(threadRef, projectId, passage.paperId, passage)}
+      >
+        {gt("{title} · p. {page}", {
+          title: paper?.title ?? gt("Missing paper"),
+          page: String(passage.page),
+        })}
+      </button>
+    );
+  };
   return (
     <section
       className="flex min-h-0 flex-1 flex-col overflow-auto"
@@ -172,6 +202,50 @@ function MaterialsPanel({
             </div>
           ))
         : notes.map((note) => {
+            if (!("passage" in note)) {
+              // The agent's own words: the source is its message, the papers it cited come after.
+              const { agent, model, ...selection } = note.answer;
+              const answer = { version: 1 as const, environmentId, ...selection };
+              return (
+                <article key={note.id} className="space-y-2 border-b px-4 py-3 text-sm">
+                  <blockquote className="border-s-2 ps-2 whitespace-pre-wrap text-muted-foreground">
+                    {note.answer.text}
+                  </blockquote>
+                  {note.comment && <p className="whitespace-pre-wrap">{note.comment}</p>}
+                  <div className="flex items-baseline justify-between gap-3">
+                    <AnswerSource
+                      citation={answer}
+                      label={
+                        agent
+                          ? gt("Answer by {agent}", {
+                              agent: model ? `${agent} · ${model}` : agent,
+                            })
+                          : gt("Assistant answer")
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="shrink-0 text-muted-foreground hover:text-foreground"
+                      onClick={() => onCite(withAssistantCitationComment(answer, note.comment))}
+                    >
+                      {cite}
+                    </button>
+                  </div>
+                  {note.evidence.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-muted-foreground">{gt("Cited in the answer")}</p>
+                      {note.evidence.map((passage) => (
+                        <div
+                          key={`${passage.paperId}:${passage.page}:${passage.start}:${passage.text.length}`}
+                        >
+                          {passageLink(passage)}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              );
+            }
             const paper = papers.find((p) => p.id === note.passage.paperId);
             return (
               <article key={note.id} className="space-y-2 border-b px-4 py-3 text-sm">
@@ -180,19 +254,7 @@ function MaterialsPanel({
                 </blockquote>
                 {note.comment && <p className="whitespace-pre-wrap">{note.comment}</p>}
                 <div className="flex items-baseline justify-between gap-3">
-                  <button
-                    type="button"
-                    disabled={!paper?.available}
-                    className="min-w-0 text-start underline"
-                    onClick={() =>
-                      showPaper(threadRef, projectId, note.passage.paperId, note.passage)
-                    }
-                  >
-                    {gt("{title} · p. {page}", {
-                      title: paper?.title ?? gt("Missing paper"),
-                      page: String(note.passage.page),
-                    })}
-                  </button>
+                  {passageLink(note.passage)}
                   {paper && (
                     <button
                       type="button"
@@ -223,7 +285,7 @@ function MaterialsPanel({
                         )
                       }
                     >
-                      {gt("Cite", { $context: "verb, button that quotes the selected text" })}
+                      {cite}
                     </button>
                   )}
                 </div>

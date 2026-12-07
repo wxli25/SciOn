@@ -1,4 +1,4 @@
-import { type AssistantCitation } from "@t3tools/contracts";
+import { type AssistantCitation, type PaperCitation } from "@t3tools/contracts";
 
 import { mathWrapperOf } from "../markdown-clipboard";
 
@@ -7,6 +7,7 @@ export {
   findAssistantCitationText,
 } from "@t3tools/shared/assistantCitations";
 import {
+  collectAssistantCitations,
   createAssistantTextSelector,
   findAssistantCitationText,
   splitsSurrogatePair,
@@ -169,6 +170,44 @@ export function captureAssistantTextSelection(
   if (rawStart === null) return null;
   const selector = createAssistantTextSelector(stream.text, rawStart, rawEnd);
   return selector === null ? null : { source, selector, range };
+}
+
+/** True when a block only introduces its citation cards, as in "Source: [card]". */
+function introducesCitations(block: Element): boolean {
+  const walker = block.ownerDocument.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  let before = "";
+  let after = "";
+  let cards = false;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.parentElement?.closest("a[data-markdown-copy]")) cards = true;
+    else if (cards) after += node.nodeValue;
+    else before += node.nodeValue;
+  }
+  const label = before.trim();
+  return cards && label.length <= 80 && /[:：]$/.test(label) && !/[\p{L}\p{N}]/u.test(after);
+}
+
+/**
+ * The paper passages a response cites beside a selection: those in the paragraphs, list items or
+ * table cells the selection touches. A line that only introduces a source also counts for the
+ * block before it, or for the other items of its list.
+ */
+export function paperCitationsBeside(source: HTMLElement, range: Range): PaperCitation[] {
+  const found = new Map<string, PaperCitation>();
+  for (const link of source.querySelectorAll<HTMLElement>("a[data-markdown-copy]")) {
+    const markdown = link.dataset.markdownCopy ?? "";
+    const citation = collectAssistantCitations(markdown)[0]?.citation;
+    const block = link.closest(BLOCK_SELECTOR);
+    if (!citation?.paper || !block || block === source || !source.contains(block)) continue;
+    const before = introducesCitations(block)
+      ? block.tagName === "LI"
+        ? block.parentElement
+        : block.previousElementSibling
+      : null;
+    if (range.intersectsNode(block) || (before && range.intersectsNode(before)))
+      found.set(markdown, citation);
+  }
+  return [...found.values()];
 }
 
 /** How much of a response a reply carries: enough to recognise it, not to resend it. */

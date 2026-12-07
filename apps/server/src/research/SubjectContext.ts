@@ -78,7 +78,7 @@ export function subjectContext(subject: SubjectBackground) {
     "Background from SciOn, the research workbench this conversation runs in. SciOn sends it again whenever it changes; the newest copy replaces older ones.",
     "Subject: " + clip(subject.title, 300),
     "Folder: " + clip(subject.root, 600),
-    "Save files you make for the user under outputs/ in this folder. notes.md holds the notes the user saved from papers, in marked blocks that SciOn reads back; changing a marker removes that note from the Notes panel. .scion/ is SciOn's own index.",
+    "Save files you make for the user under outputs/ in this folder. notes.md holds the notes the user saved from papers and from assistant answers, in marked blocks that SciOn reads back; changing a marker removes that note from the Notes panel. .scion/ is SciOn's own index.",
     "When you state what a paper says, give the source link returned by research_read_page or research_list_notes. If the linked papers do not contain the evidence, say what is missing.",
     "Description, kept by the user in subject.md (change that file only when the user asks):",
   ].join("\n");

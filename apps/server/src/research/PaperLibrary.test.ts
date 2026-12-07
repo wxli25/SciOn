@@ -3,7 +3,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { expect, it } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
 import { paperExplanationContext } from "./PaperExplanation.ts";
 import { paperLibrary } from "./PaperLibrary.ts";
@@ -103,6 +103,65 @@ it("shares an original across subjects and restores the exact note after reopeni
     await expect(reopened.read(a, paper.id)).rejects.toThrow("missing");
     await reopened.import(b, "Restore.pdf", pdf);
     expect((await reopened.list(a)).notes).toEqual([note]);
+  } finally {
+    await NodeFSP.rm(temp, { recursive: true, force: true });
+  }
+});
+
+it("keeps a sentence from an answer with the cited passages that match their PDF", async () => {
+  const temp = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "scion-research-"));
+  const state = NodePath.join(temp, "app");
+  const root = NodePath.join(temp, "alpha");
+  try {
+    await NodeFSP.mkdir(root);
+    const pdf = await NodeFSP.readFile(
+      new URL("../../test/fixtures/research/observations.pdf", import.meta.url),
+      "base64",
+    );
+    const lib = paperLibrary(state);
+    const paper = await lib.import(root, "Observations.pdf", pdf);
+    const answer = {
+      threadId: ThreadId.make("main"),
+      messageId: MessageId.make("message:provider:codex:native-item:msg_1"),
+      text: "Drift fell\nafter recalibration.",
+      start: 4,
+      end: 35,
+      prefix: "The ",
+      suffix: " Next",
+      agent: "Codex",
+      model: "gpt-6-astra",
+    };
+    const cited = { paperId: paper.id, page: 2, start: 46, text: "Signal drift decreased." };
+    // A repeated link is kept once. A passage at the wrong place, or of a paper this subject
+    // does not hold, is not evidence.
+    const note = await lib.saveAnswer(
+      root,
+      answer,
+      [cited, cited, { ...cited, start: 1 }, { ...cited, paperId: "f".repeat(64) }],
+      "Verify & rerun.",
+    );
+    expect(note).toEqual({
+      id: expect.stringMatching(/^[0-9a-f]{64}$/),
+      answer,
+      evidence: [cited],
+      comment: "Verify & rerun.",
+    });
+    expect(await lib.saveAnswer(root, answer, [], "Verify & rerun.")).toEqual(note);
+    const excerpt = await lib.save(root, cited, "");
+    // Both kinds of note come back in the order they were saved.
+    expect((await paperLibrary(state).list(root)).notes).toEqual([note, excerpt]);
+    const file = await NodeFSP.readFile(NodePath.join(root, "notes.md"), "utf8");
+    expect(file).toContain("### Answer by Codex (gpt-6-astra)\n");
+    expect(file).toContain("> Drift fell\n> after recalibration.\n\nVerify &amp; rerun.\n");
+    expect(file).toContain(
+      "Paper passages cited next to it:\n- Observations.pdf · p. 2: Signal drift decreased.\n",
+    );
+    await expect(lib.saveAnswer(root, { ...answer, text: "  " }, [], "")).rejects.toThrow(
+      "Select text",
+    );
+    await expect(lib.saveAnswer(root, { ...answer, end: 4 }, [], "")).rejects.toThrow(
+      "Select text",
+    );
   } finally {
     await NodeFSP.rm(temp, { recursive: true, force: true });
   }

@@ -7,6 +7,7 @@ import {
   ResearchPaper,
   ResearchReadInput,
   ResearchSaveInput,
+  ResearchSaveAnswerInput,
   ResearchNote,
 } from "./research.ts";
 import {
@@ -527,6 +528,7 @@ export const WS_METHODS = {
   researchImport: "research.import",
   researchRead: "research.read",
   researchSaveNote: "research.saveNote",
+  researchSaveAnswerNote: "research.saveAnswerNote",
   researchBackground: "research.background",
   researchSaveDescription: "research.saveDescription",
   researchSaveMemory: "research.saveMemory",
@@ -1809,6 +1811,12 @@ const WsResearchSaveNoteRpc = Rpc.make(WS_METHODS.researchSaveNote, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsResearchSaveAnswerNoteRpc = Rpc.make(WS_METHODS.researchSaveAnswerNote, {
+  payload: ResearchSaveAnswerInput,
+  success: ResearchNote,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsResearchBackgroundRpc = Rpc.make(WS_METHODS.researchBackground, {
   payload: Schema.Struct({ projectId: ProjectId }),
   success: ResearchBackground,
@@ -2822,6 +2830,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsResearchImportRpc,
   WsResearchReadRpc,
   WsResearchSaveNoteRpc,
+  WsResearchSaveAnswerNoteRpc,
   WsResearchBackgroundRpc,
   WsResearchSaveDescriptionRpc,
   WsResearchSaveMemoryRpc,
