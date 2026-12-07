@@ -33,7 +33,7 @@ Copy-Item scripts/Start-SciOn.cmd .t3/scion-preview/
 
 ## 产品资料
 
-[总需求](docs/scion/科研助手需求文档.md) · [交互原型](docs/scion/scion-prototype.html) · [功能架构](docs/scion/scion-product-architecture.html) · [开发计划与验收标准](docs/scion/scion-dev-plan.html)
+总需求、交互原型、功能架构和开发计划保存在本地工作区的 `docs/scion/` 目录。
 
 ## 源码来源
 
