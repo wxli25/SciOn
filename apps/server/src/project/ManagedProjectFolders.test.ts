@@ -1,3 +1,5 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- FileSystem.symlink cannot request a Windows directory junction.
+import * as NodeFSP from "node:fs/promises";
 import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -370,7 +372,9 @@ it.effect("still knows No project when its folder is the target of a symlinked S
       const root = yield* requireRoot;
       const target = path.join(baseDir, "visible-chats");
       yield* fileSystem.makeDirectory(target);
-      yield* fileSystem.symlink(target, root);
+      // Directory junctions exercise realpath on Windows without requiring symlink privileges.
+      const linkType = (yield* HostProcess.isWindows) ? "junction" : "dir";
+      yield* Effect.promise(() => NodeFSP.symlink(target, root, linkType));
       const { projectId } = yield* scratch.ensureScratchProject;
       yield* projects.update({
         commandId: CommandId.make("command:point-at-target"),
@@ -423,6 +427,23 @@ const TEST_IDENTITY = {
 
 const gitOutput = (cwd: string, args: ReadonlyArray<string>) =>
   git(cwd, args).pipe(Effect.map((result) => result.stdout.trim()));
+
+it.effect("creates a plain subject folder containing the subject description", () =>
+  withScratch(() =>
+    Effect.gen(function* () {
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const result = yield* folders.createNamedProject({ name: "材料课题", plainFolder: true });
+      assert.equal(path.basename(result.workspaceRoot), "材料课题");
+      assert.deepEqual(yield* fs.readDirectory(result.workspaceRoot), ["subject.md"]);
+      assert.equal(
+        yield* fs.readFileString(path.join(result.workspaceRoot, "subject.md")),
+        "# 材料课题\n",
+      );
+    }),
+  ),
+);
 
 it.effect("starts a named project as a committed repository, and suffixes a taken name", () =>
   withScratch(({ baseDir }) =>

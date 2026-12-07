@@ -219,6 +219,10 @@ export function createProjectEnvironmentAtoms<R, E>(
       scheduler: projectScheduler,
       concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
     }),
+    openSubject: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:open-subject",
+      tag: WS_METHODS.projectsOpenSubject,
+    }),
     createNew: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:create-new",
       tag: WS_METHODS.projectsCreateNew,

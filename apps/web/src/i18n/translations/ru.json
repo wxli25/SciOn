@@ -13305,5 +13305,7 @@
   "aec2b493d2b01445": "Notes",
   "8a5b820b01fb28b4": "No notes in this subject yet.",
   "539eed6ef9c88482": "Memory",
-  "0b994651c9d9045f": "No memory yet."
+  "0b994651c9d9045f": "No memory yet.",
+  "5789a58ef89d45e4": "Свернуть {project}",
+  "76727858579025ad": "Развернуть {project}"
 }

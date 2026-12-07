@@ -79,6 +79,26 @@ describe("sidebar keyboard navigation", () => {
     expect(group.getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("uses the separate disclosure without opening a subject on Left or Right", () => {
+    using tree = setup();
+    const row = tree.row("subject");
+    const open = vi.fn();
+    row.addEventListener("click", open);
+    const toggle = document.createElement("button");
+    toggle.dataset.sidebarActionFor = "subject";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.onclick = () =>
+      toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+    tree.root.append(toggle);
+    tree.install();
+    row.focus();
+    press(row, "ArrowRight");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    press(row, "ArrowLeft");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it("opens the row menu on Shift+F10 release without moving focus", () => {
     using tree = setup();
     tree.row("first");

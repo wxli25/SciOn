@@ -20,13 +20,16 @@ export const SECOND_HOME = `${T3_HOME}-second-environment`;
  * origin through CORS and registers the replay agent; `paired` gets the Add environment input. */
 const runSecondServer = Effect.fn("scenario.secondServer")(function* (
   devUrl: string,
+  existingHome: string | undefined,
   paired: (target: { readonly host: string; readonly token: string }) => void,
 ) {
   const path = yield* Path.Path;
   const node = yield* HostProcess.ExecutablePath;
+  const delimiter = (yield* HostProcess.isWindows) ? ";" : ":";
   const hostEnvironment = yield* HostProcess.Environment;
   const port = yield* (yield* NetService.NetService).reserveLoopbackPort();
-  yield* prepareHome(SECOND_HOME);
+  const home = existingHome ?? SECOND_HOME;
+  if (existingHome === undefined) yield* prepareHome(home);
   const token = yield* Deferred.make<string>();
   const server = yield* start({
     cwd: APP_DIR,
@@ -39,12 +42,12 @@ const runSecondServer = Effect.fn("scenario.secondServer")(function* (
       "--port",
       String(port),
       "--base-dir",
-      SECOND_HOME,
+      home,
       "--dev-url",
       devUrl,
     ],
     env: {
-      PATH: `${path.join(SECOND_HOME, "bin")}:${hostEnvironment.PATH ?? ""}`,
+      PATH: `${path.join(home, "bin")}${delimiter}${hostEnvironment.PATH ?? ""}`,
       HOME: hostEnvironment.HOME,
       T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
       ...SCENARIO_MACHINE_ENV,
@@ -69,10 +72,10 @@ const runSecondServer = Effect.fn("scenario.secondServer")(function* (
 });
 
 /** Starts the second server for the web app at `devUrl`. `ready` settles with its pairing input. */
-export function startSecondServer(devUrl: string) {
+export function startSecondServer(devUrl: string, existingHome?: string) {
   const pairing = Promise.withResolvers<{ readonly host: string; readonly token: string }>();
   const server = Effect.runFork(
-    runSecondServer(devUrl, pairing.resolve).pipe(
+    runSecondServer(devUrl, existingHome, pairing.resolve).pipe(
       Effect.scoped,
       Effect.provide([NodeServices.layer, NetService.layer]),
     ),

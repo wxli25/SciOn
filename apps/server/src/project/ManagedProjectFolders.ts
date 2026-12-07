@@ -124,6 +124,7 @@ export class ManagedProjectFolders extends Context.Service<
     /** Removes failed/cancelled creations' folders only while no project owns them. */
     readonly createNamedProject: (input: {
       readonly name: string;
+      readonly plainFolder?: boolean;
       readonly scripts?: readonly ProjectScript[];
     }) => Effect.Effect<
       {
@@ -398,6 +399,7 @@ const make = Effect.gen(function* () {
 
   const claimNamedFolder = Effect.fn("ManagedProjectFolders.claimNamedFolder")(function* (
     name: string,
+    plainFolder: boolean,
   ) {
     yield* fileSystem
       .makeDirectory(namedProjectsRoot, { recursive: true })
@@ -406,7 +408,7 @@ const make = Effect.gen(function* () {
           (cause) => new NamedProjectFolderError({ folder: namedProjectsRoot, cause }),
         ),
       );
-    const folderName = newProjectFolderName(name);
+    const folderName = newProjectFolderName(name, plainFolder);
     const claimed = yield* claimFreeFolder(
       (attempt) =>
         Effect.succeed(
@@ -475,10 +477,15 @@ const make = Effect.gen(function* () {
   const createNamedProject: ManagedProjectFolders["Service"]["createNamedProject"] = Effect.fn(
     "ManagedProjectFolders.createNamedProject",
   )(function* (input) {
-    const workspaceRoot = yield* claimNamedFolder(input.name);
+    const workspaceRoot = yield* claimNamedFolder(input.name, input.plainFolder === true);
     const removeFolder = fileSystem.remove(workspaceRoot, { recursive: true }).pipe(Effect.ignore);
     const prepared = yield* Effect.all([
-      scaffoldRepository(workspaceRoot, input.name).pipe(
+      (input.plainFolder
+        ? fileSystem
+            .writeFileString(path.join(workspaceRoot, "subject.md"), `# ${input.name}\n`)
+            .pipe(Effect.as(undefined))
+        : scaffoldRepository(workspaceRoot, input.name)
+      ).pipe(
         Effect.mapError((cause) => new NamedProjectFolderError({ folder: workspaceRoot, cause })),
       ),
       random

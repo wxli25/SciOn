@@ -108,10 +108,10 @@ export function foldLatinDiacritics(text: string): string {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
-export function newProjectFolderName(name: string): string {
+export function newProjectFolderName(name: string, plainFolder = false): string {
   const slug = foldLatinDiacritics(name)
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    .replace(plainFolder ? /[^\p{L}\p{N}]+/gu : /[^a-z0-9]+/g, "-")
     .replace(/^-+/, "")
     .slice(0, 64)
     .replace(/-+$/, "");

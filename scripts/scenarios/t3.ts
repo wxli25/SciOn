@@ -93,7 +93,7 @@ type ServerApi = {
  */
 const serverApis = new Map<string, Promise<ServerApi>>();
 
-const uuid = SecureRandom.SecureRandom.pipe(
+export const uuid = SecureRandom.SecureRandom.pipe(
   Effect.flatMap((random) => random.uuidV4()),
   Effect.provide(NodeCrypto.layer),
 );

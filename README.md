@@ -1,6 +1,6 @@
 # SciOn 科研工作台
 
-SciOn 是基于 T3 Code 源码开发的非官方科研工作台。当前骨架为课题对话提供「论文」「摘记」「记忆」三个可关闭的右侧标签。三个标签目前显示空状态。
+SciOn 是基于 T3 Code 源码开发的非官方科研工作台。点击左栏课题名可回到该课题固定的主对话，旁边的箭头控制分组展开与收起。主对话保存在本机应用数据目录。当前骨架为课题对话提供「论文」「摘记」「记忆」三个可关闭的右侧标签。三个标签目前显示空状态。
 
 ## 开发与验收
 
@@ -11,7 +11,15 @@ vp install --frozen-lockfile
 vp run build:desktop
 ```
 
-**验收这个版本**　在课题对话中打开右侧面板，选择「论文」，再用加号打开「摘记」和「记忆」。切换标签、关闭其中一个，再收起整个右栏，输入框里的草稿应当保留。仓库根目录可运行 `vp run scenarios scenarios/research-panel-tabs.e2e.ts --target web --video off --retries 0` 复验中英文交互。
+**验收课题与主对话**　新建一个课题，再从本地打开另一个普通文件夹。在两个课题中各发一句不同的话，点击课题名来回切换、连续点击同一课题，再退出并重开。每次都应显示该课题的原消息。点旁边的箭头时，当前对话应停在原处。有多条历史对话的旧课题首次打开时，选用最早的、由用户创建且仍有效的本地独立对话。
+
+在仓库根目录运行课题入口、重启和中断重试的自动验收。
+
+```powershell
+vp run scenarios scenarios/subject-main-thread.e2e.ts scenarios/subject-restart.e2e.ts --target web --video off --retries 0
+```
+
+**验收右栏**　在课题对话中打开右侧面板，选择「论文」，再用加号打开「摘记」和「记忆」。切换标签、关闭其中一个，再收起整个右栏，输入框里的草稿应当保留。仓库根目录可运行 `vp run scenarios scenarios/research-panel-tabs.e2e.ts --target web --video off --retries 0` 复验中英文交互。
 
 Windows 免安装预览使用下列 PowerShell 命令构建。在独立测试账户里运行输出目录中的 `Start-SciOn.cmd`。启动器将窗口配置和服务数据放在该账户的 `%LOCALAPPDATA%\SciOn-Preview` 下。
 

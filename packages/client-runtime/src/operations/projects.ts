@@ -303,8 +303,12 @@ export function getCloneDestinationPath(
   return `${base}${base.endsWith("\\") ? name.replaceAll("/", "\\") : name}`;
 }
 
-export function getNewProjectPathPreview(newProjectsRoot: string, name: string): string {
-  return getCloneDestinationPath(newProjectsRoot, newProjectFolderName(name));
+export function getNewProjectPathPreview(
+  newProjectsRoot: string,
+  name: string,
+  plainFolder = false,
+): string {
+  return getCloneDestinationPath(newProjectsRoot, newProjectFolderName(name, plainFolder));
 }
 
 export interface NewProjectPublishTarget {
