@@ -1,8 +1,30 @@
 /// <reference lib="dom" />
 // Steps shared by the scenarios that read the research fixture PDF.
-import type { test } from "./t3.ts";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+import type { rpcClient, test } from "./t3.ts";
 
 type ScenarioBrowser = Parameters<Parameters<typeof test>[2]>[0]["browser"];
+type Client = Effect.Success<ReturnType<typeof rpcClient>>;
+
+/** Waits until the replay agent lists `model`; its models appear once it has been probed. */
+export const replayModelListed = (client: Client, model: string) =>
+  client.subscribeServerConfig({}).pipe(
+    Stream.filter((event) =>
+      (event.type === "snapshot"
+        ? event.config.providers
+        : event.type === "providerStatuses"
+          ? event.payload.providers
+          : []
+      ).some(
+        (provider) =>
+          provider.instanceId === "devReplay" &&
+          provider.models?.some((listed) => listed.slug === model),
+      ),
+    ),
+    Stream.runHead,
+    Effect.timeout("30 seconds"),
+  );
 
 /** Selects the second "Signal drift decreased." on page 2 of the fixture PDF and opens its menu. */
 export async function selectRepeatedPassage(browser: ScenarioBrowser) {

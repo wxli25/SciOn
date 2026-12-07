@@ -21,7 +21,7 @@ const decodeNote = Schema.decodeUnknownSync(ResearchNote);
 
 // Multiple WebSocket connections share one writer per subject. Append-only note writes preserve hand-written text.
 const writers = new Map<string, Promise<unknown>>();
-async function serialize<T>(key: string, operation: () => Promise<T>): Promise<T> {
+export async function serialize<T>(key: string, operation: () => Promise<T>): Promise<T> {
   const result = (writers.get(key) ?? Promise.resolve()).catch(() => undefined).then(operation);
   writers.set(key, result);
   try {
@@ -31,7 +31,7 @@ async function serialize<T>(key: string, operation: () => Promise<T>): Promise<T
   }
 }
 
-async function safeEntry(file: string, directory = false) {
+export async function safeEntry(file: string, directory = false) {
   try {
     const info = await NodeFSP.lstat(file);
     if (!(directory ? info.isDirectory() : info.isFile()))
@@ -41,7 +41,7 @@ async function safeEntry(file: string, directory = false) {
   }
 }
 
-async function readOptional(file: string) {
+export async function readOptional(file: string) {
   await safeEntry(file);
   try {
     return await NodeFSP.readFile(file, "utf8");
@@ -94,7 +94,7 @@ export function writeSubjectDescription(root: string, description: string, previ
   });
 }
 
-async function atomicWrite(file: string, data: Buffer | string) {
+export async function atomicWrite(file: string, data: Buffer | string) {
   const temp = file + "." + NodeCrypto.randomUUID() + ".tmp";
   try {
     await NodeFSP.writeFile(temp, data, { flag: "wx" });
@@ -162,11 +162,16 @@ export function paperLibrary(stateDir: string) {
       throw error;
     }
   }
-  async function readPage(root: string, paperId: string, page: number, start = 0, quote?: string) {
+  /** The whole text of one page of a paper linked to the subject. */
+  async function pageText(root: string, paperId: string, page: number) {
     const paper = await linkedPaper(root, paperId);
     if (!Number.isSafeInteger(page) || page < 1 || page > paper.pages)
       throw new Error("Page is outside this PDF.");
     const { text } = await extractPdf(await readOriginal(paperId), page);
+    return { paper, text };
+  }
+  async function readPage(root: string, paperId: string, page: number, start = 0, quote?: string) {
+    const { paper, text } = await pageText(root, paperId, page);
     if (quote !== undefined && (!quote.trim() || text.slice(start, start + quote.length) !== quote))
       throw new Error("The selected passage does not match the original PDF page.");
     if (!Number.isSafeInteger(start) || start < 0 || start > text.length)
@@ -183,6 +188,7 @@ export function paperLibrary(stateDir: string) {
     };
   }
   return {
+    pageText,
     readPage,
     async list(root: string) {
       const papers = await links(root);

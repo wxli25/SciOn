@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../../../config.ts";
 import * as Projects from "../../../project/ProjectService.ts";
+import { saveComparison } from "../../../research/ComparisonService.ts";
 import { subjectMemory } from "../../../research/MemoryService.ts";
 import { noteCatalog } from "../../../research/NoteCatalog.ts";
 import { paperLibrary } from "../../../research/PaperLibrary.ts";
@@ -124,6 +125,15 @@ export const layer = Access.toLayer(ResearchToolkit, {
           ),
         );
       return { memory };
+    }),
+  ),
+  research_save_comparison: Access.actsAsCaller((comparison) =>
+    Effect.gen(function* () {
+      const { library, root } = yield* callerSubject;
+      return yield* reading(
+        () => saveComparison(library, root, comparison),
+        "Could not save the comparison.",
+      );
     }),
   ),
 });

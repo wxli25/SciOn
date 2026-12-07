@@ -15,6 +15,7 @@ import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../../../config.ts";
 import * as Projects from "../../../project/ProjectService.ts";
+import { ComparisonInput } from "../../../research/ComparisonService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 
@@ -111,6 +112,20 @@ export const ResearchToolkit = Toolkit.make(
       id: ResearchMemoryInput.fields.id,
     }),
     success: Schema.Struct({ memory: ResearchBackground.fields.memory }),
+  })
+    .annotate(Tool.Readonly, false)
+    .annotate(Tool.Destructive, true)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("research_save_comparison", {
+    ...shared,
+    description:
+      "Save a comparison of papers of the calling thread's subject as a table in outputs/, one row per paper. Read the pages with research_read_page first. A cell that states a finding needs its page and a quote copied from that page; every quote is checked against the PDF and nothing is saved unless all are found. Leave value empty where the paper does not say, never fill it from memory: the cell is saved as not stated. Saving under the same title replaces that table. Returns the file's path in the subject folder; tell the user.",
+    parameters: ComparisonInput,
+    success: Schema.Struct({
+      path: Schema.String,
+      cited: NonNegativeInt,
+      notStated: NonNegativeInt,
+    }),
   })
     .annotate(Tool.Readonly, false)
     .annotate(Tool.Destructive, true)

@@ -3,11 +3,10 @@
 import * as NodeFSP from "node:fs/promises";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
 import { ProviderInstanceId } from "@t3tools/contracts";
 import { T3_HOME } from "../e2e.config.ts";
 import { rpcClient, runPromise, test, WEB } from "./t3.ts";
-import { highlightedPassage, selectRepeatedPassage } from "./research-papers.ts";
+import { highlightedPassage, replayModelListed, selectRepeatedPassage } from "./research-papers.ts";
 
 type ScenarioBrowser = Parameters<Parameters<typeof test>[2]>[0]["browser"];
 type Client = Effect.Success<ReturnType<typeof rpcClient>>;
@@ -84,25 +83,7 @@ for (const language of ["en", "zh"] as const)
       const paper = await call((client) =>
         client["research.import"]({ projectId, title: "Observations.pdf", data }),
       );
-      // The recording is listed once the replay agent has been probed.
-      await call((client) =>
-        client.subscribeServerConfig({}).pipe(
-          Stream.filter((event) =>
-            (event.type === "snapshot"
-              ? event.config.providers
-              : event.type === "providerStatuses"
-                ? event.payload.providers
-                : []
-            ).some(
-              (provider) =>
-                provider.instanceId === "devReplay" &&
-                provider.models?.some((model) => model.slug === "paper-answer"),
-            ),
-          ),
-          Stream.runHead,
-          Effect.timeout("30 seconds"),
-        ),
-      );
+      await call((client) => replayModelListed(client, "paper-answer"));
       const thread = await call((client) =>
         client["projects.openSubject"]({
           projectId,

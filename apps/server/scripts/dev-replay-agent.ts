@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off
+// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalFetch:off
 /**
  * A free ACP agent for dev servers. It plays recorded ACP transcripts with simulated
  * streaming, so the real adapter, orchestration, and UI run without a paid model.
@@ -75,6 +75,10 @@ export const SCENARIOS = [
   { id: "bench-heavy", name: "Heavy turn", file: "./dev-replay/bench_heavy_transcript.ndjson" },
   { id: "bench-stream", name: "Long stream", file: "./dev-replay/bench_stream_transcript.ndjson" },
 ] as const;
+
+// No recording: each prompt names one of the server's own tools, and the agent calls it for real.
+const TOOL_CALL = { id: "tool-call", name: "Tool call" } as const;
+const MODELS = [...SCENARIOS, TOOL_CALL];
 
 // Session setup and vendor state stay out: they would replace the replay agent's own models.
 const REPLAYED_UPDATES = new Set([
@@ -167,6 +171,106 @@ function materialize(
   );
 }
 
+/** The server tool a prompt asks for: `call <tool> <JSON arguments>` on a line of its own. */
+export function parseToolCall(prompt: unknown) {
+  const text = (Array.isArray(prompt) ? prompt : [])
+    .map((block: { type?: unknown; text?: unknown }) =>
+      block?.type === "text" && typeof block.text === "string" ? block.text : "",
+    )
+    .join("\n");
+  const request = [...text.matchAll(/^call ([\w.-]+) (\{.*\})\s*$/gm)].at(-1);
+  if (request === undefined) return undefined;
+  try {
+    return { tool: request[1]!, args: JSON.parse(request[2]!) as Record<string, unknown> };
+  } catch {
+    return undefined;
+  }
+}
+
+interface ServerTools {
+  readonly endpoint: string;
+  readonly authorization: string;
+}
+
+/** The server's tool endpoint, from the bridge the client asks the agent to start for a session. */
+function serverTools(mcpServers: unknown): ServerTools | undefined {
+  for (const server of Array.isArray(mcpServers) ? mcpServers : []) {
+    const env = new Map<unknown, unknown>(
+      (Array.isArray(server?.env) ? server.env : []).map(
+        (entry: { name?: unknown; value?: unknown }) => [entry?.name, entry?.value],
+      ),
+    );
+    const endpoint = env.get("T3_ACP_MCP_ENDPOINT");
+    const authorization = env.get("T3_ACP_MCP_AUTHORIZATION");
+    if (typeof endpoint === "string" && typeof authorization === "string")
+      return { endpoint, authorization };
+  }
+  return undefined;
+}
+
+/** Calls one tool as the session's thread and returns the text it answered with. */
+async function callServerTool(
+  server: ServerTools,
+  tool: string,
+  args: Record<string, unknown>,
+  signal: AbortSignal,
+) {
+  let mcpSession: string | null = null;
+  const headers = () => ({
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    authorization: server.authorization,
+    ...(mcpSession === null ? {} : { "mcp-session-id": mcpSession }),
+  });
+  const post = async (message: object) => {
+    const response = await fetch(server.endpoint, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ jsonrpc: "2.0", ...message }),
+      signal,
+    });
+    mcpSession = response.headers.get("mcp-session-id") ?? mcpSession;
+    const body = await response.text();
+    if (!response.ok) throw new Error(`The tool endpoint answered ${response.status}: ${body}`);
+    return body;
+  };
+  try {
+    await post({
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "t3-dev-replay", version: "1" },
+      },
+    });
+    await post({ method: "notifications/initialized" });
+    const body = await post({
+      id: 2,
+      method: "tools/call",
+      params: { name: tool, arguments: args },
+    });
+    // The answer is plain JSON or the data lines of an event stream.
+    const answer = body
+      .split("\n")
+      .map((line) => line.replace(/^data: ?/, "").trim())
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line) as JsonRpcMessage)
+      .find((message) => message.id === 2);
+    if (answer?.error !== undefined) return { failed: true, text: JSON.stringify(answer.error) };
+    const result = answer?.result as
+      | { isError?: boolean; content?: ReadonlyArray<{ type?: string; text?: string }> }
+      | undefined;
+    return {
+      failed: result?.isError === true,
+      text: (result?.content ?? []).map((part) => part.text ?? "").join("\n"),
+    };
+  } finally {
+    if (mcpSession !== null)
+      await fetch(server.endpoint, { method: "DELETE", headers: headers() }).catch(() => undefined);
+  }
+}
+
 /** The tool call a permission answer rejected, if the user declined or cancelled. */
 function permissionRejectedToolCallId(request: LogicalFrame, answer: unknown): string | undefined {
   if (request.method !== "session/request_permission") return undefined;
@@ -196,7 +300,13 @@ function runAgent(): void {
 
   const sessions = new Map<
     string,
-    { cwd: string; model: string; promptCount: number; cancel: (() => void) | undefined }
+    {
+      cwd: string;
+      model: string;
+      promptCount: number;
+      cancel: (() => void) | undefined;
+      tools: ServerTools | undefined;
+    }
   >();
   const pendingAgentRequests = new Map<string, (result: unknown) => void>();
   let nextAgentRequestId = 1;
@@ -281,6 +391,37 @@ function runAgent(): void {
     }
   };
 
+  const playToolCall = async (sessionId: string, prompt: unknown, signal: AbortSignal) => {
+    const update = (body: object) =>
+      send({ method: "session/update", params: { sessionId, update: body } });
+    const say = (text: string) =>
+      update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+    const request = parseToolCall(prompt);
+    const server = sessions.get(sessionId)!.tools;
+    if (request === undefined) return say("Write: call <tool> <JSON arguments>");
+    if (server === undefined) return say("This session has no server tools.");
+    const toolCallId = NodeCrypto.randomUUID();
+    update({
+      sessionUpdate: "tool_call",
+      toolCallId,
+      title: request.tool,
+      kind: "other",
+      status: "in_progress",
+      rawInput: request.args,
+    });
+    const answer = await callServerTool(server, request.tool, request.args, signal).catch(
+      (error: Error) => ({ failed: true, text: error.message }),
+    );
+    if (signal.aborted) return;
+    update({
+      sessionUpdate: "tool_call_update",
+      toolCallId,
+      status: answer.failed ? "failed" : "completed",
+      content: [{ type: "content", content: { type: "text", text: answer.text } }],
+    });
+    say(`${request.tool} ${answer.failed ? "refused" : "answered"}:\n\n${answer.text}`);
+  };
+
   const handleRequest = async (message: JsonRpcMessage): Promise<unknown> => {
     const params = message.params ?? {};
     switch (message.method) {
@@ -301,12 +442,18 @@ function runAgent(): void {
         const sessionId =
           message.method === "session/load" ? String(params.sessionId) : NodeCrypto.randomUUID();
         const cwd = typeof params.cwd === "string" ? params.cwd : process.cwd();
-        sessions.set(sessionId, { cwd, model: SCENARIOS[0].id, promptCount: 0, cancel: undefined });
+        sessions.set(sessionId, {
+          cwd,
+          model: SCENARIOS[0].id,
+          promptCount: 0,
+          cancel: undefined,
+          tools: serverTools(params.mcpServers),
+        });
         return {
           ...(message.method === "session/new" ? { sessionId } : {}),
           models: {
             currentModelId: SCENARIOS[0].id,
-            availableModels: SCENARIOS.map((scenario) => ({
+            availableModels: MODELS.map((scenario) => ({
               modelId: scenario.id,
               name: scenario.name,
             })),
@@ -315,7 +462,7 @@ function runAgent(): void {
       }
       case "session/set_model": {
         const session = sessions.get(String(params.sessionId));
-        if (!SCENARIOS.some((scenario) => scenario.id === params.modelId)) {
+        if (!MODELS.some((scenario) => scenario.id === params.modelId)) {
           throw Object.assign(new Error(`Unknown replay scenario ${String(params.modelId)}`), {
             code: -32602,
           });
@@ -330,14 +477,16 @@ function runAgent(): void {
         const sessionId = String(params.sessionId);
         const session = sessions.get(sessionId);
         if (session === undefined) throw new Error(`Unknown session ${sessionId}`);
-        const turns = loadTurns(session.model);
+        const live = session.model === TOOL_CALL.id;
+        const turns = live ? [] : loadTurns(session.model);
         const turn = turns[session.promptCount % Math.max(turns.length, 1)];
         session.promptCount += 1;
         const controller = new AbortController();
         session.cancel = () => controller.abort();
         let ended: "cancelled" | undefined;
         try {
-          if (turn !== undefined) ended = await playTurn(sessionId, turn, controller.signal);
+          if (live) await playToolCall(sessionId, params.prompt, controller.signal);
+          else if (turn !== undefined) ended = await playTurn(sessionId, turn, controller.signal);
         } finally {
           session.cancel = undefined;
         }

@@ -1,12 +1,13 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeHttp from "node:http";
 import * as NodeReadline from "node:readline";
 import * as NodeURL from "node:url";
 
 import { describe, expect, it } from "@effect/vitest";
 
-import { parseReplayTurns, SCENARIOS, streamChunks } from "./dev-replay-agent.ts";
+import { parseReplayTurns, parseToolCall, SCENARIOS, streamChunks } from "./dev-replay-agent.ts";
 
 interface AgentMessage {
   readonly id?: number;
@@ -17,6 +18,7 @@ interface AgentMessage {
       readonly toolCallId?: string;
       readonly status?: string;
       readonly rawInput?: { readonly path?: string };
+      readonly content?: { readonly text?: string };
     };
   };
   readonly result?: { readonly sessionId?: string; readonly stopReason?: string };
@@ -185,6 +187,127 @@ describe("dev replay agent", () => {
     const turns = parseReplayTurns(transcript);
     expect(turns).toHaveLength(1);
     expect(turns[0]!.frames).toHaveLength(1);
+  });
+
+  it("reads the tool call a prompt asks for from its last such line", () => {
+    const prompt = (text: string) => [{ type: "resource" }, { type: "text", text }];
+    expect(
+      parseToolCall(prompt('Background\ncall first {}\ncall save_table {"title":"A b"}\n')),
+    ).toEqual({ tool: "save_table", args: { title: "A b" } });
+    expect(parseToolCall(prompt("Please call save_table {}"))).toBeUndefined();
+    expect(parseToolCall(prompt("call save_table {broken}"))).toBeUndefined();
+    expect(parseToolCall(undefined)).toBeUndefined();
+  });
+
+  it("calls the server tool a prompt names as the session's thread and reports the answer", async () => {
+    const calls: Array<{ method: string; authorization: string | undefined; params: unknown }> = [];
+    const server = NodeHttp.createServer((request, response) => {
+      const chunks: Array<Buffer> = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      request.on("end", () => {
+        if (request.method === "DELETE") {
+          calls.push({
+            method: "DELETE",
+            authorization: request.headers.authorization,
+            params: null,
+          });
+          return response.end();
+        }
+        const message = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+          id?: number;
+          method: string;
+          params?: { name?: string };
+        };
+        calls.push({
+          method: message.method,
+          authorization: request.headers.authorization,
+          params: message.params,
+        });
+        if (message.id === undefined) return response.writeHead(202).end();
+        const result =
+          message.method === "initialize"
+            ? { protocolVersion: "2025-06-18", capabilities: {} }
+            : {
+                isError: message.params?.name === "refuse",
+                content: [{ type: "text", text: `ran ${message.params?.name}` }],
+              };
+        // The real endpoint answers a tool call as an event stream.
+        response.writeHead(200, {
+          "content-type": "text/event-stream",
+          "mcp-session-id": "tools-1",
+        });
+        response.end(
+          `event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", id: message.id, result })}\n\n`,
+        );
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as { port: number };
+    const prompt = (text: string) => (sessionId: string) => ({
+      method: "session/prompt",
+      params: { sessionId, prompt: [{ type: "text", text }] },
+    });
+    try {
+      const { received } = await talkToAgent([
+        () => ({
+          method: "session/new",
+          params: {
+            cwd: "/tmp",
+            mcpServers: [
+              {
+                name: "t3-code",
+                command: "node",
+                args: [],
+                env: [
+                  { name: "T3_ACP_MCP_ENDPOINT", value: `http://127.0.0.1:${port}/mcp` },
+                  { name: "T3_ACP_MCP_AUTHORIZATION", value: "Bearer thread-token" },
+                ],
+              },
+            ],
+          },
+        }),
+        (sessionId) => ({
+          method: "session/set_model",
+          params: { sessionId, modelId: "tool-call" },
+        }),
+        prompt('call save_table {"title":"A b"}'),
+        prompt("call refuse {}"),
+        prompt("no call here"),
+      ]);
+      expect(calls.map((call) => call.method)).toEqual([
+        "initialize",
+        "notifications/initialized",
+        "tools/call",
+        "DELETE",
+        "initialize",
+        "notifications/initialized",
+        "tools/call",
+        "DELETE",
+      ]);
+      expect(new Set(calls.map((call) => call.authorization))).toEqual(
+        new Set(["Bearer thread-token"]),
+      );
+      expect(calls[2]!.params).toEqual({ name: "save_table", arguments: { title: "A b" } });
+      const updates = received.flatMap((message) =>
+        message.params?.update === undefined ? [] : [message.params.update],
+      );
+      expect(
+        updates.flatMap((update) =>
+          update.sessionUpdate === "tool_call_update" ? [update.status] : [],
+        ),
+      ).toEqual(["completed", "failed"]);
+      expect(
+        updates.flatMap((update) =>
+          update.sessionUpdate === "agent_message_chunk" ? [update.content?.text] : [],
+        ),
+      ).toEqual([
+        "save_table answered:\n\nran save_table",
+        "refuse refused:\n\nran refuse",
+        "Write: call <tool> <JSON arguments>",
+      ]);
+    } finally {
+      server.close();
+    }
   });
 
   it("streams text in chunks that rebuild the original", () => {
