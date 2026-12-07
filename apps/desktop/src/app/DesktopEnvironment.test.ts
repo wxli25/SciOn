@@ -40,12 +40,16 @@ const makeEnvironment = (
 describe("DesktopEnvironment", () => {
   it.effect("uses the packaged Windows server sidecar as the backend root", () =>
     Effect.gen(function* () {
-      const environment = yield* makeEnvironment({
-        platform: "win32",
-        isPackaged: true,
-        appPath: "/install/resources/app.asar",
-        resourcesPath: "/install/resources",
-      });
+      const environment = yield* makeEnvironment(
+        {
+          platform: "win32",
+          isPackaged: true,
+          appPath: "/install/resources/app.asar",
+          resourcesPath: "/install/resources",
+        },
+        { T3CODE_HOME: "/legacy/t3", VITE_DEV_SERVER_URL: "http://localhost:5173" },
+      );
+      assert.isFalse(environment.isDevelopment);
 
       assert.equal(environment.baseDir, "/Users/alice/AppData/Local/SciOn/service");
       assert.equal(environment.displayName, "SciOn");

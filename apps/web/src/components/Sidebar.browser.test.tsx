@@ -37,6 +37,7 @@ import { act, fakeTimers, render, stubGlobal } from "../../test/render";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture } from "../test-fixtures";
+import { useOpenSubject } from "../hooks/useOpenSubject";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSettings";
@@ -75,6 +76,7 @@ vi.mock(import("../state/olderSettledShelf"), async (original) => {
 vi.mock("../state/entities", { spy: true });
 vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
+vi.mock("../hooks/useOpenSubject", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
 vi.mock("../hooks/useThreadRouteTarget", { spy: true });
 vi.mock("./sidebar/SidebarThreadRow", { spy: true });
@@ -167,13 +169,16 @@ describe("sidebar header new thread", () => {
   });
 });
 
-// regression: #41549 a grouped project's folder New thread went to the primary copy
-describe("sidebar project folder new thread", () => {
-  it("starts in the copy of the viewed thread, as the new-thread shortcut does", async () => {
+describe("opening a grouped subject folder", () => {
+  it("opens the main conversation in the copy of the viewed thread", async () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: true,
+      sidebarProjectGroupingMode: "repository",
+    });
     const primary = EnvironmentId.make("local");
     const dev1 = EnvironmentId.make("dev1");
     const repositoryIdentity = {
@@ -204,6 +209,8 @@ describe("sidebar project folder new thread", () => {
     const threadRef = scopeThreadRef(dev1, dev1Thread.id);
     vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
     const dev1ProjectRef = scopeProjectRef(dev1, dev1Copy.id);
+    const openSubject = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useOpenSubject).mockReturnValue(openSubject);
     const startThread = vi.fn().mockResolvedValue(null);
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
@@ -220,9 +227,14 @@ describe("sidebar project folder new thread", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    await userEvent.click(screen.getByRole("button", { name: "New thread in acme/demo-repo" }));
+    await userEvent.click(
+      screen
+        .getByTestId("sidebar-project-folder")
+        .getByRole("button", { name: /^acme\/demo-repo/ }),
+    );
 
-    expect(startThread).toHaveBeenCalledExactlyOnceWith(dev1ProjectRef);
+    expect(openSubject).toHaveBeenCalledExactlyOnceWith(dev1ProjectRef);
+    expect(startThread).not.toHaveBeenCalled();
   });
 });
 
@@ -306,6 +318,7 @@ describe("sidebar project labels for older records", () => {
       stack.defer(() => __setClientSettingsForTests(previousSettings));
       __setClientSettingsForTests({
         ...DEFAULT_CLIENT_SETTINGS,
+        boringSidebarEnabled: false,
         sidebarProjectGroupingMode: mode,
       });
       const older = { ...project("older"), title: "Desktop", workspaceRoot: "/projects/Desktop" };
@@ -832,7 +845,7 @@ describe("sidebar thread menu on a phone", () => {
       </SidebarProvider>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Sheet closed" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add project" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add subject" }));
     expect(openCommandPalette).toHaveBeenCalledExactlyOnceWith({ open: "add-project" });
     await expect.element(screen.getByRole("button", { name: "Sheet closed" })).toBeInTheDocument();
   });
@@ -1232,7 +1245,11 @@ describe("sidebar thread card layout", () => {
     stack.defer(() => style.remove());
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarRowLayout: layout });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
+      sidebarRowLayout: layout,
+    });
     const shortProject = project("web");
     const longName = "a-project-name-long-enough-to-crowd-any-line-it-is-placed-on";
     const remoteId = EnvironmentId.make("remote");

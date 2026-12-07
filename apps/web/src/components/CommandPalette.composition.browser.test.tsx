@@ -20,6 +20,12 @@ import { projectEnvironment } from "../state/projects";
 import { sourceControlEnvironment } from "../state/sourceControl";
 import { AsyncResult } from "effect/reactivity";
 
+// These composition cases also exercise the upstream clone and publish dialogs.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, sourceControl: true } };
+});
+
 const createdProject = {
   _tag: "Success",
   value: { projectId: "project-created", workspaceRoot: "/workspace/new-project" },
@@ -31,7 +37,7 @@ const scopes = vi.hoisted(() => ({
   isBrowsePending: false,
   lookupRepository: vi.fn(),
   createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
-  openDraft: vi.fn<() => Promise<void>>(),
+  openSubject: vi.fn<() => Promise<void>>(),
   addProject: vi.fn<() => Promise<{ _tag: "Success"; value: { projectId: string } }>>(),
   waitForProject: vi.fn<() => Promise<EnvironmentProject | undefined>>(),
 }));
@@ -39,7 +45,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.denied = deniedScope;
   scopes.sourceControl = sourceControl;
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
-  scopes.openDraft.mockReset().mockResolvedValue(undefined);
+  scopes.openSubject.mockReset().mockResolvedValue(undefined);
   scopes.addProject.mockReset().mockResolvedValue({
     _tag: "Success",
     value: { projectId: "project-cloned" },
@@ -86,12 +92,13 @@ vi.mock("../hooks/useSettings", async (original) => ({
 vi.mock("../hooks/useScratchProject", () => ({
   useScratchProject: () => ({ scratchEnvironmentId: () => null }),
 }));
+vi.mock("../hooks/useOpenSubject", () => ({ useOpenSubject: () => scopes.openSubject }));
 vi.mock("../hooks/useHandleNewThread", () => ({
   useHandleNewThread: () => ({
     activeDraftThread: null,
     activeThread: null,
     defaultProjectRef: null,
-    handleNewThread: scopes.openDraft,
+    handleNewThread: async () => undefined,
   }),
   useNewThreadHandler: () => async () => undefined,
 }));
@@ -182,7 +189,9 @@ describe.each(["repository", "folder", "destination"] as const)("add-project %s"
     setup();
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
     await act(() => openCommandPalette({ open: "add-project" }));
-    await page.getByText(step === "folder" ? "Local folder" : "Git URL", { exact: true }).click();
+    await page
+      .getByText(step === "folder" ? "Open local folder" : "Git URL", { exact: true })
+      .click();
     const input = () => page.getByRole("combobox");
     if (step === "destination") {
       await input().fill("https://example.com/team/project.git");
@@ -218,7 +227,7 @@ it.each([
     setup(undefined, undefined, isBrowsePending);
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
     await act(() => openCommandPalette({ open: "add-project" }));
-    await page.getByText("Local folder", { exact: true }).click();
+    await page.getByText("Open local folder", { exact: true }).click();
     const input = page.getByRole("combobox");
     await input.fill("/workspace/zzz");
     await userEvent.keyboard("{Tab}");
@@ -231,18 +240,23 @@ it.each([
 );
 
 it.each([
-  { step: "folder", source: "Local folder", keys: "", description: /^(?!.*(Ctrl|⌘)).*Add.*Enter/ },
+  {
+    step: "folder",
+    source: "Open local folder",
+    keys: "",
+    description: /^(?!.*(Ctrl|⌘)).*Add.*Enter/,
+  },
   {
     step: "highlighted folder",
-    source: "Local folder",
+    source: "Open local folder",
     keys: "{ArrowDown}",
     description: /Add.*(Ctrl|⌘) Enter/,
   },
   { step: "repository", source: "Git URL", keys: "", description: /Continue.*Enter/ },
-  { step: "new project", source: "New project", keys: "", description: /Create.*Enter/ },
+  { step: "new project", source: "New subject", keys: "", description: /Create.*Enter/ },
   {
     step: "permission-blocked folder",
-    source: "Local folder",
+    source: "Open local folder",
     keys: "",
     deniedScope: AuthOrchestrationOperateScope,
     description: "This connection cannot add projects.",
@@ -270,7 +284,7 @@ it("keeps the caret in place when an edit briefly makes the folder path not a pa
   setup();
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
   await act(() => openCommandPalette({ open: "add-project" }));
-  await page.getByText("Local folder", { exact: true }).click();
+  await page.getByText("Open local folder", { exact: true }).click();
   const input = () => page.getByRole("combobox");
   await input().fill("/workspace/project");
   await userEvent.keyboard("{Home}{ArrowRight}{Backspace}");
@@ -283,7 +297,7 @@ it("keeps the caret in place when an edit briefly makes the folder path not a pa
 
 it.each([
   { flow: "Git URL", value: "https://github.com/pingdotgg/t3code.git", submit: "Continue (Enter)" },
-  { flow: "New project", value: "demo-tab-order", submit: /^Create \(/ },
+  { flow: "New subject", value: "demo-tab-order", submit: /^Create \(/ },
 ])("moves focus from the $flow input to its enabled submit button on Tab", async (step) => {
   setup();
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
@@ -301,7 +315,7 @@ it("tells screen readers whether a new project will be published", async () => {
   setup(undefined, githubAvailable);
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
   await act(() => openCommandPalette({ open: "add-project" }));
-  await page.getByText("New project", { exact: true }).click();
+  await page.getByText("New subject", { exact: true }).click();
   await page.getByRole("combobox").fill("demo-project");
   const option = page.getByRole("option", { name: /Create private repository/ });
   await expect.element(option).toHaveAttribute("aria-checked", "false");
@@ -320,7 +334,7 @@ async function startLateProjectAdd(source: string, input: string, draftId?: Draf
   const finished = Promise.withResolvers<void>();
   const created = Promise.withResolvers<typeof createdProject>();
   scopes.createNewProject.mockReturnValue(created.promise);
-  scopes.openDraft.mockReturnValue(finished.promise);
+  scopes.openSubject.mockReturnValue(finished.promise);
   scopes.addProject.mockImplementation(async () => {
     await finished.promise;
     return { _tag: "Success", value: { projectId: "project-added" } };
@@ -332,13 +346,15 @@ async function startLateProjectAdd(source: string, input: string, draftId?: Draf
       finished.resolve();
       await finished.promise;
     });
-    expect(source === "New project" ? scopes.openDraft : scopes.addProject).toHaveBeenCalledOnce();
+    expect(
+      source === "New subject" ? scopes.createNewProject : scopes.addProject,
+    ).toHaveBeenCalledOnce();
   };
 }
 
 it.each([
-  { source: "New project", input: "new-project" },
-  { source: "Local folder", input: "/workspace/existing" },
+  { source: "New subject", input: "new-project" },
+  { source: "Open local folder", input: "/workspace/existing" },
 ])("keeps a reopened palette open when $source finishes late", async ({ source, input }) => {
   setup();
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
@@ -357,7 +373,7 @@ it.each([
 it("keeps the view the user went back to when a folder add finishes late", async () => {
   setup();
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
-  const finish = await startLateProjectAdd("Local folder", "/workspace/existing");
+  const finish = await startLateProjectAdd("Open local folder", "/workspace/existing");
   await page.getByRole("combobox").fill("");
   await expect.element(page.getByText("Git URL", { exact: true })).toBeVisible();
 
@@ -371,12 +387,12 @@ it.each(["/", "/?panel=files"])(
   async (to) => {
     setup();
     await using screen = await render(<CommandPalette>{null}</CommandPalette>);
-    const finish = await startLateProjectAdd("Local folder", "/workspace/next");
+    const finish = await startLateProjectAdd("Open local folder", "/workspace/next");
 
     await act(() => screen.router!.navigate({ to }));
     await finish();
 
-    expect(scopes.openDraft).toHaveBeenCalledOnce();
+    expect(scopes.openSubject).toHaveBeenCalledOnce();
   },
 );
 
@@ -409,7 +425,7 @@ it.each([
   scopes.waitForProject.mockResolvedValue(project("added"));
   try {
     await using screen = await render(<CommandPalette>{null}</CommandPalette>);
-    const finish = await startLateProjectAdd("Local folder", "/workspace/added", draftId);
+    const finish = await startLateProjectAdd("Open local folder", "/workspace/added", draftId);
     await userEvent.keyboard("{Escape}");
     await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
     await act(() => {
@@ -424,7 +440,7 @@ it.each([
     await finish();
 
     expect(screen.router!.state.location.pathname).toBe("/local/another-thread");
-    expect(scopes.openDraft).not.toHaveBeenCalled();
+    expect(scopes.openSubject).not.toHaveBeenCalled();
     expect(store.getDraftSession(draftId)?.projectId).toBe(row.expected);
   } finally {
     store.clearDraftThread(draftId);
@@ -453,7 +469,7 @@ it.each([
   try {
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
     for (const name of ["older", "newer"]) {
-      await submitProjectAdd("Local folder", `/workspace/${name}`, draftId);
+      await submitProjectAdd("Open local folder", `/workspace/${name}`, draftId);
       await userEvent.keyboard("{Escape}");
       await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
     }
@@ -480,7 +496,7 @@ it("keeps a reopened palette open after a late folder pick", async () => {
   });
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
   await act(() => openCommandPalette({ open: "add-project" }));
-  await page.getByText("Local folder", { exact: true }).click();
+  await page.getByText("Open local folder", { exact: true }).click();
   const search = page.getByRole("combobox");
   page
     .getByRole("button", { name: /^Open in / })

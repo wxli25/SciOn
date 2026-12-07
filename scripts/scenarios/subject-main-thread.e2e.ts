@@ -143,16 +143,34 @@ test(
       );
       return id;
     };
-    await action("New project");
+    await browser.keyboard.press("Control+k");
+    for (const term of [
+      "Open pull requests",
+      "Open issues",
+      "Share with guest",
+      "Link pull request to thread",
+    ]) {
+      await search.fill(`> ${term}`);
+      await expect(palette.getByText(term, { exact: true })).toHaveCount(0);
+    }
+    await browser.keyboard.press("Escape");
+    await screen.getByRole("button", { name: "Add subject", exact: true }).click();
+    await expect(palette.getByText("Open local folder", { exact: true })).toBeVisible();
+    await expect(palette.getByText("Git URL", { exact: true })).toHaveCount(0);
+    await palette.getByText("New subject", { exact: true }).click();
     await search.fill("Created subject");
     await palette.getByRole("button", /^Create \(/).click();
     const created = await register();
-    await action("Add project");
-    await palette.getByText("Local folder", { exact: true }).click();
+    await action("Open local folder");
     await search.fill(folder);
     await browser.keyboard.press("Enter");
     await expect.poll(threadPath).not.toContain(created);
     const imported = await register();
+    await expect(screen.getByRole("button", "Toggle terminal drawer")).toHaveCount(0);
+    await screen.getByRole("button", { name: /^Toggle right panel/ }).click();
+    await screen.getByRole("button", { name: "Notes", exact: true }).click();
+    await expect(screen.getByText("No notes in this subject yet.")).toBeVisible();
+    await screen.getByRole("button", { name: /^Toggle right panel/ }).click();
     const rows = screen.getByTestId("sidebar-project-folder");
     await rows.getByRole("button", /^Created subject/).click();
     await expect.poll(threadPath).toContain(created);

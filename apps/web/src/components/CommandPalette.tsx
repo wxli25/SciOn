@@ -1,3 +1,4 @@
+import { researchWorkbench } from "~/researchWorkbench";
 import { useOpenSubject } from "../hooks/useOpenSubject";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
@@ -70,7 +71,6 @@ import {
   ChevronRightIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
-  FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
@@ -714,7 +714,9 @@ function OpenCommandPaletteDialog(props: {
       return left.label.localeCompare(right.label);
     });
 
-    return options;
+    return researchWorkbench.remoteConnections
+      ? options
+      : options.filter((option) => option.isPrimary);
   })();
   const defaultAddProjectEnvironmentId =
     addProjectEnvironmentOptions.find((option) => option.isConnected)?.environmentId ?? null;
@@ -750,7 +752,7 @@ function OpenCommandPaletteDialog(props: {
     );
   })();
   const sourceControlDiscovery = useEnvironmentQuery(
-    browseEnvironmentId === null
+    !researchWorkbench.sourceControl || browseEnvironmentId === null
       ? null
       : sourceControlEnvironment.discovery({
           environmentId: browseEnvironmentId,
@@ -1123,7 +1125,7 @@ function OpenCommandPaletteDialog(props: {
     setNewProjectPublishes(false);
     setNewProjectPublishKind(null);
     pushPaletteView({
-      addonIcon: <FolderGit2Icon className={ADDON_ICON_CLASS} />,
+      addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
       groups: [],
     });
   };
@@ -1142,7 +1144,7 @@ function OpenCommandPaletteDialog(props: {
         kind: "action",
         value: `action:add-project:${environmentId}:local`,
         searchTerms: ["local", "folder", "directory", "browse"],
-        title: gt("Local folder"),
+        title: gt("Open local folder"),
         description: gt("Browse a folder on disk"),
         icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
         keepOpen: true,
@@ -1156,10 +1158,10 @@ function OpenCommandPaletteDialog(props: {
       sourceItems.unshift({
         kind: "action",
         value: `action:add-project:${environmentId}:new`,
-        searchTerms: ["new project", "create", "empty", "repository", "git init"],
-        title: gt("New project"),
-        description: gt("Start a new Git repository from a name"),
-        icon: <FolderGit2Icon className={ITEM_ICON_CLASS} />,
+        searchTerms: ["new subject", "new project", "create", "local folder"],
+        title: gt("New subject"),
+        description: gt("Create a local subject folder"),
+        icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
         keepOpen: true,
         run: async () => {
           startNewProject(environmentId, environmentId);
@@ -1167,10 +1169,12 @@ function OpenCommandPaletteDialog(props: {
       });
     }
 
-    const orderedSources: ReadonlyArray<AddProjectRemoteSource> = [
-      "url",
-      ...sortAddProjectProviderSources(readinessBySource, offeredProvidersFor(environmentId)),
-    ];
+    const orderedSources: ReadonlyArray<AddProjectRemoteSource> = researchWorkbench.sourceControl
+      ? [
+          "url",
+          ...sortAddProjectProviderSources(readinessBySource, offeredProvidersFor(environmentId)),
+        ]
+      : [];
 
     for (const source of orderedSources) {
       const label = addProjectRemoteSourceLabel(source, messages);
@@ -1319,28 +1323,12 @@ function OpenCommandPaletteDialog(props: {
     defaultAddProjectEnvironmentId,
   );
 
-  const openAddProjectFlow = () => {
-    switch (addProjectEntry.kind) {
-      case "connect-environment":
-        openConnectionSettings();
-        return;
-      case "choose-environment":
-        pushPaletteView({
-          addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
-          groups: addProjectEnvironmentGroups,
-        });
-        return;
-      case "choose-source":
-        startAddProjectSourceSelection(addProjectEntry.environmentId);
-        return;
-    }
-  };
-
   // The view an "Add project" intent opens to follows the environments as they
   // connect, so it resolves here instead of being fixed when the palette opened.
   const addProjectEntryGroups = (): ReadonlyArray<CommandPaletteGroup> => {
     switch (addProjectEntry.kind) {
       case "connect-environment":
+        if (!researchWorkbench.remoteConnections) return [];
         return [
           {
             value: ADD_PROJECT_ENTRY_GROUP,
@@ -1439,7 +1427,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (triageEnvironmentId !== null && canTriage) {
+  if (researchWorkbench.sourceControl && triageEnvironmentId !== null && canTriage) {
     actionItems.push({
       kind: "action",
       value: "action:triage",
@@ -1479,7 +1467,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (portForwardItem) actionItems.push(portForwardItem);
+  if (researchWorkbench.remoteConnections && portForwardItem) actionItems.push(portForwardItem);
 
   const promptLinkTarget = paletteRouteTarget
     ? paletteRouteTarget.kind === "server"
@@ -1516,7 +1504,10 @@ function OpenCommandPaletteDialog(props: {
       icon: <LinkIcon className={ITEM_ICON_CLASS} />,
       run: () => copyPromptLink(plainPromptLink),
     });
-    if (promptLinkRepositoryOf(promptLinkInput.project) !== null) {
+    if (
+      researchWorkbench.sourceControl &&
+      promptLinkRepositoryOf(promptLinkInput.project) !== null
+    ) {
       const contextLink = composerPromptLink({ ...promptLinkInput, withContext: true });
       if (contextLink !== null) {
         actionItems.push({
@@ -1531,7 +1522,10 @@ function OpenCommandPaletteDialog(props: {
     }
   }
 
-  if (activeThreadReferenceCopyTarget !== null) {
+  if (
+    activeThreadReferenceCopyTarget !== null &&
+    (researchWorkbench.sourceControl || activeThreadReferenceCopyTarget.kind !== "pull-request")
+  ) {
     actionItems.push({
       kind: "action",
       value: "action:copy-thread-reference",
@@ -1551,6 +1545,7 @@ function OpenCommandPaletteDialog(props: {
   }
 
   if (
+    researchWorkbench.sourceControl &&
     activeThread !== null &&
     threadPullRequestLinkMode(activeThreadServerConfig?.environment.capabilities) !== "unsupported"
   ) {
@@ -1663,9 +1658,9 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:new-project",
-      searchTerms: ["new project", "create project", "empty", "repository", "repo", "git init"],
-      title: gt("New project"),
-      icon: <FolderGit2Icon className={ITEM_ICON_CLASS} />,
+      searchTerms: ["new subject", "new project", "create", "local folder"],
+      title: gt("New subject"),
+      icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
       keepOpen: true,
       run: async () => {
         openNewProjectFlow();
@@ -1676,30 +1671,14 @@ function OpenCommandPaletteDialog(props: {
   const addProjectAction: CommandPaletteActionItem = {
     kind: "action",
     value: "action:add-project",
-    searchTerms: [
-      "add project",
-      "folder",
-      "directory",
-      "browse",
-      "clone",
-      "remote",
-      "repository",
-      "repo",
-      "git",
-      ...sourceControlClients.definitions.flatMap((definition) =>
-        definition.pickerLabel
-          .toLowerCase()
-          .split(/[^a-z0-9]+/u)
-          .filter(Boolean),
-      ),
-      "url",
-      "environment",
-    ],
-    title: gt("Add project"),
+    searchTerms: ["subject", "add project", "open", "folder", "directory", "browse"],
+    title: gt("Open local folder"),
+    disabled: defaultAddProjectEnvironmentId === null,
     icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
     keepOpen: true,
     run: async () => {
-      openAddProjectFlow();
+      if (defaultAddProjectEnvironmentId !== null)
+        await startAddProjectBrowse(defaultAddProjectEnvironmentId);
     },
   };
   actionItems.push(addProjectAction);
@@ -1724,7 +1703,10 @@ function OpenCommandPaletteDialog(props: {
 
   actionItems.push(themeEditorItem);
 
-  if (environments.some((environment) => environment.serverConfig !== null)) {
+  if (
+    researchWorkbench.sourceControl &&
+    environments.some((environment) => environment.serverConfig !== null)
+  ) {
     actionItems.push({
       kind: "action",
       value: "action:pull-requests",
@@ -1753,6 +1735,7 @@ function OpenCommandPaletteDialog(props: {
   }
 
   if (
+    researchWorkbench.sourceControl &&
     environments.some(
       (environment) => environment.serverConfig?.environment.capabilities.issues === true,
     )
@@ -1769,33 +1752,34 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  actionItems.push({
-    kind: "action",
-    value: "action:use-in-another-app",
-    searchTerms: [
-      "mcp",
-      "connector",
-      "another app",
-      "poke",
-      "claude",
-      "chatgpt",
-      "grok",
-      "muse",
-      "instinct",
-      "openclaw",
-      "hermes",
-    ],
-    title: gt("Use T3 Code in another app (MCP)"),
-    icon: <PlugIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      openUseInAnotherApp(
-        currentProjectEnvironmentId ??
-          (paletteRouteTarget?.kind === "server"
-            ? paletteRouteTarget.threadRef.environmentId
-            : null),
-      );
-    },
-  });
+  if (researchWorkbench.remoteConnections)
+    actionItems.push({
+      kind: "action",
+      value: "action:use-in-another-app",
+      searchTerms: [
+        "mcp",
+        "connector",
+        "another app",
+        "poke",
+        "claude",
+        "chatgpt",
+        "grok",
+        "muse",
+        "instinct",
+        "openclaw",
+        "hermes",
+      ],
+      title: gt("Use T3 Code in another app (MCP)"),
+      icon: <PlugIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openUseInAnotherApp(
+          currentProjectEnvironmentId ??
+            (paletteRouteTarget?.kind === "server"
+              ? paletteRouteTarget.threadRef.environmentId
+              : null),
+        );
+      },
+    });
 
   if (workflowsReachable) {
     actionItems.push({
@@ -2146,7 +2130,7 @@ function OpenCommandPaletteDialog(props: {
   };
 
   const newProjectPublishTargets =
-    newProjectFlow === null
+    !researchWorkbench.sourceControl || newProjectFlow === null
       ? []
       : getNewProjectPublishTargets(
           sourceControlDiscovery.data ?? null,
@@ -2553,15 +2537,20 @@ function OpenCommandPaletteDialog(props: {
               kind: "action",
               value: "new-project:existing",
               searchTerms: [],
-              title: gt("Add existing project"),
-              description: gt("Open a folder or clone a repository"),
+              title: gt("Open local folder"),
+              description: gt("Browse a folder on disk"),
               icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
               titleTrailingContent: (
                 <ChevronRightIcon className="-me-0.5 ms-auto size-4 shrink-0 text-muted-foreground/70" />
               ),
               keepOpen: true,
               run: async () => {
-                showExistingProjectSources(newProjectFlow.environmentId);
+                if (researchWorkbench.sourceControl)
+                  showExistingProjectSources(newProjectFlow.environmentId);
+                else {
+                  popView();
+                  await startAddProjectBrowse(newProjectFlow.environmentId);
+                }
               },
             },
           ],
@@ -2638,7 +2627,7 @@ function OpenCommandPaletteDialog(props: {
 
   const inputPlaceholder =
     newProjectFlow !== null
-      ? gt("Project name")
+      ? gt("Subject name")
       : (remoteProjectInputPlaceholder(addProjectCloneFlow, messages) ??
         getCommandPaletteInputPlaceholder(paletteMode, messages));
   const isSubmenu = paletteMode === "submenu" || paletteMode === "submenu-browse";

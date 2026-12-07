@@ -1,3 +1,4 @@
+import { researchWorkbench } from "~/researchWorkbench";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages } from "gt-react";
@@ -1954,6 +1955,7 @@ export default function ChatView(props: ChatViewProps) {
           reportedModelSelection,
         );
   const showComposerContextStrip =
+    researchWorkbench.sourceControl &&
     !embedded &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
@@ -3545,6 +3547,7 @@ export default function ChatView(props: ChatViewProps) {
     />
   ) : null;
   const panelToggleControlProps = {
+    showTerminalControl: researchWorkbench.terminalLauncher,
     terminalAvailable: activeProject !== null,
     terminalOpen: terminalUiState.terminalOpen,
     terminalShortcutLabel: shortcutLabelForCommand(keybindings, "terminal.toggle"),

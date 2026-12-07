@@ -1,3 +1,4 @@
+import { researchWorkbench } from "~/researchWorkbench";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/CustomSnoozeDialog";
@@ -141,7 +142,7 @@ export function useThreadActionMenu(input: {
       canTriage: threadTriagePermitted(threadRef.environmentId),
       canFind: onFind !== undefined,
       canRename: onStartRename !== undefined,
-      branch: thread.branch ?? null,
+      branch: researchWorkbench.sourceControl ? (thread.branch ?? null) : null,
       projectFilter: null,
       isPinned: thread.pinnedAt != null,
       isSettled: supports.settlement && thread.settledOverride === "settled",
@@ -155,7 +156,9 @@ export function useThreadActionMenu(input: {
       snoozePresets,
       canShareWithGuest,
       canContinueElsewhere:
-        threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
+        researchWorkbench.remoteConnections &&
+        threadCanStartHandoff(thread.handoff) &&
+        readCanMoveThreads(threadRef.environmentId),
       canTurnIntoProject: canTurnThreadIntoProject(threadRef),
     });
     const run = async (action: ThreadActionMenuId) => {

@@ -24,7 +24,7 @@ describe("thread details items", () => {
     });
     expect(visibility.usage).toBe(row.usage);
     expect(visibility.context).toBe(row.context);
-    expect(visibility.servers).toBe(true);
+    expect(visibility.servers).toBe(false);
   });
 
   it("stores only choices that differ from the default", () => {
@@ -33,7 +33,8 @@ describe("thread details items", () => {
     expect(setThreadDetailsItem(legacyOn, usage, true)).toEqual({});
 
     const hidden = { threadDetailsItems: { servers: false }, threadDetailsUsageEnabled: false };
-    expect(setThreadDetailsItem(hidden, servers, true)).toEqual({});
+    expect(setThreadDetailsItem(hidden, servers, true)).toEqual({ servers: true });
+    expect(setThreadDetailsItem(hidden, servers, false)).toEqual({});
   });
 
   it("orders blocks from the saved list, keeping unknown ids out and missing ones near their default neighbor", () => {

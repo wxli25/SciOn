@@ -28,16 +28,35 @@ test(
   "A subject's research panels open, switch and close beside the conversation",
   WEB,
   async ({ t3, app, screen }) => {
-    await t3.project("research-demo");
-    await t3.open();
+    const project = await t3.project("research-demo");
+    const thread = await t3.thread({
+      project,
+      title: "Research session",
+      messages: ["Study design question"],
+    });
+    await t3.open(thread);
+    await expect(screen.getByRole("button", "Toggle terminal drawer")).toHaveCount(0);
+    await expect(screen.getByRole("button", { name: "Pull requests", exact: true })).toHaveCount(0);
+    await expect(screen.getByRole("button", { name: /^Attach files/ })).toBeVisible();
     const composer = screen.getByRole("textbox");
     await composer.fill("Study design");
     const toggle = screen.getByRole("button", { name: /^Toggle right panel/ });
     await toggle.click();
+    for (const name of ["Terminal", "Diff", "Pull request", "Linked items", "Device"]) {
+      await expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toHaveCount(0);
+    }
     await screen.getByRole("button", { name: "Papers", exact: true }).click();
     await expect(screen.getByText("No papers in this subject yet.")).toBeVisible();
 
     const add = screen.getByRole("button", "Add panel surface");
+    await add.click();
+    for (const name of ["Terminal", "Diff", "Pull request", "Linked items", "Device"]) {
+      await expect(screen.getByRole("menuitem", { name: new RegExp(`^${name}`) })).toHaveCount(0);
+    }
+    for (const name of ["Files", "Browser"]) {
+      await expect(screen.getByRole("menuitem", { name: new RegExp(`^${name}`) })).toBeVisible();
+    }
+    await screen.getByRole("menuitem", { name: "Papers", exact: true }).click();
     for (const [label, empty] of [
       ["Notes", "No notes in this subject yet."],
       ["Memory", "No memory yet."],
