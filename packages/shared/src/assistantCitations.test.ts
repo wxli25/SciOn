@@ -91,6 +91,43 @@ describe("assistant citation references", () => {
     expect(expanded).toContain(paper.paperId);
     expect(expanded).toContain(reference.text);
     expect(expanded).toContain(reference.comment);
+    expect(expanded).not.toContain("noteId");
+  });
+  it("carries a saved note's identity, excerpt and remark to the provider", () => {
+    const note: AssistantCitation = {
+      version: 1,
+      environmentId: citation.environmentId,
+      threadId: citation.threadId,
+      paper: {
+        projectId: ProjectId.make("subject-one"),
+        paperId: "a".repeat(64),
+        page: 2,
+        title: "Observations.pdf",
+      },
+      noteId: "b".repeat(64),
+      text: "Signal drift decreased.",
+      start: 46,
+      end: 69,
+      prefix: "",
+      suffix: "",
+      comment: "Check the baseline.",
+    };
+    const href = formatAssistantCitationHref(note);
+    expect(parseAssistantCitationHref(href)).toEqual(note);
+    expect(collectAssistantCitations(serializeAssistantCitation(note))[0]?.citation).toEqual(note);
+    expect(parseAssistantCitationHref(href + "&note=" + "c".repeat(64))).toBeNull();
+    expect(parseAssistantCitationHref(href.replace("note=b", "note=B"))).toBeNull();
+    const [provided] = readProviderContext(
+      expandAssistantCitationsForProvider("Does this hold? " + serializeAssistantCitation(note)),
+    ) as [{ citation: AssistantCitation }];
+    expect(provided.citation).toEqual(note);
+    expect(expandAssistantCitationsForProvider(serializeAssistantCitation(note))).toContain(
+      "a note the user saved earlier",
+    );
+    // A note is not a response; its identity cannot ride on a quoted assistant message.
+    expect(
+      parseAssistantCitationHref(formatAssistantCitationHref(citation) + "&note=" + "b".repeat(64)),
+    ).toBeNull();
   });
   it("preserves legacy v1 link bytes without adding a comment", () => {
     expect(parseAssistantCitationHref(legacyHref)).toStrictEqual(legacyCitation);

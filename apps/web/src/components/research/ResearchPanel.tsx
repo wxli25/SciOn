@@ -6,6 +6,7 @@ import {
   type ProjectId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { withAssistantCitationComment } from "@t3tools/shared/assistantCitations";
 import { useRef, useState } from "react";
 import { useGT } from "gt-react";
 import { useEnvironmentQuery } from "../../state/query";
@@ -175,19 +176,54 @@ function MaterialsPanel({
                   {note.passage.text}
                 </blockquote>
                 {note.comment && <p className="whitespace-pre-wrap">{note.comment}</p>}
-                <button
-                  type="button"
-                  disabled={!paper?.available}
-                  className="text-start underline"
-                  onClick={() =>
-                    showPaper(threadRef, projectId, note.passage.paperId, note.passage)
-                  }
-                >
-                  {gt("{title} · p. {page}", {
-                    title: paper?.title ?? gt("Missing paper"),
-                    page: String(note.passage.page),
-                  })}
-                </button>
+                <div className="flex items-baseline justify-between gap-3">
+                  <button
+                    type="button"
+                    disabled={!paper?.available}
+                    className="min-w-0 text-start underline"
+                    onClick={() =>
+                      showPaper(threadRef, projectId, note.passage.paperId, note.passage)
+                    }
+                  >
+                    {gt("{title} · p. {page}", {
+                      title: paper?.title ?? gt("Missing paper"),
+                      page: String(note.passage.page),
+                    })}
+                  </button>
+                  {paper && (
+                    <button
+                      type="button"
+                      className="shrink-0 text-muted-foreground hover:text-foreground"
+                      onClick={() =>
+                        // The saved excerpt stays citable while its original PDF is missing.
+                        onCite(
+                          withAssistantCitationComment(
+                            {
+                              version: 1,
+                              environmentId,
+                              threadId: threadRef.threadId,
+                              paper: {
+                                projectId,
+                                paperId: paper.id,
+                                page: note.passage.page,
+                                title: paper.title,
+                              },
+                              noteId: note.id,
+                              text: note.passage.text,
+                              start: note.passage.start,
+                              end: note.passage.start + note.passage.text.length,
+                              prefix: "",
+                              suffix: "",
+                            },
+                            note.comment,
+                          ),
+                        )
+                      }
+                    >
+                      {gt("Cite", { $context: "verb, button that quotes the selected text" })}
+                    </button>
+                  )}
+                </div>
               </article>
             );
           })}

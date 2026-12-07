@@ -142,10 +142,15 @@ export function AssistantCitationEmbed({
       }
       {...(citation.paper
         ? {
-            title: gt("{title} · p. {page}", {
-              title: citation.paper.title,
-              page: String(citation.paper.page),
-            }),
+            title: citation.noteId
+              ? gt("Note · {title} · p. {page}", {
+                  title: citation.paper.title,
+                  page: String(citation.paper.page),
+                })
+              : gt("{title} · p. {page}", {
+                  title: citation.paper.title,
+                  page: String(citation.paper.page),
+                }),
           }
         : {})}
       comment={comment}
@@ -292,7 +297,7 @@ export function AssistantCitationChip({
           : gt("View cited assistant text: {label}", { label })
       }
     >
-      <QuoteIcon aria-hidden="true" />
+      {citation.noteId ? <NotebookPenIcon aria-hidden="true" /> : <QuoteIcon aria-hidden="true" />}
       <ContextChipLabel className="max-w-[16em]" dir={textDirection(label)}>
         {label}
       </ContextChipLabel>
@@ -306,7 +311,7 @@ export function AssistantCitationChip({
       data-markdown-copy={serializeAssistantCitation(citation)}
     >
       {composerSourceLink}
-      {citation.paper && draftText ? (
+      {citation.paper && !citation.noteId && draftText ? (
         <ContextChipAction
           aria-label={gt("Save as note")}
           title={gt("Save as note")}

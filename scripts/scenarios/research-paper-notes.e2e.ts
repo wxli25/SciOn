@@ -281,3 +281,90 @@ for (const language of ["en", "zh"] as const)
       expect(parent.messages).toHaveLength(0);
     },
   );
+
+for (const language of ["en", "zh"] as const)
+  test(
+    `Cite a saved note in the next message and return to its source (${language})`,
+    WEB,
+    async ({ t3, app, screen, browser }) => {
+      const chinese = language === "zh";
+      if (chinese)
+        await browser.addInitScript(() => {
+          localStorage.setItem("t3code:client-settings:v1", JSON.stringify({ language: "zh" }));
+        });
+      const data = await NodeFSP.readFile(
+        new URL("../../apps/server/test/fixtures/research/observations.pdf", import.meta.url),
+        "base64",
+      );
+      const { thread, note } = await runPromise(
+        Effect.gen(function* () {
+          const client = yield* rpcClient(T3_HOME, app.baseUrl!);
+          const { projectId } = yield* client["projects.createNew"]({
+            name: "Cite saved notes",
+            plainFolder: true,
+          });
+          t3.trackProject(projectId);
+          const paper = yield* client["research.import"]({
+            projectId,
+            title: "Observations.pdf",
+            data,
+          });
+          const note = yield* client["research.saveNote"]({
+            projectId,
+            passage: { paperId: paper.id, page: 2, start: 46, text: "Signal drift decreased." },
+            comment: "Check the baseline.",
+          });
+          const thread = yield* client["projects.openSubject"]({
+            projectId,
+            preferredModel: { instanceId: ProviderInstanceId.make("devReplay"), model: "default" },
+          });
+          return { thread, note };
+        }).pipe(Effect.scoped),
+      );
+      await t3.open(thread);
+      const composer = screen.getByRole("textbox").first();
+      await composer.fill("Does this still hold?");
+      await composer.press("Home");
+      await screen
+        .getByRole("button", { name: chinese ? /^切换右侧面板/ : /^Toggle right panel/ })
+        .click();
+      await screen.getByRole("button", { name: chinese ? "摘记" : "Notes", exact: true }).click();
+      const saved = screen.getByRole("article");
+      await expect(saved.getByText("Signal drift decreased.", { exact: true })).toBeVisible();
+      await saved.getByRole("button", { name: chinese ? "引用" : "Cite", exact: true }).click();
+      // The note lands at the caret with its remark, and the typed question stays after it.
+      const source = chinese ? "前往第 2 页" : "Go to page 2";
+      await expect(composer.getByRole("link", source)).toContainText("Check the baseline.");
+      await expect(composer).toContainText("Does this still hold?");
+      await expect(
+        composer.getByRole("button", { name: chinese ? "记下来" : "Save as note", exact: true }),
+      ).toHaveCount(0);
+      await app.screenshot("research-note-cited-" + language);
+      await composer.press("End");
+      await composer.press("Enter");
+      const sent = screen.getByRole("link", source);
+      await expect(composer.getByRole("link", source)).toHaveCount(0);
+      await expect(sent).toContainText(
+        chinese ? "摘记 · Observations.pdf · 第 2 页" : "Note · Observations.pdf · p. 2",
+      );
+      const question = await runPromise(
+        Effect.gen(function* () {
+          const client = yield* rpcClient(T3_HOME, app.baseUrl!);
+          const { messages } = yield* client["orchestration.getThreadProjection"]({
+            threadId: thread.threadId,
+          });
+          return messages.find((message) => message.role === "user")!.text;
+        }).pipe(Effect.scoped),
+      );
+      expect(question).toContain("note=" + note.id);
+      expect(question).toContain("comment=Check+the+baseline.");
+      expect(question.endsWith("Does this still hold?")).toBe(true);
+      // Reopening the conversation keeps the sent note clickable back to the saved sentence.
+      await t3.open(thread);
+      await screen.getByRole("link", source).click();
+      await expect
+        .poll(() => highlightedPassage(browser))
+        .toEqual(["2", 46, "Signal drift decreased."]);
+      await app.screenshot("research-note-citation-" + language);
+    },
+  );

@@ -1,4 +1,4 @@
-import { PaperSource } from "./research.ts";
+import { PaperSource, ResearchNote } from "./research.ts";
 import * as Schema from "effect/Schema";
 import { EnvironmentId, MessageId, NonNegativeInt, ThreadId } from "./baseSchemas.ts";
 
@@ -34,10 +34,13 @@ export const MessageCitation = Schema.Struct({
   ...citationFields,
   messageId: MessageId.check(Schema.isMaxLength(ASSISTANT_CITATION_MAX_ID_LENGTH)),
   paper: Schema.optional(Schema.Never),
+  noteId: Schema.optional(Schema.Never),
 }).check(validSelection);
 export const PaperCitation = Schema.Struct({
   ...citationFields,
   paper: PaperSource,
+  /** Set when the excerpt is cited from a saved note. Its comment starts as the note's remark. */
+  noteId: Schema.optional(ResearchNote.fields.id),
   explainIn: Schema.optional(
     Schema.String.check(Schema.isPattern(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/)),
   ),
