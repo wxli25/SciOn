@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SciOn 开发计划</title>
+<style>
+  :root{
+    --bg:#faf9f6; --panel:#ffffff; --ink:#1f2328; --sub:#5b636d; --faint:#8a929c;
+    --line:#dcd9d2; --soft:#f1efe9; --code:#f4f2ec;
+    --acc:#1d5a86; --acc-bg:#eaf2f8; --acc-line:#b9d2e4;
+    --ok:#2f7d4f; --warn:#a8650a;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,"SFMono-Regular",monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#16181b; --panel:#1e2125; --ink:#e7e9ec; --sub:#a9b0b9; --faint:#7d858f;
+      --line:#33383f; --soft:#24282d; --code:#191c20;
+      --acc:#8cc0e6; --acc-bg:#1b2b38; --acc-line:#2f4c62;
+      --ok:#7fc79b; --warn:#e3b05a;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#16181b; --panel:#1e2125; --ink:#e7e9ec; --sub:#a9b0b9; --faint:#7d858f;
+    --line:#33383f; --soft:#24282d; --code:#191c20;
+    --acc:#8cc0e6; --acc-bg:#1b2b38; --acc-line:#2f4c62;
+    --ok:#7fc79b; --warn:#e3b05a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);
+    font:14px/1.55 "Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:940px;margin:0 auto;padding:28px 16px 40px}
+  h1{font-size:21px;margin:0 0 4px;font-weight:650}
+  .meta{color:var(--sub);font-size:12.5px;margin:0 0 16px}
+  h2{font-size:16px;margin:30px 0 4px;font-weight:650}
+  h2:first-of-type{margin-top:0}
+  .note{color:var(--sub);font-size:12.5px;margin:0 0 10px}
+  code,.m{font-family:var(--mono);font-size:12px}
+  code{background:var(--code);border:1px solid var(--line);border-radius:4px;padding:0 4px;white-space:nowrap}
+
+  .st{display:inline-block;font-size:11px;font-weight:600;line-height:1;padding:3px 6px;border-radius:4px;
+    border:1px solid currentColor;white-space:nowrap;vertical-align:1px}
+  .st.keep{color:var(--ok)} .st.chg{color:var(--warn)} .st.new{color:var(--acc)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--sub);margin:0 0 6px}
+
+  .principles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .box h3{margin:0 0 4px;font-size:13.5px;font-weight:650}
+  .box p{margin:0;color:var(--sub);font-size:12.5px;line-height:1.55}
+  .box p + p{margin-top:5px}
+  .box .dir{font-family:var(--mono);font-size:11.5px;color:var(--faint);display:block;margin-bottom:3px}
+  .box .st{float:right;margin-left:8px}
+
+  /* runtime */
+  .rt{display:grid;gap:0}
+  .join{text-align:center;font-size:12px;color:var(--sub);padding:7px 8px;line-height:1.5}
+  .join::before{content:"↕";display:block;color:var(--faint);font-size:13px;line-height:1}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .svc{background:var(--acc-bg);border-color:var(--acc-line)}
+  .svc h3{color:var(--acc)}
+
+  /* layers */
+  .layer{display:grid;grid-template-columns:128px 1fr;gap:10px;margin-bottom:8px;align-items:stretch}
+  .tag{border-radius:8px;padding:9px 8px;background:var(--soft);border:1px solid var(--line);
+    display:flex;flex-direction:column;justify-content:center}
+  .tag b{font-size:13px;font-weight:650}
+  .tag span{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:3px;word-break:break-all}
+  .layer.k .tag{background:var(--acc);border-color:var(--acc)}
+  .layer.k .tag b{color:#fff} .layer.k .tag span{color:rgba(255,255,255,.85)}
+  .body{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+  .layer.k .body{background:var(--acc-bg);border-color:var(--acc-line)}
+  .mods{display:grid;grid-template-columns:repeat(2,1fr);gap:3px 16px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--sub)}
+  .mods li b{color:var(--ink);font-family:var(--mono);font-size:12px;font-weight:600;margin-right:6px}
+  .down{text-align:center;color:var(--faint);font-size:12px;margin:-2px 0 6px 138px}
+  .rule{margin-top:6px;padding:9px 12px;border-left:3px solid var(--acc);background:var(--panel);
+    border-radius:0 8px 8px 0;font-size:12.5px;color:var(--sub);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .rule b{color:var(--ink)}
+
+  .tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line);line-height:1.5}
+  th{font-weight:650;color:var(--sub);background:var(--soft);font-size:12px;white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  td:first-child{font-weight:650;white-space:nowrap}
+  td{color:var(--sub)} td:first-child{color:var(--ink)}
+  td .m{color:var(--ink)}
+  .wide table{min-width:700px}
+
+  pre{margin:0;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:11px 13px;
+    font-family:var(--mono);font-size:12px;line-height:1.6;overflow-x:auto;color:var(--ink);white-space:pre}
+  pre .c{color:var(--faint)}
+
+  .steps{counter-reset:s;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+  .steps li{counter-increment:s;display:grid;grid-template-columns:26px 92px 1fr;gap:8px;padding:8px 10px;
+    border-bottom:1px solid var(--line);font-size:12.5px;color:var(--sub);align-items:baseline}
+  .steps li:last-child{border-bottom:0}
+  .steps li::before{content:counter(s);font-weight:650;color:var(--acc);text-align:center}
+  .steps li b{color:var(--ink);font-weight:650}
+
+  @media (max-width:640px){
+    .principles,.g3,.g2,.mods{grid-template-columns:1fr}
+    .layer{grid-template-columns:1fr}
+    .down{margin-left:0}
+    .steps li{grid-template-columns:22px 1fr}
+    .steps li b{grid-column:2}
+    .steps li span{grid-column:2}
+  }
+
+  .st.drop{color:var(--faint)}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .cards.c4{grid-template-columns:repeat(4,1fr)}
+  .card{border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:var(--panel)}
+  .card h4{margin:0 0 3px;font-size:13px;font-weight:650;display:flex;justify-content:space-between;gap:6px;align-items:flex-start}
+  .card h4 .st{flex:none;margin-top:1px}
+  .card p{margin:0;color:var(--sub);font-size:12px;line-height:1.5}
+  .body > .card{margin-bottom:8px}
+  .sub{margin:2px 0 6px;font-size:12px;color:var(--faint)}
+  .layer.k .card{background:var(--panel)}
+  .layer.gone .tag,.layer.gone .body{border-style:dashed}
+  .layer.gone .card{border-style:dashed;background:transparent}
+  .layer.gone .card h4{color:var(--sub)}
+  .who{font-size:12.5px;color:var(--sub)}
+  .who b{color:var(--ink);font-size:13.5px;margin-right:8px}
+  .join2{text-align:center;color:var(--faint);font-size:12px;margin:-2px 0 6px 138px}
+  .plain{margin:0;padding-left:18px;color:var(--sub);font-size:12.5px;line-height:1.7}
+  .plain b{color:var(--ink);font-weight:650}
+  td .m{white-space:normal;overflow-wrap:anywhere}
+  @media (max-width:640px){ .cards,.cards.c4{grid-template-columns:1fr} .join2{margin-left:0} }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>SciOn 开发计划</h1>
+  <p class="meta">修订版 · 2026-12-07 · 依据产品负责人“多用 T3 客户端现成部件”的意见 · 由 GPT 撰写，Claude 对照源码审阅 · 参考《科研助手需求文档》v1.16、<span class="m">scion-product-architecture.html</span>、<span class="m">t3-reuse-map.html</span> 和 T3 Code 固定提交 <span class="m">1e6e7d7</span></p>
+
+  <h2>总览</h2>
+  <p class="rule"><b>执行顺序已确认。</b>先开发工作台骨架，独立 Windows 测试账户就绪后补验源码窗口和两家 agent 在普通文件夹里的真实对话。整个工作台沿用 T3 客户端，先接好课题、精读、摘记、对比、文件和记忆的最薄通路，再补完整的科研交互。</p>
+  <p class="note">SciOn 是个人桌面工作台，首期只接 Claude Code 和 Codex，界面只提供中英文。通用对话是第一个可用功能，agent 仍可按自身能力和权限读写文件、分析数据、画图、查网页、写文档或代码，并使用用户已配置的工具。精读、摘记与对比、产出、追踪新成果是建在同一对话上的四个科研场景。追踪排在首个安装包之后。</p>
+  <div class="tblwrap">
+    <table><thead><tr><th>阶段</th><th>产品负责人能打开看到什么</th><th>前置</th></tr></thead><tbody>
+      <tr><td><a href="#prepare">1　准备与验证</a></td><td>Windows 上从固定提交构建的参考窗口。两家 agent 各有一段可续的对话，有回放结果和安装包试装记录。</td><td>确认本计划</td></tr>
+      <tr><td><a href="#skeleton">2　工作台骨架</a></td><td>先看外壳。SciOn 品牌、T3 分组左栏、点课题名进主对话、两家 agent 可聊，右侧能打开文件标签和三个科研标签占位。再看通路。论文可精读，摘记能回原文，记忆可编辑，<span class="m">outputs/</span> 里的成品和对比表可预览，聊天可画图，网页可带入元素标注。保存后重开能继续使用材料。</td><td>源码构建及回放基线通过；独立账户实测随后补验</td></tr>
+      <tr><td><a href="#complete">3　补齐科研场景</a></td><td>补课题近况、网页文字引用、可逐格回原文的对比表，以及带版本的成品卡片与出处。用一批论文走完精读、跨课题查找、对比、汇报和综述。</td><td>全套骨架验收通过</td></tr>
+      <tr><td><a href="#release">4　Windows 试用验收</a></td><td>可独立安装的 SciOn。用干净账户按中英文操作，离线也能看已保存资料。</td><td>阶段 3 核心验收、许可和打包条件满足</td></tr>
+      <tr><td><a href="#later">后续批次</a></td><td>从课题内检查新成果，点开一篇进入同一套精读和摘记流程。</td><td>阶段 4 之后，文献来源与检查策略获确认</td></tr>
+    </tbody></table>
+  </div>
+  <div class="principles" style="margin-top:10px">
+    <div class="box"><h3>沿用路线 C</h3><p>从 T3 的固定提交建立 SciOn 独立仓库，沿用本地服务、整个 T3 客户端（含对话界面和 Electron 桌面壳）及打过补丁的 Effect。Electron 管桌面窗口，Effect 是底座组织服务、异步任务和错误处理的代码库。拆取对话编排会沿引用牵连约 71% 的服务端代码，界面入口先收起，删包前再核查依赖。</p></div>
+    <div class="box"><h3>文件是研究材料，索引可以重建</h3><p>课题文件夹带走 <span class="m">subject.md</span>、<span class="m">notes.md</span>、<span class="m">.scion/papers.json</span> 和 <span class="m">outputs/</span>。PDF 原件在本机公共文献库，同一版本只保存一份。主对话和摘要、长期记忆留在 SciOn 应用数据目录。复制来的课题在新安装上开始新对话，缺 PDF 时保留关联与摘记。</p></div>
+  </div>
+  <p class="note" style="margin-top:8px">规模按改动范围分为小、中、大。小通常是一个入口或一项设置，中通常跨两个部分，大通常同时涉及存储、桌面或多家 agent。完整源码路径相对新仓库根目录。同一表格单元中，短文件名沿用前面的目录。<span class="m">scion/</span> 指旧项目，标明“新建”的路径是计划中的落点。源码行号对应当前本地版本。</p>
+
+  <h2 id="prepare">1　准备与验证</h2>
+  <p class="note">目标是在改动底座前拿到可复查的 Windows 基线。先保存旧改动、建仓，完成源码构建和回放。骨架按小步开发；独立账户准备好后，补验桌面窗口、两家通用对话和可用安装包。使用独立 Windows 测试账户或虚拟机，并把服务数据和 Electron 窗口配置放在测试账户的独立目录。禁用从真实用户数据自动复制。</p>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>任务与规模</th><th>文件和工作内容</th><th>验收与失败后的安排</th></tr></thead><tbody>
+      <tr><td>保存旧工作区 <span class="st keep">小</span></td><td>对 <span class="m">scion/</span> 记录当前提交和状态，在原仓之外保存已暂存和未暂存差异、删除清单及未跟踪文件的原件。对比相关四个新文件是 <span class="m">apps/local-service/comparisons.mjs</span>、<span class="m">apps/ui/comparison.jsx</span>、<span class="m">packages/reader/comparison.mjs</span>、<span class="m">scripts/verify-comparison.mjs</span>。本步只存档，迁移见阶段 2、3。</td><td>用旧提交和存档在临时副本恢复，逐项对照 <code>git status --short</code> 与差异，核对四个新文件的哈希和已删除文件状态。恢复不全就补存档并重试，旧工作区的迁移从验证过的副本开始。</td></tr>
+      <tr><td>建立独立仓库 <span class="st chg">中</span></td><td>以 <span class="m">1e6e7d745a43e162e96dfc960340a09e3af0f569</span> 为基线，从清理后的 SciOn 工作台建立无父提交的 main 分支，上游原始历史和此前 SciOn 提交在本机另存。Windows 启用 Git 长路径。保留 <span class="m">package.json</span>、<span class="m">pnpm-lock.yaml</span>、<span class="m">pnpm-workspace.yaml</span>、<span class="m">patches/</span>、<span class="m">LICENSE</span>、<span class="m">TRADEMARK.md</span> 与第三方声明。固定 Node 26.13.1、pnpm 12.14.0、Electron 44.10.1、Effect 4.1.6；安装和构建用 Vite+ 的 <code>vp</code> 命令。旧项目代码本步不搬。</td><td>首次建仓时用 <code>git rev-list --count main</code> 核对提交数为 1，用 <code>git branch --list</code> 核对只有 main，用 <code>vp i</code> 检验锁文件、补丁和本地依赖可用。遇到长路径、下载或补丁失败先修复环境，再试固定版本。后续上游补丁对照保存的基线，逐个应用和验证。</td></tr>
+      <tr><td>Windows 源码窗口 <span class="st new">大</span></td><td>按 <span class="m">docs/operations/00_development.md</span> 配工具，使用 <span class="m">scripts/dev-runner.ts</span>。为测试设置独立的 <span class="m">APPDATA</span> 和服务数据根目录，关闭自动更新，禁止向外共享或配对真实实例。记录启动参数、端口和实际数据路径。旧桌面壳和旧打包脚本不搬。</td><td>运行 <code>vp run build:desktop</code> 和 <code>vp run dev:desktop --home-dir &lt;隔离绝对路径&gt; --no-seed</code>，看到窗口连上本地服务，重启可读测试对话。若开发窗口只有资源监视器编译失败，先记下缺少进程统计，继续验证会话。若窗口本身失败，先用 <code>vp run dev --home-dir &lt;另一隔离路径&gt; --no-seed</code> 区分服务与桌面问题。浏览器可先检验骨架交互。Windows 窗口连通与重启续聊保留为独立账户验收项。</td></tr>
+      <tr><td>两家真实对话 <span class="st chg">中</span></td><td>沿用 <span class="m">apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts</span>、<span class="m">apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts</span> 和 <span class="m">apps/web/src/components/ChatView.tsx</span>。旧 <span class="m">scion/packages/agent-bridge/</span> 及旧对话存储不搬。</td><td>在 Git 仓库之外新建普通文件夹，放一份测试文本。分别用两家已登录的本机 agent 发送两轮，请它读文件并写一份小结果。重开继续追问，检查工作目录、审批和停止，记录 Codex 是否出现信任确认。失败时先区分安装、账户、普通目录信任和适配器问题。若仅普通目录失败，再用临时 Git 目录重做同一操作，带着两组结果调整课题初始化和错误提示。单家可用于诊断，普通目录结果须单独记录。若一家只能在 Git 目录工作，就提交这个限制和临时 Git 目录的结果，由产品负责人确认首期课题目录规则，再验收两家通用对话。</td></tr>
+      <tr><td>两种回放 <span class="st chg">中</span></td><td>用 <span class="m">apps/server/src/orchestration-v2/testkit/</span> 的 Claude、Codex 协议录制建立各自基线，目标核对 42 份和 28 份。浏览器整机流程用 <span class="m">scripts/scenarios/</span> 的 <span class="m">Replay (dev)</span>。旧验证脚本只抽取适用的操作步骤。</td><td>在仓根跑下方命令，记录通过数和失败名。若协议回放失败，先恢复原始录制与固定依赖，再定位适配器或平台差异。若网页场景启动失败，检查 Windows 命令解析、Chromium、隔离目录和开发回放注册，先恢复一条网页代表流程。依赖 iOS 的场景单独记录为范围外，不能把它的失败算成 Windows 产品失败。</td></tr>
+      <tr><td>安装包与许可探路 <span class="st new">大</span></td><td>按 <span class="m">scripts/build-desktop-artifact.ts</span> 和 <span class="m">docs/operations/00_development.md</span> 准备 Rust、MSVC C++ 工具、Windows SDK 和 Python。核查 <span class="m">apps/web/package.json</span> 内的 <span class="m">@betteroffice/*</span>、本地 <span class="m">@pierre/words</span> 和其他随包组件的版本及再分发条款。沿用 T3 打包，旧打包配置不搬。</td><td>运行 <code>vp run dist:desktop:win</code>，在干净测试账户试装和打开，由窗口验证本地服务能启动。骨架可从已通过的源码构建和回放继续；安装包问题列入阶段 4 的放行条件。Office 许可或可获取性未明时，骨架的成品卡片用 Markdown 验收；如依赖阻断构建，先让 Office 查看器可以从开发构建剥离。正式安装包只带已核实可再分发的依赖。</td></tr>
+    </tbody></table>
+  </div>
+  <p class="note" style="margin-top:8px">下面命令预留给实施阶段。场景回放运行真实服务和网页，免费使用固定回应。协议回放重放 Claude 和 Codex 的录制数据，用于检查两家适配器各自的行为。</p>
+  <pre>vp test run apps/server/src/orchestration-v2/testkit/ClaudeReplayFixtures.integration.test.ts apps/server/src/orchestration-v2/testkit/CodexReplayFixtures.integration.test.ts
+vp run scenarios scenarios/adding-folder-keeps-current-thread.e2e.ts --target web</pre>
+  <p class="note">按实际运行器确认文件筛选是否生效，网页回归再扩至保留的相关场景。开发回放借助 ACP，即通用 agent 通信协议；阶段 2 必须在精简 agent 后重跑两种回放。任何验证使用新建测试资料；上游参考克隆、旧仓以及 <span class="m">~/.t3/userdata</span> 不作为运行或测试输入。</p>
+
+  <h2 id="skeleton">2　工作台骨架</h2>
+  <p class="note">同一个课题先要能通用对话，再接论文、摘记、记忆、对比和文件。界面先用 T3 的分组左栏、文件预览、网页元素标注和对话图表。每项走一次真实操作，进阶段 3 前再试切课题和重开。</p>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>先做的任务与规模</th><th>文件和旧代码取用</th><th>前置与验收</th></tr></thead><tbody>
+      <tr><td>通用对话 <span class="st chg">中</span></td><td>复用 <span class="m">ChatView.tsx</span>、<span class="m">components/chat/ChatComposer.tsx</span> 和 <span class="m">apps/server/src/orchestration-v2/</span>。从 <span class="m">apps/server/src/provider/builtInDrivers.ts</span>、<span class="m">ProviderInstanceRegistryHydration.ts</span>（同目录）、<span class="m">packages/client-runtime/src/providerClients.ts</span> 和 <span class="m">apps/web/src/routes/_chat.settings.providers.tsx</span> 收窄正式界面的 provider，保留开发回放。旧 <span class="m">conversations.mjs</span>、<span class="m">worker-runtime.mjs</span>、<span class="m">conversation.jsx</span> 和 agent 接入由 T3 实现替代。</td><td>开发依赖阶段 1 的源码构建和回放基线，真实账户随后补验。先在工作台任选一家自由提问、传附件、读写测试文件，再换另一家续问。应能看到回合、暂停或中止、选模型与权限。正式设置和输入框只列两家，开发模式还能运行回放。通用 agent 工具和用户已装的工具仍可用。</td></tr>
+      <tr><td>产品壳和显眼入口 <span class="st chg">大</span></td><td>沿用 T3 布局。用现有右侧标签容器挂论文、摘记、记忆的空面板供检查点看，文件标签用现成入口。改 <span class="m">apps/desktop/src/app/DesktopAppIdentity.ts</span>、<span class="m">DesktopUserData.ts</span>（同目录）、<span class="m">apps/desktop/package.json</span> 和 <span class="m">assets/</span> 的品牌与运行标识，隔开服务与窗口配置目录。命令面板沿用本地选目录入口，收起克隆和发布，创建时转 SciOn 课题服务。用现成的 <span class="m">proactivePanelsEnabled=false</span> 关闭自动打开改动和 PR，用 <span class="m">threadDetailsItems</span> 收起详情卡里的分支、Git 操作、改动、工作树、脚本和编辑器入口。保留通用 agent 工具，继续关闭上游更新源和统计，收起账号、共享、远程和推送入口。</td><td>使用独立数据目录，确认新名称、图标和关于页注明“基于 T3 Code 源码的非官方衍生版本”。检查左栏、命令面板、对话和右侧加号，显眼的写代码入口按下方清单收起。空课题和空面板安静，保留必要的操作和错误提示。</td></tr>
+      <tr><td>左栏分组 <span class="st chg">小</span></td><td>在 <span class="m">packages/contracts/src/settings.ts:555</span> 将 <span class="m">boringSidebarEnabled</span> 默认打开。复用 <span class="m">apps/web/src/components/Sidebar.tsx</span> 的分组和 <span class="m">sidebar/SidebarProjectFolderHeader.tsx</span>（相对组件目录）。课题名接已有的主对话标识，保留折叠箭头作为独立控件，收起分组行上的新建对话按钮。先接主对话的最小对应关系供检查点使用。</td><td>两条课题行各能直达唯一主对话，切换和重开仍能续聊，折叠箭头只管展开。分组可保留现成的对话子行和状态圆点，课题近况留到阶段 3。验证空课题也有可达入口。</td></tr>
+      <tr><td>共享数据入口 <span class="st new">大</span></td><td>新建 <span class="m">packages/contracts/src/research.ts</span>、<span class="m">packages/client-runtime/src/state/research.ts</span> 和 <span class="m">apps/server/src/persistence/Migrations/125_ResearchSubjects.ts</span>。在<span class="m">packages/contracts/src/rpc.ts</span>、<span class="m">packages/contracts/src/index.ts</span>、<span class="m">packages/client-runtime/src/rpc/client.ts</span> 及服务端 <span class="m">persistence/Migrations.ts</span>、<span class="m">ws.ts</span>、<span class="m">auth/RpcAuthorization.ts</span>、<span class="m">orchestration-v2/runtimeLayer.ts</span> 登记。照 <span class="m">feedback/</span> 和 <span class="m">scheduledTasks/</span> 用一致的服务及接口写法。沿用旧课题文件格式和校验规则，旧数据库、会话和工具调用层不搬。</td><td>依赖课题与文件标识的约定。用新数据库和编号 124 的隔离测试库分别运行迁移。每条界面请求和 agent 工具调用从主对话或子任务解出课题，再校验读写范围。测试重试新建仍只产生一个主对话，以及从另一课题直接打开未关联 PDF 会被拒绝。</td></tr>
+      <tr><td>安静设置与中英 <span class="st chg">中</span></td><td>沿用现有设置页的容器、分组、行样式和搜索，新建 <span class="m">apps/web/src/routes/_chat.settings.research.tsx</span>，调整 <span class="m">components/settings/SettingsSidebarNav.tsx</span>、<span class="m">settingsSectionNavigation.ts</span>、<span class="m">settingsSearch.ts</span>、<span class="m">useSettingsSectionPrefetch.ts</span>。数据目录和输出语言用 <span class="m">packages/contracts/src/settings.ts</span> 与 <span class="m">apps/server/src/serverSettings.ts</span>。两端 <span class="m">gt.config.json</span> 和 <span class="m">src/i18n/translations/</span> 只提供中英文，迁移改名后重新编号的词条。旧设置界面不搬。</td><td>依赖产品壳。切换中英文，应用菜单、设置、课题和错误提示同步可读。科研设置能看到资料目录、选择默认输出语言。显眼的无关设置先从导航和搜索收起，直达路由等二级入口纳入阶段 4 检查。</td></tr>
+    </tbody></table>
+  </div>
+
+  <p class="rule" style="margin:10px 0 0"><b>检查点（Claude 审阅时加）。</b>先给产品负责人看外壳。SciOn 的名称和图标已换好，两家 agent 能对话。用两个测试课题演示点课题名直接续主对话，课题行已去掉新建对话按钮，展开时仍可能看到 T3 的对话子行。右侧实演文件标签和论文、摘记、记忆三个占位，网页标签在打开网页后出现。同时看最显眼的写代码入口是否已收起。确认外壳后再接下面的科研操作。</p>
+
+  <h3>写代码入口先收起</h3>
+  <p class="note">先用已有设置把常用页面清静下来，再收起还在眼前的入口。只有藏入口需要的改动进入骨架，整块依赖留到 Windows 试用前再查。</p>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>怎么做</th><th>源码里的落点</th><th>怎么看效果</th></tr></thead><tbody>
+      <tr><td>先用现成设置</td><td><span class="m">packages/contracts/src/settings.ts:553–571</span> 可关主动面板并配置详情卡。<span class="m">apps/web/src/components/chat/threadDetailsItems.ts:6–16、48–63</span> 的 <span class="m">environment、openIn、scripts、branch、gitActions、changes</span> 设为关闭；<span class="m">apps/web/src/components/settings/KeybindingsSettings.tsx:1631–1683</span> 已能取消快捷键绑定。课题使用本地模式，不预配项目脚本。</td><td>在普通目录和已有 Git 仓库各走一次对话。完成回合时改动面板不自动弹出，详情卡收起上述行，终端和改动的默认快捷键已解除。</td></tr>
+      <tr><td>再藏常见入口</td><td><span class="m">apps/web/src/components/CommandPalette.tsx:1208–1230、1715</span> 与 <span class="m">CommandPaletteAddProject.tsx</span> 收起克隆、发布，保留本机目录入口。<span class="m">apps/web/src/components/ChatView.tsx:4088–4116、4344–4356</span> 的输入框工具栏会另显示分支，普通目录也可有终端入口；详情卡的设置管不到这两处。<span class="m">apps/web/src/components/RightPanelTabs.tsx:388–415、1300–1333</span> 的加号菜单收起终端、改动、PR 和关联事项；对话标题同步收起显眼的同类入口。</td><td>在两类文件夹检查输入框旁、对话标题和右侧加号。Git 状态加载期间也查一次。文件、网页与权限选择照常可用。</td></tr>
+      <tr><td>已有仓库与后续清理</td><td><span class="m">apps/web/src/components/ChatView.tsx:1923–1929</span> 按仓库状态和受跟踪子目录开放改动，<span class="m">apps/web/src/hooks/useProactivePanels.ts:96–115</span> 关主动面板后仍会跟随已打开的 PR。骨架新建普通文件夹，已有仓库照常打开。</td><td>阶段 3 核对已有仓库、旧面板恢复和改写重来。暂时遗漏的设置直达、二级菜单、特殊命令和已打开 PR 跟随记入清单，阶段 4 清理。自动建仓若获确认，须同时验收快照恢复和额外界面入口。</td></tr>
+    </tbody></table>
+  </div>
+
+  <h3>逐模块的最薄通路</h3>
+  <p class="note">服务端文件放在 <span class="m">apps/server/src/research/</span>，新科研界面文件放在 <span class="m">apps/web/src/components/research/</span>。界面和 agent 工具调用同一个服务方法，例如二者保存摘记都先核对引文是否出现在指定页。MCP 是 agent 调用工作台工具的接口。服务端管理文件和权限，桌面或网页只发操作请求。</p>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>模块与规模</th><th>改动位置和旧代码</th><th>前置与最小验收</th></tr></thead><tbody>
+      <tr><td>课题 <span class="st chg">中</span></td><td>新建 <span class="m">research/SubjectService.ts</span>，复用 <span class="m">orchestration-v2/ProjectCommands.ts</span> 和项目标识，保存项目与主对话的对应关系。取旧 <span class="m">scion/apps/local-service/subjects.mjs</span> 的名称检查、初始化目录与课题说明规则。暂按普通文件夹创建新课题，用本地选目录和项目登记接入已有文件夹，保留其 Git 状态。命令面板上游的“新建项目”走 <span class="m">apps/server/src/project/ManagedProjectFolders.ts:475–512</span> 的新仓库流程，SciOn 新建课题改接课题服务。</td><td>新建两个课题，在对话里写一句说明并保存到 <span class="m">subject.md</span>。每个课题自动落到唯一主对话，创建中断后重试仍只有一条。无 Git 仍可对话。普通目录先验改写对话时文件保留，连文件回退按阶段 3 的 Git 对照试验和产品决定处理。</td></tr>
+      <tr><td>三个科研标签 <span class="st chg">中</span></td><td>在 <span class="m">apps/web/src/rightPanelStore.ts</span>、<span class="m">components/RightPanelTabs.tsx</span>、<span class="m">components/chat/RightPanelSurfaceContent.tsx</span> 登记 <span class="m">research/PapersPanel.tsx</span>、<span class="m">NotesPanel.tsx</span>、<span class="m">MemoryPanel.tsx</span>。沿用 T3 标签、面板容器、关闭行为和列表行，摘记取 <span class="m">scion/apps/ui/notes.jsx</span> 的条目组织。成品从现成文件标签打开。</td><td>三个科研标签各能做一次真实操作。关掉右侧后对话占满空出来的区域，未发送文字和引用仍在。重开回原标签与位置，网页随打开出现。</td></tr>
+      <tr><td>论文库 <span class="st new">大</span></td><td>新建 <span class="m">research/PaperLibrary.ts</span>、<span class="m">research/PdfTextExtract.ts</span>。改 <span class="m">packages/contracts/src/assets.ts</span>、<span class="m">apps/server/src/assets/AssetAccess.ts</span>、<span class="m">auth/RpcAuthorization.ts</span> 和面板取文件入口。取 <span class="m">scion/apps/local-service/papers.mjs</span> 的内容指纹、临时写入后发布、课题关联，以及 <span class="m">pdf-extract.mjs</span> 的独立进程逐页抽字和限额规则。在服务端补 PDF.js 依赖。论文列表用现有列表容器和行接上课题关联、导入、缺原件提示。</td><td>依赖课题与资产授权。用论文标签导入一份有文字层的 PDF，右侧能打开，完全退出后仍可打开并读一页文字。另一个课题关联同一份 PDF，库里只有一份原件。未关联的课题拿到版本号也读不到文件。</td></tr>
+      <tr><td>科研引用 <span class="st new">大</span></td><td>改 <span class="m">packages/contracts/src/composerContext.ts</span>、<span class="m">packages/shared/src/composerContextReferences.ts</span>、<span class="m">apps/web/src/components/composerContextPresentation.tsx</span>、<span class="m">composerContextActions.ts</span>（同目录）及消息引用跳转。取 <span class="m">scion/packages/reader/citations.mjs</span> 的版本、页码、引句出现次序与位置校验。继续用 T3 输入框与消息组件的已有插入和发送流程。</td><td>先接 PDF 选段与摘记引用。从光标插入 Cite，补一句话再发送，打开历史消息仍能点回原文。网页元素标注和对话里的文件标签先走 T3 自有流程，成品和网页的精确文字引用在阶段 3 补。</td></tr>
+      <tr><td>精读 <span class="st new">大</span></td><td>改 <span class="m">apps/web/src/components/files/PdfViewer.tsx</span>，保留连续滚动、缩放和搜索。新建 <span class="m">research/PdfSelectionMenu.tsx</span> 和 <span class="m">research/pdfSelection.ts</span>，取 <span class="m">scion/apps/ui/reader.jsx</span> 的右键动作与补传入口规则、<span class="m">selection.mjs</span> 的选段换算和高亮。</td><td>依赖有文字层的 PDF、引用入口和摘记保存。先支持本页一段文本，右键可解释、Cite、记下来。解释经旁支对话发出，可点到高亮原句。关闭再打开回到上次页；只有翻阅时对话不增加记录。</td></tr>
+      <tr><td>摘记 <span class="st chg">中</span></td><td>新建 <span class="m">research/NoteService.ts</span>，接 <span class="m">research/NotesPanel.tsx</span>。取 <span class="m">scion/apps/local-service/notes.mjs</span> 的稳定位点编号、引句核对、读写保留手写内容，以及 <span class="m">scion/apps/ui/notes.jsx</span> 的条目组织。</td><td>依赖课题、PDF 抽字和选段。选一句点“记下来”，摘记标签见原句和页码，点出处在 PDF 中高亮原句。重开仍在，错页假引句保存失败，原有手写内容还在。</td></tr>
+      <tr><td>给 agent 的科研工具 <span class="st chg">中</span></td><td>新建 <span class="m">apps/server/src/mcp/toolkits/research/tools.ts</span> 和 <span class="m">handlers.ts</span>，在 <span class="m">apps/server/src/mcp/McpHttpServer.ts</span> 登记，参考 <span class="m">toolkits/feedback</span> 的调用范围。工具调用已有服务即可；候选排序留到阶段 3 取 <span class="m">recall.mjs</span>。</td><td>依赖论文、摘记、对比服务和工具的课题权限。回放固定调用列论文、读指定页、查一条摘记、保存最小对比；真实 agent 各做一次读页。不同课题间的读取要通过明确范围和权限校验，失败能看懂原因。</td></tr>
+      <tr><td>对比表保存和预览 <span class="st chg">中</span></td><td>新建 <span class="m">research/ComparisonService.ts</span>。取 <span class="m">scion/apps/local-service/comparisons.mjs</span> 的逐格核对、保存规则及 <span class="m">scion/packages/reader/comparison.mjs</span> 的限额。逐页取材料，把通过核对的小表保存为 <span class="m">outputs/</span> 下的 Markdown 文件。每个有结论的格子保留论文版本、页码与引文，预览直接用 T3 文件标签。</td><td>用两篇已关联论文比较一个指标。回放工具保存最小表，假引文和错页须被拒绝，缺材料写“原文未说明”。从文件标签打开，看到表和文本出处，重开仍可查看。阶段 3 再从摘记标签打开专用表并逐格点回原文。</td></tr>
+      <tr><td>对比图表 <span class="st keep">小</span></td><td>沿用 <span class="m">apps/server/src/mcp/toolkits/html/</span> 的 <span class="m">html_preview</span>、<span class="m">html_render</span> 与 <span class="m">apps/web/src/components/chat/HtmlRenderFrame.tsx</span>。提示 agent 用核对过的可比数值，图上标单位和出处。</td><td>从聊天请求画最小对比表的一个指标，确认图在同一对话显示，数值、单位和出处与表一致。骨架入口在聊天，阶段 3 从对比表旁发请求时也交给同一工具。</td></tr>
+      <tr><td>成品在对话里 <span class="st keep">小</span></td><td>复用 <span class="m">apps/web/src/components/ChatMarkdown.tsx:969–1015、1626–1663</span>。让 agent 在回答中用 T3 可识别的 Markdown 文件链接指向 <span class="m">outputs/</span> 内实际写好的文件，沿用右侧预览。</td><td>生成一份短 Markdown，用回答里的文件标签打开，在右侧看到成品。重开后从原回答仍能找到文件。阶段 3 再做带版本卡片、选段引用和出处追踪。</td></tr>
+      <tr><td>在文件标签找成品 <span class="st keep">小</span></td><td>复用 <span class="m">apps/web/src/components/chat/RightPanelSurfaceContent.tsx:271–303</span> 和 <span class="m">apps/web/src/components/files/FilePreviewPanel.tsx:1994–2012</span> 的文件树。主对话用课题本地目录，成品和对比表统一存入 <span class="m">outputs/</span>。</td><td>从文件标签进入 <span class="m">outputs/</span>，打开并预览成品和对比表，与对话文件标签指向同一份文件。重开或断开 agent 后仍可打开。文件树会显示课题里的其他文件，阶段 3 加成品与摘记出处的查看。</td></tr>
+      <tr><td>课题背景与长期记忆 <span class="st new">大</span></td><td>新建 <span class="m">research/SubjectContext.ts</span>、<span class="m">research/MemoryService.ts</span>，用 125 之后的迁移存长期记忆。记忆面板复用 T3 的表单控件，修改课题说明时可借现成 Markdown 源码编辑的交互。核对 <span class="m">packages/provider-core/src/server/runtimeInstructions.ts</span>、<span class="m">apps/server/src/mcpApps/McpAppModelContext.ts</span>，从 <span class="m">orchestration-v2/RunExecutionService.ts</span> 接课题背景。取 <span class="m">scion/apps/local-service/subjects.mjs</span> 的课题规则文字，旧会话数据不搬。</td><td>依赖课题、摘记目录和通用对话。记忆标签可看课题说明、目录和一条自定义术语，保存、修改、删除后重开能核对。在一次新回合中问该术语，观察 agent 收到的当前课题背景。只给精简目录，原文按需读取。</td></tr>
+      <tr><td>网页元素标注 <span class="st keep">小</span></td><td>复用 <span class="m">apps/web/src/components/preview/PreviewView.tsx:808–853</span> 的浏览器标注和草稿流程，不改预加载脚本。现有格式携带网页地址、可取得的标题和元素内容片段，按网页材料送给 agent。</td><td>在 Windows 桌面的固定测试网页点选带有已知短句的元素，选择加入草稿，确认标签、标题和网址，再发送并核对 agent 收到的元素内容。重开时能查看已发送的标注信息。选任意几个字、逐字准确的引句和从消息点回网页原处，归阶段 3。</td></tr>
+      <tr><td>消息上的“记下来” <span class="st chg">中</span></td><td>在 <span class="m">apps/web/src/components/chat/AssistantSelectionToolbar.tsx:185–217</span> 的 Cite 按钮旁加“记下来”，由 <span class="m">MessagesTimeline.tsx:1439</span> 接选区、消息标识和摘记保存。复用已有选区工具条与摘记服务。</td><td>选回答中一句并保存。摘记显示来自助手回答及对应 agent，点回原消息。若回答自带论文出处，单独保留可核对的证据链接。</td></tr>
+      <tr><td>文献追踪 <span class="st drop">后续</span></td><td>后续新建 <span class="m">research/LiteratureTracking.ts</span>，复用 <span class="m">scheduledTasks/ScheduledTaskService.ts</span> 和桌面浏览器。旧项目无可搬实现。</td><td>骨架先验课题说明、论文关联和网页入口。追踪本身在后续批次验一次手动检查、新成果入列、打开原文。当前界面无需空入口。</td></tr>
+    </tbody></table>
+  </div>
+  <p class="rule"><b>阶段验收。</b>一个测试课题走完全部当期通路，再切另一个课题、完全退出重开、断开 agent 后回到已保存的材料。保留通用对话和两种回放基线。精读先验文字层单页取段，跨页与裁图归阶段 3。已推后能力按阶段 3 的验收走。</p>
+
+  <h3>这次省掉的界面工作和代价</h3>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>少做什么</th><th>骨架会是什么样</th></tr></thead><tbody>
+      <tr><td>左栏用现成分组行</td><td>省掉整栏重写，沿用 T3 的状态圆点和分组样式。展开时可能有对话子行，与原型只列课题的单层样式有差别。近况与重复子行在阶段 3 处理。</td></tr>
+      <tr><td>成品从聊天里用文件标签打开</td><td>省掉时间线卡片和骨架期的成品登记。回答需要提供可解析的文件链接，标签只指向文件路径，覆盖同名文件后无法靠它取回旧稿。阶段 3 加版本卡片。</td></tr>
+      <tr><td>成品跟文件共用标签</td><td>省掉骨架期的成品面板。从课题文件树再进入 outputs/，会看到其他材料，也看不到这份成品用了哪些摘记。阶段 3 加出处视图。</td></tr>
+      <tr><td>网页用元素标注</td><td>省掉骨架期的选段与窗口通信改造。只能选网页整块，元素内容可能截断，不能保证回到原处。阶段 3 补任意文字引用。</td></tr>
+      <tr><td>图表用聊天的 HTML 工具</td><td>省掉新图表组件。骨架要在对话里提要求，图和出处随对话查看。阶段 3 给有可比数值的对比表接同一个入口。</td></tr>
+      <tr><td>对比表用普通文件预览</td><td>省掉骨架期的专用表格。出处照常逐格核对并保存，查看时先读文字出处。阶段 3 恢复从摘记标签看对比并逐格跳转。</td></tr>
+    </tbody></table>
+  </div>
+
+  <h3>还能复用的部件</h3>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>可用在哪</th><th>源码和适用范围</th></tr></thead><tbody>
+      <tr><td>论文与摘记列表</td><td><span class="m">apps/web/src/components/ui/discovery-list.tsx:3–36</span> 的容器和行可直接接标题、说明、图标和点按动作。论文用来打开一篇，摘记用来打开条目。复选和出处链接各用独立控件，避免在可点击整行里嵌套按钮。导入、论文关联和摘记字段仍由科研模块提供。</td></tr>
+      <tr><td>导入选择文件</td><td><span class="m">apps/web/src/components/chat/ComposerAttachmentStrip.tsx:748–767、832–841</span> 有系统文件选择和多选；桌面 <span class="m">apps/desktop/src/electron/ElectronDialog.ts:143–161</span> 也已有带过滤器的文件对话框。阶段 2 优先借文件选择控件的写法接论文导入，阶段 3 再接对话附件和拖放。附件写往公共库、沿用原生对话框是否需要新 IPC，待实施时核对。</td></tr>
+      <tr><td>课题说明与记忆</td><td><span class="m">apps/web/src/components/files/FilePreviewPanel.tsx:1416–1456、980–987</span> 能切到 Markdown 源码并保存工作目录里的可写文件，底层用 <span class="m">packages/client-runtime/src/state/projectCommands.ts:234–253</span>。可用于编辑 <span class="m">subject.md</span>。长期记忆和摘要在应用数据目录，不能直接交给课题文件树编辑。最小记忆面板复用 <span class="m">apps/web/src/components/ui/textarea.tsx:12–60</span> 等控件，仍由记忆服务保存和控制注入。</td></tr>
+      <tr><td>成品源码的按行批注</td><td><span class="m">apps/web/src/components/files/FilePreviewPanel.tsx:1021–1037、1105–1109、1144–1159</span> 已能选源码行，把路径、行号和内容连同批注放入草稿。阶段 3 的 Markdown 成品引用可借这套选行和草稿交互。原稿版次、渲染后的任意选段和 Office 选段仍需另接。</td></tr>
+      <tr><td>设置、课题入口与搜索</td><td><span class="m">apps/web/src/components/settings/settingsLayout.tsx:214、314、624</span> 提供设置分组、行和容器，照 <span class="m">apps/web/src/routes/_chat.settings.chat.tsx:1–4</span> 挂科研设置。<span class="m">apps/web/src/components/CommandPaletteProjectItems.tsx:37–77</span> 已按项目搜索，可接课题与主对话。<span class="m">apps/web/src/components/search/ProjectContentSearchDialog.tsx:122–164</span> 按工作目录搜文本、打开匹配行，<span class="m">apps/web/src/components/search/HighlightedSearchLine.tsx:162–180</span> 可借来标匹配文字。文件查找可用于在当前课题按字面找线索，跨课题、模糊匹配和核对论文出处仍走科研索引。</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2 id="complete">3　补齐科研场景</h2>
+  <p class="note">目标是用同一批资料把精读、摘记、对比和产出接起来，每轮改动都可以用骨架留下的测试走一遍。先补可重复定位与数据规则，再做依赖证据的查找和产出，最后用真实账户核对上下文、协作和浏览器行为。</p>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>任务与规模</th><th>文件和旧代码取用</th><th>前置、验收与风险</th></tr></thead><tbody>
+      <tr><td>导入与精读 <span class="st new">大</span></td><td>扩展 <span class="m">research/PaperLibrary.ts</span>、<span class="m">PdfTextExtract.ts</span>、<span class="m">PdfSelectionMenu.tsx</span> 及 <span class="m">components/files/PdfViewer.tsx</span>。在 <span class="m">components/chat/ChatComposer.tsx</span> 接附件和拖放入口。取 <span class="m">papers.mjs</span> 的缺原件补传、读进度和并发去重，<span class="m">reader.jsx</span> 与 <span class="m">selection.mjs</span> 的选段交互，<span class="m">scion/test/papers.test.mjs</span> 及样本的失败用例。</td><td>依赖骨架的 PDF 和摘记通路。分别从附件、论文面板和拖放导入；保留导入记录，单纯阅读无对话记录。宽面板与折叠旁支可往返，重开恢复页和位置。用需求第 7 节的例子核对解释能指出比较对象、条件和表格；移开表格时应说明缺什么。核对重复句、跨页、图表与表格位置、加密或损坏文件及缺原件时重新关联。扫描件若没有文字层，保留页面阅读和图像证据，文字选择明确不可用。</td></tr>
+      <tr><td>摘记、关联和索引 <span class="st new">大</span></td><td>扩展 <span class="m">research/NoteService.ts</span>、<span class="m">NotesPanel.tsx</span> 和 <span class="m">contracts/src/research.ts</span>，新建 <span class="m">research/ResearchIndex.ts</span>。取 <span class="m">notes.mjs</span> 的原文核对、备注与兼容读写规则，<span class="m">scion/test/citations.test.mjs</span> 的重复引句和保留手写内容用例。保留旧摘记编号的可读形式，引入可跨课题识别的稳定标识。</td><td>依赖精读和引用格式。保存原句、裁图或表格一行，带表头、单位、位置、成立条件、有来源的计算和用户备注。区分作者报告、作者推测和用户判断，“已核对”只表示材料确实这样写。给两课题各写不同备注，复制其中一个课题仍能读保存的证据和本课题备注。重建索引后编号、别名、出处不变。并发修改同一版本时提示冲突，避免改掉手写正文或另一项修改。</td></tr>
+      <tr><td>找回摘记和对比 <span class="st new">大</span></td><td>扩展 <span class="m">mcp/toolkits/research/tools.ts</span>、<span class="m">handlers.ts</span> 和 <span class="m">research/ComparisonService.ts</span>。新建 <span class="m">research/ComparisonTable.tsx</span> 和 <span class="m">research/NoteSearch.ts</span>。取 <span class="m">recall.mjs</span> 的候选排序，<span class="m">comparisons.mjs</span> 的逐格核对与保存，<span class="m">scion/test/recall.test.mjs</span> 和 <span class="m">scripts/verify-comparison.mjs</span> 的相关场景。回答中的依据用可点击引用。</td><td>依赖索引可重建和论文可逐页读取。用两种语言凭模糊印象找同一条摘记，比较条件，确认后存别名。读取量大时先给出条数并征得同意，额度门槛待实测。查不到时区分“论文提过”和“资料库也没找到”，列出检索范围。在摘记标签的“对比”里打开指定论文的对比表，逐格点回原文，不可比时提示。表旁的“画成图表”发起对话请求，仍用 T3 的 HTML 工具，图下带出处。索引先支持中英文候选和 agent 阅读判断，是否增加向量索引由找回率与找错率决定。</td></tr>
+      <tr><td>汇报、综述与更正 <span class="st new">大</span></td><td>新建 <span class="m">research/OutputRegistry.ts</span>、<span class="m">OutputProvenance.ts</span>、<span class="m">OutputCard.tsx</span> 和 <span class="m">OutputSelectionMenu.tsx</span>。参考 <span class="m">apps/server/src/orchestration-v2/IdleCompactionService.ts</span> 订阅完成事件，在启动和打开成品列表时也检查 <span class="m">outputs/</span>。保存成品版本和出处清单，在对话显示版本卡片，在右侧接成品出处视图。扩展摘记勾选、成品选段引用和 Office 预览。Markdown 源码先借现成文件行号批注的选行与草稿交互，引用另存成品版次。沿用 T3 多 agent 派工和预览，旧项目无成品追踪实现。</td><td>依赖骨架的文件预览和已核对摘记。先用 Markdown 验收版本卡片与出处视图，能按版本看到用了哪些摘记、点回原文并保留旧版。勾两条摘记随下一条消息，中文界面生成英文 PPTX 和一份有出处编号的综述，可预览和用外部软件编辑 Word/PPTX。生成综述时可取全课题或勾选范围，agent 先列提纲再后台逐节写，另一家核对结果单列。检查论断只引用原证据，列出未采用摘记和没有摘记的论文。引用旧版本中的一句时还能打开原版本；更正一条摘记后精确列出所影响的幻灯片、段落。Office 选段、中文字体或可分发依赖若无法满足，先验证可发布的替代预览链路，再由产品负责人确认首批格式。阶段 2 的 Markdown 用于验收从文件标签打开成品。</td></tr>
+      <tr><td>记忆、压缩与换 agent <span class="st new">大</span></td><td>扩展 <span class="m">research/SubjectContext.ts</span>、<span class="m">MemoryService.ts</span>、<span class="m">MemoryPanel.tsx</span>。接 <span class="m">orchestration-v2/RunExecutionService.ts</span>、<span class="m">ProviderTurnControlService.ts</span>、<span class="m">ContextHandoffService.ts</span> 的当前课题与交接节点。沿用旧课题规则文字，新做用户可编辑记忆。</td><td>依赖课题、摘要来源验证和两家真实对话。记忆面板显示课题说明、摘要、文件夹及记忆，可编辑和删除。让长对话压缩，再双向切换 Claude Code 与 Codex，验证原文仍可查，能复述用户刚改的术语和课题说明，也能读取摘记。测试编辑或删除后下一回合生效，换 agent、开旁支、任务或重启时重送应有背景。论文结论存带出处的摘记，长期记忆保存研究者偏好、术语和进展。</td></tr>
+      <tr><td>通用对话、协作和浏览器 <span class="st new">大</span></td><td>围绕 <span class="m">ChatView.tsx</span>、<span class="m">components/chat/ChatComposer.tsx</span>、<span class="m">orchestration-v2/CheckpointRollbackService.ts</span> 及 <span class="m">apps/desktop/src/preview/Manager.ts</span>、<span class="m">GuestProtocol.ts</span> 验证并补齐缺项。沿用 T3 的派工、消息和设置，不搬旧对话或浏览器代码。</td><td>依赖通用对话与资料读写。排队、插话、撤回、更改草稿、全局查找、回到旁支和恢复历史都测一遍。四档权限按能力检查，默认“全部不问”；审批、提问和错误始终可见。测试隐藏过程四档、个人/课题语音词典及转写留在草稿、重启恢复排队和草稿。让单家并行、两家起草与复核，检查并发上限、按 agent 显示进度与用量、额度用尽和中止后保留已完成文件、两个任务写同一成品发生冲突。浏览器中 agent 操作可见，接管期间验证暂停，交还后可继续。改写重来分别试 Git 文件夹与普通文件夹，记录能否同时恢复文件，确认旧回合不继续影响回答。</td></tr>
+      <tr><td>网页文字引用 <span class="st chg">中</span></td><td>接 <span class="m">apps/desktop/src/preview/PickPreload.ts</span>、<span class="m">Manager.ts</span> 和现有预览桥，新增网页文字引用种类，沿用论文 Cite 的输入框和消息路径。</td><td>在固定网页任意选几个字，右键 Cite，保留原句、标题、网址和区块。从已发送的消息可点回原处，原处无法再定位时仍可看原摘录并识别失效。</td></tr>
+      <tr><td>左栏近况 <span class="st chg">小</span></td><td>在现有 <span class="m">SidebarProjectFolderHeader.tsx</span> 的课题行加一行近况，先从任务和最近活动读取。后续接文献追踪时再显示新成果数。课题左栏收起对话子行，旁支与任务仍从对话内进入。</td><td>两个课题近况更新各自准确，点课题名直接续主对话。用原型的“左栏只列课题”验收常态样子。</td></tr>
+    </tbody></table>
+  </div>
+  <div class="g2" style="margin-top:10px">
+    <div class="box"><h3>文件一致性</h3><p>摘记写入、论文关联和出处清单以文件为准。先验证旧版本再替换文件，替换后更新索引；应用重开能重建索引。关联到别的课题的摘记采用同一稳定标识，每个课题带本课题备注和可携带的证据副本，记录来源和修订号。验证副本有分歧时能识别版本，不能让索引随意覆盖。</p></div>
+    <div class="box"><h3>成品发生变化</h3><p>按成品路径和内容版次登记，只有可核对的清单才能记出处。用两条并行任务、应用中断和手动编辑验收。回合结束是一次检查入口，另在启动和打开成品列表时补查，登记重复触发也只能出现一版。未改动的旧成品归属仍可查。</p></div>
+  </div>
+  <p class="rule"><b>阶段验收。</b>用同一组研究材料，在 Claude Code 和 Codex 各做一次从解释原句到生成并反查成品的操作。另一次使用多课题，验证摘记、成果和权限范围。对尚无证据满足的模型能力或预览格式保留记录，阶段 4 按实测公布支持范围。</p>
+
+  <h2 id="release">4　Windows 试用验收</h2>
+  <p class="note">目标是交付与 T3 并存的 Windows 安装包，试用者只需自己的本机 agent 登录。先验名称、许可、联网与打包，再按完整研究操作验一次。Windows 为首期正式平台。</p>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>任务与规模</th><th>文件和旧代码取用</th><th>前置、验收与风险</th></tr></thead><tbody>
+      <tr><td>清理与依赖复核 <span class="st new">大</span></td><td>从 <span class="m">package.json</span>、<span class="m">pnpm-workspace.yaml</span>、<span class="m">apps/server/src/provider/builtInDrivers.ts</span>、<span class="m">apps/server/src/mcp/McpHttpServer.ts</span>、<span class="m">apps/server/src/sourceControl/builtInDrivers.ts</span> 及客户端入口复查生产登记和打包依赖。按阶段 2 的清单收起剩余的写代码入口，包括 Git 课题的二级菜单、恢复出来的面板和旧快捷键，再查账号、移动端、远程、访客、官网的登记。仅删除已经查清无引用的包或入口。评测代码若仍能检验 provider 指令，开发侧保留所需部分。旧项目代码本步不搬。</td><td>依赖阶段 2 的静态依赖核对和阶段 3 的回归结果。逐项查命令面板、设置、快捷键、右侧、对话和 MCP 默认工具。只支持两家，生产包不出现 <span class="m">Replay (dev)</span>。开发测试继续走 ACP。Git 底层为快照保留，通用 agent 的工具能力可用。每删一组后跑 <code>vp run check:changed</code>、相关回放并重跑安装包构建。有未厘清的引用先保留实现、关闭入口。</td></tr>
+      <tr><td>品牌、联网与许可 <span class="st new">大</span></td><td>复核 <span class="m">apps/desktop/src/main.ts</span>、<span class="m">app/DesktopAppIdentity.ts</span>、<span class="m">app/DesktopUserData.ts</span>、<span class="m">updates/DesktopUpdates.ts</span>、<span class="m">apps/server/src/telemetry/</span>、<span class="m">apps/server/src/usage/UsageService.ts</span>、<span class="m">packages/shared/src/favicon.ts</span>、<span class="m">McpHttpServer.ts</span> 和双端词条。关闭上游统计、模型清单后台刷新和价格下载，网站图标改用本地占位或当前主动访问的页面。整理许可和第三方声明。旧品牌资产不搬。</td><td>依赖阶段 1 的许可结果与阶段 2 的品牌隔离。用隔离账户观察首次启动、闲置和使用浏览器时的请求。两家 agent 正常联网，应用无上游账号、更新、统计、价格表或第三方图标代理请求。检查安装器、应用列表、任务栏、关于页、应用 ID、链接协议、数据目录及工具名。保留 MIT 声明和明确的非官方来源说明，产品名字发布前完成查重。对论文片段和用户选定转写的去向在设置说明。</td></tr>
+      <tr><td>打包与试装 <span class="st new">大</span></td><td>改 <span class="m">scripts/build-desktop-artifact.ts</span>、<span class="m">apps/desktop/package.json</span> 与 <span class="m">apps/desktop/src/updates/</span> 对应安装/更新配置，检查 native 组件和 Office 预览产物。以阶段 1 的固定工具链为准，不搬旧 <span class="m">make-trial-kit.ps1</span>。</td><td>依赖阶段 1 打包问题清除，及许可允许打进正式包。运行 <code>vp run dist:desktop:win</code>，在干净账户完成新装、打开、退出重开及卸载，确认 SciOn 与参考应用使用不同数据目录并可并存。无 agent 或断网时能读本机论文、摘记和成品，AI 操作说明当前问题。验证含空格和中文的目录；签名证书若未就绪，先限于内部试装，公开分发条件由产品负责人确认。</td></tr>
+      <tr><td>中英试用与截图判断 <span class="st chg">中</span></td><td>测试位置为 <span class="m">scripts/scenarios/</span>、<span class="m">apps/web/src/components/files/PdfViewer.browser.test.tsx</span>、<span class="m">apps/web/src/routes/_chat.settings.snap-shot.tsx</span> 与桌面窗口截取实现。取 <span class="m">scion/scripts/verify-reader.mjs</span>、<span class="m">verify-citations.mjs</span>、<span class="m">verify-comparison.mjs</span> 的操作，不搬脚本。</td><td>依赖可试装版本。按需求第 9 节找至少一位单课题学生和一位多课题老师，覆盖不同学科，两家 agent 用同一批任务测试。中英界面和输出语言独立切换，原引句与页码不变。Windows 截图比较粘贴与截取窗口；同时按左右 Shift 后先进入原草稿，确认原草稿仍在、截图可移除、只在发送后交给 agent。由试用反馈决定是否留产品入口。找回摘记的通过线在该功能开发前定，试用按找回数与找错数验收。</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2>测试安排</h2>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>怎么测</th><th>覆盖什么</th><th>什么时候做</th></tr></thead><tbody>
+      <tr><td>单元与服务测试</td><td>改动旁边运行 <code>vp test run &lt;测试文件&gt;</code>。移植 <span class="m">scion/test/papers.test.mjs</span>、<span class="m">subjects.test.mjs</span>、<span class="m">citations.test.mjs</span>、<span class="m">recall.test.mjs</span> 的对应案例。覆盖输入解析、文件越界、版本去重、并发保存、缺原件、稳定编号、坏引文拒绝、索引重建和对比来源。加迁移与授权服务测试，覆盖 124 升级、重复事件、成品更正按版本反查。</td><td>阶段 2 和 3 随任务写。等待事件或任务队列完成后断言，按 <span class="m">docs/internals/15_testing.md</span> 用最低能覆盖故障的那一层。</td></tr>
+      <tr><td>真实浏览器组件测试</td><td>扩展 <span class="m">PdfViewer.browser.test.tsx</span> 和 <span class="m">RightPanelTabs.browser.test.tsx</span>，检查 PDF 选区、缩放后高亮、关闭恢复、引用焦点与草稿。算法留在相邻的逻辑测试。</td><td>阶段 2 验证单页最薄路径，阶段 3 涵盖段落与裁图。</td></tr>
+      <tr><td>免费回放 agent</td><td><code>vp run scenarios</code> 走实应用里的稳定流程。使用 <span class="m">scripts/scenarios/research-workbench.e2e.ts</span> 等拟新增的单场景文件，阶段 2 覆盖主对话、导入、摘记、普通对比表保存和预览、记忆、文件标签与重开。阶段 3 加成品版本卡片、出处反查和对比表逐格跳转。场景驱动页面或固定工具调用。</td><td>阶段 1 先跑上游基线，阶段 2 全骨架，阶段 3、4 回归。浏览器回放不覆盖 Electron 窗口通信，两家真实模型的回答质量也各自验收。</td></tr>
+      <tr><td>两家协议录制</td><td>阶段 1 所列两个 <span class="m">ReplayFixtures.integration.test.ts</span> 入口。核对续接、插话、审批、提问、暂停、中止、用量限额、协议处理和重启恢复相关用例。</td><td>阶段 1 记录通过数。阶段 2 精简 agent 后重跑。阶段 3 改背景、工具或协作后针对性重跑，阶段 4 随打包复查。</td></tr>
+      <tr><td>Windows 桌面与真账号</td><td>真实账户核对登录、普通目录信任、权限、当前课题工作目录、真实额度、MCP 工具、换 agent 后实际掌握的内容、并行任务和中英文科研任务。独立 Windows 界面核对预览、网页接管、截图、语音、应用数据隔离、启动和安装。</td><td>阶段 1 两家普通目录对话，阶段 3 两家同题实测，阶段 4 用安装包复做。阶段 1 同期先用已有的小型课题资料验证模型是否会自行找资料及找得是否准确。骨架验收优先用用户附带的引用。</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2 id="later">不做的与后做的</h2>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>范围</th><th>安排</th><th>进入条件与验收</th></tr></thead><tbody>
+      <tr><td>文献追踪 <span class="st chg">后做</span></td><td>先确定一个跨学科文献索引。新建 <span class="m">apps/server/src/research/LiteratureTracking.ts</span> 与 <span class="m">apps/web/src/components/research/NewPapersList.tsx</span>，复用 <span class="m">scheduledTasks/ScheduledTaskService.ts</span>、课题说明、已有论文和浏览器。旧项目无逻辑可搬。相对规模大。</td><td>阶段 4 后从按钮手动检查开始。验证题名、发布日期、入选理由、空结果、版本去重、上次成功时间，从中打开原文、精读、忽略或加入对比。再验按用户设置打开应用时更新、失败后从上次成功点补齐，以及通过版本、摘记和成品位置查新版本影响。长时间开着时的静默检查由产品负责人另定。</td></tr>
+      <tr><td>自动更新、桌宠、写作 <span class="st drop">后续</span></td><td>独立评审自有更新源、签名和升级兼容；桌宠、论文写作、Rebuttal、额外语言、朗读和语音对话另排。课题侧关键词和关注对象、全部课题合并页、综述提纲编辑待确认。</td><td>当前先验证 Windows 手动下载安装和两种界面语言。更新源能完成新装、升级和中断恢复后再启用更新。桌宠和写作按各自范围立项。</td></tr>
+      <tr><td>产品范围之外 <span class="st drop">不做</span></td><td>师生审阅、共享课题、主动推送、云账号、远程设备或手机端工作台、把其他 agent 接入正式产品。</td><td>个人资料只由本机管理。订阅 agent 和主动查阅资料保持可用。用户自行配置模型先核实两家 agent 的接入能力和条款。</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2>对架构的不同意见</h2>
+  <p class="note">路线 C 的分工可用。六项界面建议均按固定提交 <span class="m">1e6e7d7</span> 核过，现成部件的边界和会影响验收的差异如下。</p>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>架构中的说法或缺项</th><th>源码依据</th><th>计划怎么排</th></tr></thead><tbody>
+      <tr><td>左栏分组成立，原型的单层左栏要补改</td><td><span class="m">packages/contracts/src/settings.ts:555</span> 默认关闭。<span class="m">apps/web/src/components/Sidebar.tsx:555–575、1410–1417、3703–3727</span> 仍会列出对话行，收起后也可保留当前对话，空分组默认还有置顶或已选课题的条件。<span class="m">apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx:79–83、129–145</span> 的标题控制折叠，新对话是独立按钮。</td><td>开分组、接主对话、去掉行内按钮，检查点接受 T3 的分组外观。只有隐藏重复子行和改近况后才按原型验收。</td></tr>
+      <tr><td>回答里的文件标签成立，打开有前提</td><td><span class="m">apps/web/src/components/ChatMarkdown.tsx:969–1009、1034–1084、1626–1663</span> 识别可解析的 Markdown 文件链接和行内代码路径，点击按对话目录取文件。单靠文件写入或任意正文路径，源码未见可保证生成标签的入口。</td><td>骨架要求 agent 返回明确的文件链接，验一份真实 Markdown 可打开。版本、出处和 Office 格式另验。</td></tr>
+      <tr><td>文件标签成立，根目录跟对话走</td><td><span class="m">apps/web/src/components/ChatView.tsx:1913</span> 先用工作树路径，再用项目根。<span class="m">apps/web/src/components/chat/RightPanelSurfaceContent.tsx:271–303</span> 要有项目和工作目录。<span class="m">apps/web/src/components/files/FilePreviewPanel.tsx:1994–2012</span> 展示该工作目录文件树。</td><td>骨架主对话用课题本地目录，打开其中的 outputs/。文件树没有成品目录专用列表或摘记出处，阶段 3 补出处视图。</td></tr>
+      <tr><td>网页元素标注成立，旧网页引用验收达不到</td><td><span class="m">packages/contracts/src/composerContext.ts:138–147</span> 定义元素信息。<span class="m">apps/desktop/src/preview/PickPreload.ts:468–509、1539–1546</span> 按坐标取元素，选择器可空，回退只留截断的 HTML。<span class="m">apps/web/src/components/preview/PreviewView.tsx:816–853</span> 入草稿，<span class="m">packages/shared/src/composerContextReferences.ts:347–355、377–394</span> 送内容，<span class="m">apps/web/src/components/composerContextPresentation.tsx:435–454</span> 的标签展示详情。</td><td>骨架只验整块标注和发送，不验任意选中文字、逐字引句或点击回原处。阶段 3 补文字引用。</td></tr>
+      <tr><td>聊天图表成立，仍要管数据与入口</td><td><span class="m">apps/server/src/mcp/toolkits/html/tools.ts:30–42、79–89</span> 和 <span class="m">handlers.ts:28–45、76–86</span> 提供预览和会话内显示，路径输入要求完整访问权限，可改用内联 HTML。<span class="m">apps/server/src/htmlRender/HtmlRender.ts:589–611</span> 把渲染保存为会话附件。<span class="m">apps/web/src/components/chat/TimelineAssistantRows.tsx:373–379</span> 显示图。</td><td>骨架在聊天请求，以已核对的表验数据、单位和出处。现有工具不会自动核对证据，也没有对比表旁的按钮，按钮在阶段 3 接，Windows 和两家实际调用待验。</td></tr>
+      <tr><td>普通对比表预览成立，逐格跳转仍需做</td><td><span class="m">apps/web/src/components/files/FilePreviewPanel.tsx:1411–1434、1929–1953</span> 支持 Markdown 和分隔表格预览，<span class="m">packages/shared/src/delimitedPreview.ts:5–9</span> 识别 CSV、TSV。查看器没有科研证据的格子映射。</td><td>骨架选 Markdown，有结论的格子仍保留可核对出处，并在保存时逐格校验。摘记标签的专用表和点击原文在阶段 3。</td></tr>
+      <tr><td>Windows 的资源监视器可以跳过</td><td><span class="m">scripts/dev-runner.ts:698–729</span> 会尝试构建，失败后仍可继续开发启动。<span class="m">scripts/build-desktop-artifact.ts:2374–2413</span> 的环境变量仅复用已有产物，<span class="m">:3475–3485</span> 的 Windows 打包验证会拒绝缺文件的包。</td><td>骨架可先从源码构建和回放继续。独立账户补验开发窗口与真实对话，安装包另验原生组件。</td></tr>
+      <tr><td>文献库 PDF 只需改预览面板</td><td><span class="m">apps/server/src/assets/AssetAccess.ts:661–690</span> 的 <span class="m">media-file</span> 能取绝对路径，但 <span class="m">packages/contracts/src/assets.ts:30–47</span> 是按路径定义，<span class="m">apps/server/src/auth/RpcAuthorization.ts:336–339</span> 也没有文献库的课题归属检查。</td><td>骨架即加以课题和论文版本为参数的资产类型，服务端解析真实路径并核对关联。用不同课题验证权限，覆盖 Windows 链接目录和过期访问地址。</td></tr>
+      <tr><td>引用新增种类后显示与交互可沿用</td><td><span class="m">packages/shared/src/composerContextReferences.ts:360–439</span> 按已知种类生成给模型的内容。<span class="m">apps/web/src/components/composerContextPresentation.tsx:535–637</span> 通过种类登记常见显示。<span class="m">apps/web/src/components/files/PdfViewer.tsx:250–265</span> 已支持传入视图、报告位置，选区滚动和高亮仍需接，<span class="m">:397–401</span> 的内部位置属于进程内缓存。</td><td>保留输入框与消息组件的主要结构，同时补上新类型的发送格式、展示和点击目的地，共用查找与跳转。复用查看器的视图接口，把重启后的阅读位置按课题和版本持久化。</td></tr>
+      <tr><td>课题记忆挂在现有 MCP App 背景中即可</td><td><span class="m">apps/server/src/mcpApps/McpAppModelContext.ts:26–64</span> 的数据与工具条目关联，目的是把互动应用的内容交给下一次调用。<span class="m">apps/server/src/orchestration-v2/RunExecutionService.ts:2287–2311</span> 和 <span class="m">ProviderTurnControlService.ts:451–464</span> 才是发送和插话的实际注入位置。<span class="m">ContextHandoffService.ts:551–570</span> 按预算选取历史消息，换 agent 的交接也不能据此认定已生成可查看的课题摘要。</td><td>背景、摘要和用户记忆由 SciOn 持久化；利用已有回合入口传递版本化背景。阶段 2 先做一条可编辑记忆，阶段 3 逐家验证摘要取得方式、消息预算、续接、覆盖和删除。只有观测到传递成功才按版本省略重发。</td></tr>
+      <tr><td>只在回合结束后比对 <span class="m">outputs/</span></td><td><span class="m">apps/server/src/orchestration-v2/IdleCompactionService.ts:135–140</span> 只示范订阅完成事件。<span class="m">docs/internals/01_architecture.md:49–58</span> 区分 agent 回合结束和后续文件快照结算。外部编辑文件也不会产生 agent 完成事件。</td><td>阶段 3 把事件作为一次检查机会，启动、打开成品列表也补查，用内容版次避免重复登记。对比、成品和出处文件同时变化时按版本配对，能重试和反查。</td></tr>
+      <tr><td>本机服务数据目录改名即可隔离</td><td><span class="m">apps/desktop/src/app/DesktopConfig.ts:37</span> 另从 Windows <span class="m">APPDATA</span> 读应用配置路径。<span class="m">apps/desktop/src/app/DesktopUserData.ts:34–68</span> 有旧 Electron 窗口配置识别和迁移逻辑。</td><td>阶段 1 使用隔离账户或虚拟机并校验两种目录。阶段 2 同时更换服务与窗口配置目录，SciOn 初装从新目录起步，阶段 4 与参考应用并存检查。</td></tr>
+      <tr><td>摘记可关联多个课题，结构只写到单个 <span class="m">notes.md</span></td><td><span class="m">scion/apps/local-service/notes.mjs:71–103</span> 按当前课题的文件读写和分配摘记编号。需求 v1.16 同时要求跨课题备注和复制课题保留研究材料。</td><td>阶段 2 先做单课题摘记并保留老格式，阶段 3 加跨课题稳定标识、按课题备注和可携带证据。先拿两个课题和一次复制验证关联、更正、重建索引与出处能一同保住。</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2>还不确定的事</h2>
+  <div class="tblwrap wide">
+    <table><thead><tr><th>要核实或决定什么</th><th>在哪一步和怎样核实</th></tr></thead><tbody>
+      <tr><td>Windows 构建、安装、普通文件夹信任、Windows 场景回放</td><td>阶段 1。记录锁定工具链、开发窗口、安装包和 Chromium 场景的结果；两家各用普通目录；若失败再加临时 Git 目录对照。回放记录具体通过用例，静态读取无法证明它们在 Windows 上都能运行。</td></tr>
+      <tr><td>六处复用的桌面实测</td><td>检查点看分组和空课题的显示。阶段 2 验 Windows 上 Markdown 路径和文件树、网页标注在普通页面上带回的内容、图表与两家 MCP 工具。文件名含空格和中文也试一次。Office 预览、缩放和选段、对比表逐格跳转、网页精确定位归阶段 3。以上现有代码的能力已静态核对，桌面表现待实测。</td></tr>
+      <tr><td>两个 Git 决定</td><td>代码仓库已确定从清理后的 SciOn 建立首个提交，课题目录暂按默认不建仓。产品负责人确认是否为新课题建本地仓库时，同时看分支、改动对比、PR 等入口的收起成本，以及有无文件快照和复原的实际差别。已有仓库与普通目录均需实测。</td></tr>
+      <tr><td>Office、本地依赖、Windows 预览和发布许可</td><td>阶段 1 核查精确版本的实际许可文本、交付路径和包内清单，本地只有依赖声明的项目登记待核实；阶段 3 试真实 PPTX、DOCX 与中文字体的预览和引用，阶段 4 再查发布包、签名与产品名称。两家 agent 的第三方接入条款与账户条件在标为支持前逐项核实。</td></tr>
+      <tr><td>裁掉写代码功能牵连多少，ACP 和中文词条是否完整</td><td>阶段 2 对普通文件夹和已有 Git 仓库各查显眼入口，并核对关闭设置和解除快捷键的覆盖范围。阶段 4 处理清单中的二级入口。收窄正式界面的 agent 后跑回放。按 <span class="m">docs/internals/14_i18n.md:23–25</span> 重新对齐英文原文哈希，运行 <code>vp run i18n:check</code>，在桌面与网页交叉切换语言。阶段 4 只删除已核查可删的依赖。</td></tr>
+      <tr><td>背景能否生效、是否主动找资料，换 agent 后能继承多少</td><td>阶段 1 用一则选段和一条摘记实测是否会自主查找和是否找对。阶段 2 校验受控工具和上下文传递，阶段 3 两家分别验证实际回答。把候选阅读量、并行任务上限、模型看图能力、输出语言和额度结果列入支持范围。DeepSeek、Kimi 按底层模型候选核实，接入仍经 Claude Code 或 Codex 各自支持的配置。</td></tr>
+      <tr><td>T3 交互是否完全符合需求</td><td>阶段 3 复验隐藏过程四档、语音词典、带材料草稿的保存与重开、网页接管暂停、压缩摘要可查看、普通文件夹的改写重来。浏览器登录状态保留独立配置；在授权和出版商条款核实前关闭外部浏览器登录导入。外部窗口截图的去留在阶段 4 试用决定。</td></tr>
+      <tr><td>找回率、跨课题证据副本、累计读量和对比篇数</td><td>阶段 2 确认稳定标识、文件中的记录和索引定界。阶段 3 用真实摘记验证模糊查找、跨语言、复制后更正、较多材料的额度和对比上限；按需求第 9 节的真实试用记录决定向量索引的优先级。</td></tr>
+      <tr><td>文献来源与检查频率</td><td>后续批次实测不同学科、中文文献覆盖、增量游标和减轻重复推荐的效果。以用户实际采用的论文和入选理由准确度作为依据。</td></tr>
+    </tbody></table>
+  </div>
+  <p class="note" style="margin-top:10px">本计划的依据为静态源码和产品文档。文件中的构建、安装、登录、回放及试用均为获批后的执行和验收步骤。</p>
+</main>
+</body>
+</html>

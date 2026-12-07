@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SciOn 功能架构</title>
+<style>
+  :root{
+    --bg:#faf9f6; --panel:#ffffff; --ink:#1f2328; --sub:#5b636d; --faint:#8a929c;
+    --line:#dcd9d2; --soft:#f1efe9; --code:#f4f2ec;
+    --acc:#1d5a86; --acc-bg:#eaf2f8; --acc-line:#b9d2e4;
+    --ok:#2f7d4f; --warn:#a8650a;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,"SFMono-Regular",monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#16181b; --panel:#1e2125; --ink:#e7e9ec; --sub:#a9b0b9; --faint:#7d858f;
+      --line:#33383f; --soft:#24282d; --code:#191c20;
+      --acc:#8cc0e6; --acc-bg:#1b2b38; --acc-line:#2f4c62;
+      --ok:#7fc79b; --warn:#e3b05a;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#16181b; --panel:#1e2125; --ink:#e7e9ec; --sub:#a9b0b9; --faint:#7d858f;
+    --line:#33383f; --soft:#24282d; --code:#191c20;
+    --acc:#8cc0e6; --acc-bg:#1b2b38; --acc-line:#2f4c62;
+    --ok:#7fc79b; --warn:#e3b05a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);
+    font:14px/1.55 "Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:940px;margin:0 auto;padding:28px 16px 40px}
+  h1{font-size:21px;margin:0 0 4px;font-weight:650}
+  .meta{color:var(--sub);font-size:12.5px;margin:0 0 16px}
+  .meta a{color:var(--acc)}
+  h2{font-size:16px;margin:30px 0 4px;font-weight:650}
+  h2:first-of-type{margin-top:0}
+  .note{color:var(--sub);font-size:12.5px;margin:0 0 10px}
+  code,.m{font-family:var(--mono);font-size:12px}
+  code{background:var(--code);border:1px solid var(--line);border-radius:4px;padding:0 4px;white-space:nowrap}
+
+  .st{display:inline-block;font-size:11px;font-weight:600;line-height:1;padding:3px 6px;border-radius:4px;
+    border:1px solid currentColor;white-space:nowrap;vertical-align:1px}
+  .st.keep{color:var(--ok)} .st.chg{color:var(--warn)} .st.new{color:var(--acc)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--sub);margin:0 0 6px}
+
+  .principles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .box h3{margin:0 0 4px;font-size:13.5px;font-weight:650}
+  .box p{margin:0;color:var(--sub);font-size:12.5px;line-height:1.55}
+  .box p + p{margin-top:5px}
+  .box .dir{font-family:var(--mono);font-size:11.5px;color:var(--faint);display:block;margin-bottom:3px}
+  .box .st{float:right;margin-left:8px}
+
+  /* runtime */
+  .rt{display:grid;gap:0}
+  .join{text-align:center;font-size:12px;color:var(--sub);padding:7px 8px;line-height:1.5}
+  .join::before{content:"↕";display:block;color:var(--faint);font-size:13px;line-height:1}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .svc{background:var(--acc-bg);border-color:var(--acc-line)}
+  .svc h3{color:var(--acc)}
+
+  /* layers */
+  .layer{display:grid;grid-template-columns:128px 1fr;gap:10px;margin-bottom:8px;align-items:stretch}
+  .tag{border-radius:8px;padding:9px 8px;background:var(--soft);border:1px solid var(--line);
+    display:flex;flex-direction:column;justify-content:center}
+  .tag b{font-size:13px;font-weight:650}
+  .tag span{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:3px;word-break:break-all}
+  .layer.k .tag{background:var(--acc);border-color:var(--acc)}
+  .layer.k .tag b{color:#fff} .layer.k .tag span{color:rgba(255,255,255,.85)}
+  .body{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+  .layer.k .body{background:var(--acc-bg);border-color:var(--acc-line)}
+  .mods{display:grid;grid-template-columns:repeat(2,1fr);gap:3px 16px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--sub)}
+  .mods li b{color:var(--ink);font-family:var(--mono);font-size:12px;font-weight:600;margin-right:6px}
+  .down{text-align:center;color:var(--faint);font-size:12px;margin:-2px 0 6px 138px}
+  .rule{margin-top:6px;padding:9px 12px;border-left:3px solid var(--acc);background:var(--panel);
+    border-radius:0 8px 8px 0;font-size:12.5px;color:var(--sub);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .rule b{color:var(--ink)}
+
+  .tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line);line-height:1.5}
+  th{font-weight:650;color:var(--sub);background:var(--soft);font-size:12px;white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  td:first-child{font-weight:650;white-space:nowrap}
+  td{color:var(--sub)} td:first-child{color:var(--ink)}
+  td .m{color:var(--ink)}
+  .wide table{min-width:700px}
+
+  pre{margin:0;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:11px 13px;
+    font-family:var(--mono);font-size:12px;line-height:1.6;overflow-x:auto;color:var(--ink);white-space:pre}
+  pre .c{color:var(--faint)}
+
+  .steps{counter-reset:s;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+  .steps li{counter-increment:s;display:grid;grid-template-columns:26px 92px 1fr;gap:8px;padding:8px 10px;
+    border-bottom:1px solid var(--line);font-size:12.5px;color:var(--sub);align-items:baseline}
+  .steps li:last-child{border-bottom:0}
+  .steps li::before{content:counter(s);font-weight:650;color:var(--acc);text-align:center}
+  .steps li b{color:var(--ink);font-weight:650}
+
+  @media (max-width:640px){
+    .principles,.g3,.g2,.mods{grid-template-columns:1fr}
+    .layer{grid-template-columns:1fr}
+    .down{margin-left:0}
+    .steps li{grid-template-columns:22px 1fr}
+    .steps li b{grid-column:2}
+    .steps li span{grid-column:2}
+  }
+
+  .st.drop{color:var(--faint)}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .cards.c4{grid-template-columns:repeat(4,1fr)}
+  .card{border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:var(--panel)}
+  .card h4{margin:0 0 3px;font-size:13px;font-weight:650;display:flex;justify-content:space-between;gap:6px;align-items:flex-start}
+  .card h4 .st{flex:none;margin-top:1px}
+  .card p{margin:0;color:var(--sub);font-size:12px;line-height:1.5}
+  .body > .card{margin-bottom:8px}
+  .sub{margin:2px 0 6px;font-size:12px;color:var(--faint)}
+  .layer.k .card{background:var(--panel)}
+  .layer.gone .tag,.layer.gone .body{border-style:dashed}
+  .layer.gone .card{border-style:dashed;background:transparent}
+  .layer.gone .card h4{color:var(--sub)}
+  .who{font-size:12.5px;color:var(--sub)}
+  .who b{color:var(--ink);font-size:13.5px;margin-right:8px}
+  .join2{text-align:center;color:var(--faint);font-size:12px;margin:-2px 0 6px 138px}
+  .plain{margin:0;padding-left:18px;color:var(--sub);font-size:12.5px;line-height:1.7}
+  .plain b{color:var(--ink);font-weight:650}
+  td .m{white-space:normal;overflow-wrap:anywhere}
+  @media (max-width:640px){ .cards,.cards.c4{grid-template-columns:1fr} .join2{margin-left:0} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SciOn 功能架构</h1>
+  <p class="meta">路线 C：以 T3 Code（提交 1e6e7d7）为底座　·　依据：需求文档 v1.16 和 T3 Code 源码阅读，没有运行　·　2026-12-07　·　开发计划见 <a href="scion-dev-plan.html">scion-dev-plan.html</a></p>
+
+  <h2>功能架构图</h2>
+  <p class="legend"><span><span class="st keep">现成</span> T3 已有，直接用</span><span><span class="st chg">要改</span> T3 已有，要改</span><span><span class="st new">新做</span> T3 没有，要新做</span><span><span class="st drop">去掉</span> T3 有，SciOn 不要</span></p>
+  <div class="layer">
+    <div class="tag"><b>使用者</b><span style="font-family:inherit;font-size:11px"></span></div>
+    <div class="body">
+      <p class="who"><b>研究者</b>学生和老师是同一种用户　·　一个或多个课题　·　全学科　·　英语或中文</p>
+    </div>
+  </div>
+  <div class="join2">↓ 打开桌面应用，只有一个窗口</div>
+  <div class="layer">
+    <div class="tag"><b>界面</b><span style="font-family:inherit;font-size:11px">一个窗口</span></div>
+    <div class="body">
+      <div class="cards">
+        <div class="card"><h4><span>左栏：课题列表</span><span class="st chg">要改</span></h4><p>一个课题一个分组，点课题名进主对话。用 T3 现成的按项目分组模式，小改。</p></div>
+        <div class="card"><h4><span>中间：课题的对话</span><span class="st keep">现成</span></h4><p>时间线、输入框、选 agent、选权限档。接着上次继续。</p></div>
+        <div class="card"><h4><span>右侧：面板</span><span class="st chg">要改</span></h4><p>加论文、摘记、记忆三个标签。成品用现成的文件标签，网页和文件预览保留。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="join2">↓ agent 能做的事，在对话里都能做</div>
+  <div class="layer">
+    <div class="tag"><b>能做什么</b><span style="font-family:inherit;font-size:11px"></span></div>
+    <div class="body">
+      <div class="card"><h4><span>和 agent 的任何互动</span><span class="st keep">现成</span></h4><p>问答、读写课题文件夹里的文件、跑数据分析和画图、搜网页、写文档和代码、用自己装的工具和技能。T3 不删减 agent 的能力。</p></div>
+      <p class="sub">为科研做好的四个现成场景</p>
+      <div class="cards c4">
+        <div class="card"><h4><span>精读</span><span class="st new">新做</span></h4><p>划选原文得到解释，引用追问，记下来。</p></div>
+        <div class="card"><h4><span>摘记与对比</span><span class="st new">新做</span></h4><p>凭印象找回摘记；几篇论文列成对比表、画成图。</p></div>
+        <div class="card"><h4><span>产出</span><span class="st new">新做</span></h4><p>用摘记生成汇报 PPT 和综述，每条结论带出处。</p></div>
+        <div class="card"><h4><span>追踪新成果</span><span class="st new">后做</span></h4><p>按课题说明筛选新论文，给出入选理由。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="join2">↓ 四个场景靠下面这层科研模块，科研模块建在 T3 底座上</div>
+  <div class="layer k">
+    <div class="tag"><b>科研模块</b><span style="font-family:inherit;font-size:11px">SciOn 自己做</span></div>
+    <div class="body">
+      <div class="cards">
+        <div class="card"><h4><span>课题</span><span class="st new">新做</span></h4><p>课题说明、每个课题一条主对话。</p></div>
+        <div class="card"><h4><span>论文库</span><span class="st new">新做</span></h4><p>公共文献库，同一份 PDF 只存一份。导入、抽取每页文字、关联到课题。</p></div>
+        <div class="card"><h4><span>精读</span><span class="st new">新做</span></h4><p>在 PDF 上选中文字后解释、引用、记下来；高亮摘记；回到上次位置。</p></div>
+        <div class="card"><h4><span>摘记</span><span class="st new">新做</span></h4><p>原始证据、出处、成立条件、来源身份、已核对、别名。</p></div>
+        <div class="card"><h4><span>对比</span><span class="st new">新做</span></h4><p>对比表的保存和查看，画成图表。</p></div>
+        <div class="card"><h4><span>成品与出处</span><span class="st new">新做</span></h4><p>登记 outputs/ 里的文件；记下成品用了哪些摘记，摘记出自哪篇论文哪一页。</p></div>
+        <div class="card"><h4><span>背景与长期记忆</span><span class="st new">新做</span></h4><p>记忆可以查看和修改。每次会话把课题说明、摘记目录、记忆交给 agent。</p></div>
+        <div class="card"><h4><span>科研工具</span><span class="st new">新做</span></h4><p>给 agent 用。让它能查摘记、读论文某一页、保存对比表。</p></div>
+        <div class="card"><h4><span>科研引用</span><span class="st new">新做</span></h4><p>Cite 扩展到论文选段、摘记、成品选段、网页选段。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="join2">↓</div>
+  <div class="layer">
+    <div class="tag"><b>T3 底座</b><span style="font-family:inherit;font-size:11px">直接用或小改</span></div>
+    <div class="body">
+      <div class="cards">
+        <div class="card"><h4><span>agent 接入</span><span class="st chg">要改</span></h4><p>续接、插话、中止、批准、提问、权限四档、额度。只留 Claude Code 和 Codex。</p></div>
+        <div class="card"><h4><span>对话编排</span><span class="st keep">现成</span></h4><p>对话的存储和同步、排队、压缩、换 agent 时交接。</p></div>
+        <div class="card"><h4><span>任务与多 agent</span><span class="st keep">现成</span></h4><p>派工、后台任务、结果回传、互相复核。</p></div>
+        <div class="card"><h4><span>对话里的操作</span><span class="st keep">现成</span></h4><p>旁支对话、引用助手回答、排队和插话、查找、改写重来、语音、草稿。</p></div>
+        <div class="card"><h4><span>查看器</span><span class="st chg">要改</span></h4><p>PDF、PPT、Word、Excel、图片、Markdown。PDF 要加选区、高亮和跳转。</p></div>
+        <div class="card"><h4><span>内置浏览器</span><span class="st chg">要改</span></h4><p>agent 可以操作。要加“选中文字引用”。</p></div>
+        <div class="card"><h4><span>窗口截图</span><span class="st keep">现成</span></h4><p>支持 Windows。</p></div>
+        <div class="card"><h4><span>设置和主题</span><span class="st chg">要改</span></h4><p>去掉无关分区，加科研分区。</p></div>
+        <div class="card"><h4><span>中英文界面</span><span class="st chg">要改</span></h4><p>已有中文。只留英文和中文，补科研词条。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="layer gone">
+    <div class="tag"><b>去掉</b><span style="font-family:inherit;font-size:11px">T3 有，SciOn 不要</span></div>
+    <div class="body">
+      <div class="cards">
+        <div class="card"><h4><span>写代码相关</span><span class="st drop">去掉</span></h4><p>分支、代码对比、PR、工单、终端、工作树、项目脚本。</p></div>
+        <div class="card"><h4><span>远程和云端</span><span class="st drop">去掉</span></h4><p>T3 账号、远程机器、手机端、访客链接。</p></div>
+        <div class="card"><h4><span>其他</span><span class="st drop">去掉</span></h4><p>另外七种 agent、官网、发往 T3 服务器的使用统计。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="join2">↓ 数据都在用户电脑上</div>
+  <div class="layer">
+    <div class="tag"><b>本机数据</b><span style="font-family:inherit;font-size:11px"></span></div>
+    <div class="body">
+      <div class="cards">
+        <div class="card"><h4><span>课题文件夹</span><span class="st keep">现成</span></h4><p>就是 T3 的项目文件夹。放课题说明、摘记、成品（outputs/）、论文关联。</p></div>
+        <div class="card"><h4><span>公共文献库</span><span class="st new">新做</span></h4><p>PDF 原件和每页文字。多个课题共用。</p></div>
+        <div class="card"><h4><span>应用数据目录</span><span class="st chg">要改</span></h4><p>T3 的数据库存对话；加几张科研用的表。目录改成 SciOn 的名字。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="layer">
+    <div class="tag"><b>工作台之外</b><span style="font-family:inherit;font-size:11px"></span></div>
+    <div class="body">
+      <div class="cards">
+        <div class="card"><h4><span>用户订阅的 agent</span><span class="st keep">现成</span></h4><p>Claude Code、Codex，装在本机，用户自己登录。</p></div>
+        <div class="card"><h4><span>文献来源</span><span class="st new">后做</span></h4><p>跨学科的文献索引，具体用哪个还没选定。</p></div>
+        <div class="card"><h4><span>用户自己的软件</span><span class="st keep">现成</span></h4><p>导出 PPTX、Word 继续修改；截取其他软件的窗口。</p></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>要新做的模块</h2>
+  <p class="note">“挂在哪里”是 T3 源码里的位置。“现有代码”指 <code>scion\</code> 仓库里可以搬过来的逻辑，要按 T3 的写法重写。</p>
+  <div class="tblwrap wide">
+    <table><colgroup><col style="width:16%"><col style="width:27%"><col style="width:37%"><col style="width:20%"></colgroup>
+      <thead><tr><th>模块</th><th>做什么</th><th>挂在 T3 的哪里</th><th>现有代码</th></tr></thead>
+      <tbody>
+        <tr><td>课题</td><td>课题说明、每个课题一条主对话、近况</td><td>新增一张表，记每个项目的主对话。课题说明是课题文件夹里的文件。不改 T3 的项目结构</td><td><span class="m">subjects.mjs</span></td></tr>
+        <tr><td>论文库</td><td>公共文献库、导入、抽取每页文字、论文与课题的关联</td><td>新服务，写法照 <span class="m">apps/server/src/feedback/</span>；接口照定时任务那一套；<span class="m">assets/AssetAccess.ts</span> 加一种“文献库文件”。关联记在课题文件夹里，数据库表只做索引</td><td><span class="m">papers.mjs</span><br><span class="m">pdf-extract.mjs</span></td></tr>
+        <tr><td>摘记</td><td>保存、出处、成立条件、来源身份、已核对、别名、按课题的备注</td><td>新服务、新接口，同上。摘记存在课题文件夹的 <span class="m">notes.md</span>，数据库表只做索引。一条摘记关联多个课题时用同一个不变的编号，每个课题各存自己的备注和一份原句与出处</td><td><span class="m">notes.mjs</span><br><span class="m">recall.mjs</span></td></tr>
+        <tr><td>对比</td><td>对比表的保存和查看，画成图表</td><td>新服务、新接口。对比表存在课题的 <span class="m">outputs/</span>。画图表不用新做，T3 已有让 agent 在对话里画图表的工具（<span class="m">mcp/toolkits/html/</span>）。逐格能点回原文的专用表格放到后面，骨架阶段先存成普通表格文件，用现成的预览看</td><td><span class="m">comparisons.mjs</span><br><span class="m">comparison.jsx</span></td></tr>
+        <tr><td>成品与出处</td><td>登记 outputs/ 里新增和改动的文件；成品用了哪些摘记；摘记更正后反查受影响的成品</td><td>订阅服务端的事件流，回合结束时比对 outputs/，写法照 <span class="m">orchestration-v2/IdleCompactionService.ts</span>。启动时和打开成品列表时再补查一次，因为用户在别的软件里改文件不会触发回合结束</td><td>—</td></tr>
+        <tr><td>课题背景与长期记忆</td><td>记忆的查看、修改、删除；把课题说明、摘记目录、记忆交给 agent</td><td>每次会话：<span class="m">provider-core/src/server/runtimeInstructions.ts</span>。每个回合：在 <span class="m">orchestration-v2/RunExecutionService.ts</span>（发送）和 <span class="m">ProviderTurnControlService.ts</span>（插话）两处，把课题背景并进现有的回合背景通道。记忆存在 SciOn 自己的表里</td><td>—</td></tr>
+        <tr><td>给 agent 的科研工具</td><td>查摘记、读摘记、列论文、读论文某一页、保存对比表</td><td><span class="m">apps/server/src/mcp/toolkits/research/</span>，在 <span class="m">McpHttpServer.ts</span> 登记。写法照 <span class="m">toolkits/feedback</span></td><td>—</td></tr>
+        <tr><td>科研引用</td><td>论文选段（带版本、页码、位置）、摘记、成品选段、网页选段</td><td><span class="m">packages/contracts/src/composerContext.ts</span> 的引用种类表，连带共 8 处。每种新引用要补三样：交给 agent 时写成什么文字（<span class="m">shared/src/composerContextReferences.ts</span>）、在消息里显示成什么（<span class="m">web/src/components/composerContextPresentation.tsx</span>）、点了跳到哪。输入框的插入和发送不用改</td><td><span class="m">citations.mjs</span></td></tr>
+        <tr><td>科研标签</td><td>右侧面板的论文、摘记、记忆是新标签。成品先用 T3 现成的文件标签，它显示整个课题文件夹，<span class="m">outputs/</span> 就在里面</td><td><span class="m">apps/web/src/rightPanelStore.ts</span> 的标签种类表，连带约 9 处</td><td><span class="m">notes.jsx</span></td></tr>
+        <tr><td>精读</td><td>选中文字后的右键菜单（解释、Cite、记下来）；高亮已存的摘记；从摘记跳回原处；记住读到哪</td><td><span class="m">components/files/PdfViewer.tsx</span>。它现在只报告翻页，没有选区、高亮和跳转的接口</td><td><span class="m">reader.jsx</span><br><span class="m">selection.mjs</span></td></tr>
+        <tr><td>网页选段引用</td><td>在内置浏览器里把网页上的一段内容 Cite 进输入框</td><td>骨架阶段不用做。T3 的浏览器已经能点选网页上的一块内容（比如一段正文）加进输入框，带着网址、标题和这块内容（<span class="m">apps/desktop/src/preview/PickPreload.ts</span>）。精确到任意选中的几个字放到后面，那时再改这个脚本</td><td>—</td></tr>
+        <tr><td>成品卡片</td><td>生成的 PPT、Word 在对话里能点开，在右侧预览</td><td>骨架阶段不用做。agent 回答里提到的文件路径，T3 已经会显示成可点的文件标签，点开就在右侧预览（<span class="m">components/ChatMarkdown.tsx</span>）。带版本号的卡片放到后面，那时再在时间线加一种行</td><td>—</td></tr>
+        <tr><td>消息上的“记下来”</td><td>把助手回答里的一段存成摘记</td><td>在现成的选中文字工具条上加一个按钮（<span class="m">components/chat/AssistantSelectionToolbar.tsx</span>，现在只有 Cite 一个按钮）</td><td>—</td></tr>
+        <tr><td>文献追踪（后做）</td><td>文献来源、增量更新、去重、入选理由</td><td>用 T3 的后台任务和内置浏览器</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>要改的 T3 部分</h2>
+  <div class="tblwrap wide">
+    <table><colgroup><col style="width:17%"><col style="width:43%"><col style="width:40%"></colgroup>
+      <thead><tr><th>部分</th><th>改什么</th><th>位置和规模</th></tr></thead>
+      <tbody>
+        <tr><td>左栏</td><td>一个课题一个分组，点课题名进它的主对话。旁支对话和子任务 T3 本来就不列在左栏</td><td>不新写。T3 有现成的“按项目分组”模式，现在是个默认关着的实验开关（<span class="m">contracts/src/settings.ts</span> 的 <span class="m">boringSidebarEnabled</span>，分组行是 <span class="m">sidebar/SidebarProjectFolderHeader.tsx</span>）。改成默认开，再改两处小的：点课题名直接进主对话；去掉分组行上的“新建对话”按钮。“一句近况”先不做</td></tr>
+        <tr><td>新建课题</td><td>去掉“克隆仓库”；建完进对话写课题说明。T3 现成的“按名称新建项目”会建文件夹并建 Git 仓库，电脑上没装 Git 就建不成。SciOn 留用它起文件夹名的那部分，建仓库那一步换成放好 <span class="m">outputs/</span>、<span class="m">notes.md</span> 和课题说明</td><td><span class="m">CommandPalette.tsx</span>、<span class="m">CommandPaletteAddProject.tsx</span>、<span class="m">server/src/project/ManagedProjectFolders.ts</span></td></tr>
+        <tr><td>对话区里写代码的入口</td><td>分支工具栏、Git 操作、PR 行、终端、“用编辑器打开”。详情卡里的那几行有现成的显示开关，把默认值改成不显示就行。输入框旁的分支工具栏和终端入口要改代码才能藏</td><td><span class="m">chat/threadDetailsItems.ts</span>、<span class="m">ChatView.tsx</span>、<span class="m">BranchToolbar.tsx</span></td></tr>
+        <tr><td>右侧面板</td><td>从加号菜单里收起代码对比、终端、PR、工单这几种标签。“回合结束后自动打开代码对比”默认就是关的，不用改</td><td><span class="m">RightPanelTabs.tsx</span></td></tr>
+        <tr><td>文件预览</td><td>能打开课题文件夹之外的文献库 PDF</td><td>服务端现在能按路径取任意文件，但不知道这篇论文属于哪个课题。要加一种按课题和论文版本取文件的方式，并核对两者确实有关联。面板一侧也要改</td></tr>
+        <tr><td>设置</td><td>22 个分区里 7 个无关（代码对比、设备、代码托管、工作树、连接、访问、密钥）。加科研分区：资料目录、输出语言</td><td>分区是手工清单，4 处登记，每个分区一个路由文件</td></tr>
+        <tr><td>只留两家 agent</td><td>去掉另外七种 agent 的登记和界面。“通用 agent 协议”那一种留着给测试用，不给用户看</td><td><span class="m">provider/builtInDrivers.ts</span>、<span class="m">client-runtime/src/providerClients.ts</span> 等约 15 个文件</td></tr>
+        <tr><td>对外联网</td><td>使用统计（发往 T3 的服务器）和模型清单更新有开关，关掉即可。价格表下载和网站图标请求没有开关，要改代码</td><td><span class="m">server/telemetry/</span>、<span class="m">usage/UsageService.ts</span>、<span class="m">shared/favicon.ts</span></td></tr>
+        <tr><td>品牌和标识</td><td>名称、图标、应用标识、链接协议名、数据目录、给 agent 的工具服务名</td><td>非测试代码里“T3 Code”约 750 行，“t3code”约 780 行；界面词条 147 条。Windows 上数据目录有两个：服务的数据目录，和桌面窗口自己的配置目录（<span class="m">apps/desktop/src/app/DesktopUserData.ts</span>）。后者带一段从旧版 T3 搬配置的代码，要去掉</td></tr>
+        <tr><td>界面语言</td><td>只留英文和中文；补科研词条。词条按英文原文编号，改了产品名要把中文译文重新对上</td><td><span class="m">apps/web/gt.config.json</span>。网页和桌面各有一套词条</td></tr>
+        <tr><td>安装包和更新</td><td>只出 Windows 安装包；自动更新先关掉，以后换成自己的更新源</td><td><span class="m">scripts/build-desktop-artifact.ts</span>、<span class="m">apps/desktop/src/main.ts</span></td></tr>
+        <tr><td>账号和云端</td><td>不配置就不会出现，先不删</td><td>入口已有判断。彻底删涉及约 29 个界面文件</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>界面上可以少做的</h2>
+  <p class="note">界面整个用 T3 的客户端。下面八项原来打算新写或大改，查过 T3 的界面代码后发现有现成的部件，骨架阶段直接用。</p>
+  <div class="tblwrap wide">
+    <table><colgroup><col style="width:15%"><col style="width:22%"><col style="width:35%"><col style="width:28%"></colgroup>
+      <thead><tr><th>部件</th><th>原来打算</th><th>T3 现成的</th><th>代价</th></tr></thead>
+      <tbody>
+        <tr><td>左栏</td><td>新写一个课题列表</td><td>按项目分组的左栏模式，一个项目一个分组行，带状态圆点</td><td>样子和原型不完全一样：课题名下面还会列出它的对话。没运行过，实际样子要看了才知道</td></tr>
+        <tr><td>成品在对话里</td><td>时间线新增一种卡片</td><td>回答里的文件路径自动变成可点的标签，点开在右侧预览 PPT、Word、PDF</td><td>是一个小标签，不是卡片；没有版本号</td></tr>
+        <tr><td>成品标签</td><td>新做一个成品面板</td><td>文件标签，显示课题文件夹里的所有文件</td><td>看不到“这份成品用了哪些摘记”，这部分以后加</td></tr>
+        <tr><td>网页引用</td><td>改浏览器的预加载脚本</td><td>浏览器里点选网页上的一块内容，加进输入框</td><td>只能选整块（一段、一张表），不能只选几个字</td></tr>
+        <tr><td>对比的图表</td><td>新做图表显示</td><td>agent 在对话里直接画图表的工具</td><td>无</td></tr>
+        <tr><td>藏写代码入口</td><td>逐处改代码</td><td>详情卡每一行都有显示开关；自动弹出改动面板默认是关的</td><td>输入框旁的分支工具栏、右侧加号菜单还是要改代码</td></tr>
+        <tr><td>列表和选文件</td><td>新写论文列表、摘记列表、导入对话框</td><td>现成的列表行、选文件对话框、设置页的分组和行</td><td>论文和摘记的内容仍要自己接</td></tr>
+        <tr><td>对比表的查看</td><td>新做一个表格查看器</td><td>表格文件和 Markdown 的预览</td><td>骨架阶段格子里的出处只是文字，点不回原文</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:8px">界面上仍然要新做的：论文上的选段菜单和高亮、论文列表、摘记列表、记忆面板、新的引用种类。这些 T3 里没有。</p>
+
+  <h2>去掉的部分</h2>
+  <div class="tblwrap">
+    <table><colgroup><col style="width:20%"><col style="width:40%"><col style="width:40%"></colgroup>
+      <thead><tr><th>做法</th><th>内容</th><th>依据</th></tr></thead>
+      <tbody>
+        <tr><td>整个文件夹删掉</td><td>手机端、官网、评测、云端基础设施</td><td>没有别的代码引用它们</td></tr>
+        <tr><td>删掉，再改少量调用</td><td>9 个代码托管平台的包、2 个工单包、另外七种 agent 的驱动</td><td>每组 1 到 8 处调用要改；其中一种 agent 写在服务端里，有 36 个文件提到</td></tr>
+        <tr><td>留着不用</td><td>服务端的 Git、代码托管、PR 代码，约 2.9 万行；云端和远程连接的代码</td><td>被几十个文件引用，删的代价大。普通文件夹里它们不起作用</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>一次性的工程工作</h2>
+  <div class="tblwrap">
+    <table><colgroup><col style="width:20%"><col style="width:80%"></colgroup>
+      <thead><tr><th>事项</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td>建仓</td><td>把 T3 固定提交的代码放进 SciOn 自己的仓库，连同它对依赖打的补丁。固定 Node 26.13.1、pnpm 12.14.0、Electron 44.10.1</td></tr>
+        <tr><td>在 Windows 上构建</td><td>从源码构建出桌面版并跑通两家 agent。有一个原生组件要用 Rust 和 MSVC 编译：开发时编译不过也能启动，只是没有进程占用统计；打安装包时必须有它</td></tr>
+        <tr><td>许可和声明</td><td>保留 MIT 版权声明和第三方许可清单；产品里写明是非官方的衍生版本</td></tr>
+        <tr><td>搬入现有科研代码</td><td><span class="m">scion\</span> 里约 2100 行科研代码搬过来，按 T3 的写法重写。其余约 3900 行的对话、接入、桌面壳不再用。逐个文件的去留见下面“上次项目源码的去留”</td></tr>
+        <tr><td>回放测试</td><td>用 T3 自带的 70 份协议录制确认两家 agent 的接入在改动后仍然正常</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>代码放在哪里</h2>
+  <p class="note">新仓库是 T3 固定提交的代码加上下面这些新文件夹。“登记”指在 T3 原有文件里加一两行，让新代码被用上。</p>
+  <div class="tblwrap wide">
+    <table><colgroup><col style="width:36%"><col style="width:36%"><col style="width:28%"></colgroup>
+      <thead><tr><th>位置</th><th>放什么</th><th>在 T3 的哪里登记</th></tr></thead>
+      <tbody>
+        <tr><td><span class="m">packages/contracts/src/<br>research.ts</span></td><td>课题、论文、摘记、对比、成品、记忆的数据格式；界面接口的参数和返回</td><td><span class="m">contracts/src/rpc.ts</span>、<span class="m">index.ts</span></td></tr>
+        <tr><td><span class="m">apps/server/src/research/</span></td><td>科研服务：课题、文献库、PDF 抽字、摘记、对比、成品登记、长期记忆、课题背景</td><td><span class="m">orchestration-v2/runtimeLayer.ts</span>、<span class="m">ws.ts</span>、<span class="m">auth/RpcAuthorization.ts</span></td></tr>
+        <tr><td><span class="m">apps/server/src/mcp/<br>toolkits/research/</span></td><td>给 agent 的科研工具</td><td><span class="m">mcp/McpHttpServer.ts</span></td></tr>
+        <tr><td><span class="m">apps/server/src/persistence/<br>Migrations/</span></td><td>科研用的数据表，编号从 125 起</td><td><span class="m">persistence/Migrations.ts</span></td></tr>
+        <tr><td><span class="m">packages/client-runtime/<br>src/state/research.ts</span></td><td>界面一侧的科研数据</td><td><span class="m">client-runtime/src/rpc/client.ts</span></td></tr>
+        <tr><td><span class="m">apps/web/src/components/<br>research/</span></td><td>论文、摘记、记忆三个标签，精读的选段菜单和高亮。对比的专用表格和成品卡片以后加在这里</td><td>右侧面板、时间线、引用种类表（位置见上面两张表）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul class="plain" style="margin-top:10px">
+    <li><b>新代码进新文件夹，T3 原有文件只加登记行。</b>以后要合并 T3 的更新时，冲突只会出在登记的那几行。</li>
+    <li><b>SciOn 从清理后的工作台建立首个提交。</b>产品仓库只有 main 分支。上游固定提交和本机参考仓用于核对后续补丁。</li>
+    <li><b>每项科研能力先写成服务端的一个方法，界面和 agent 工具都调它。</b>例：存摘记只有一个方法。研究者在论文上点“记下来”，和 agent 调“存摘记”工具，走的是同一个方法，“引文必须真的在那一页上”这条核对只写一遍。</li>
+    <li><b>摘记和论文关联以课题文件夹里的文件为准。</b>沿用上次项目的格式（<span class="m">notes.md</span>、<span class="m">.scion/papers.json</span>）。数据库里的表只是索引，丢了能从文件重建。这样复制课题文件夹能带走摘记，agent 也能直接读 <span class="m">notes.md</span>。上次的摘记编号只在一个课题内有效，要再加一个跨课题不变的编号。</li>
+    <li><b>去掉功能时先“不登记、不显示”。</b>只有没有别的代码引用的文件夹才整个删。</li>
+    <li><b>测试分三种。</b>科研服务照 T3 的写法配单元测试。界面改动用 T3 自带的回放 agent 走一遍，不花订阅额度。两家 agent 的接入用 70 份协议录制回放。回放 agent 是通过“通用 agent 协议”那一种接入登记的（<span class="m">provider/ProviderInstanceRegistryHydration.ts</span>），所以这一种接入要留着。</li>
+  </ul>
+
+  <h2>上次项目源码的去留</h2>
+  <p class="note"><span class="m">scion\</span> 仓库的源码共约 6000 行，另有测试约 1100 行、脚本约 1900 行。全部读过。</p>
+  <div class="cards" style="margin-bottom:10px">
+    <div class="card"><h4>可以搬<span class="st keep">约 700 行</span></h4><p>文献库、PDF 抽字、摘记读写、出处格式和定位、选段换算。规则原样保留，按 T3 的写法重写。</p></div>
+    <div class="card"><h4>改了再搬<span class="st chg">约 1400 行</span></h4><p>对比、找摘记、建课题文件夹、阅读器的右键菜单、摘记和对比的界面。留一部分，换掉一部分。</p></div>
+    <div class="card"><h4>不再用<span class="st drop">约 3900 行</span></h4><p>对话、agent 接入、桌面壳、对话界面和整体布局。T3 里有更完整的。</p></div>
+  </div>
+  <div class="tblwrap wide">
+    <table><colgroup><col style="width:20%"><col style="width:7%"><col style="width:27%"><col style="width:9%"><col style="width:37%"></colgroup>
+      <thead><tr><th>文件</th><th>行数</th><th>里面有什么</th><th>去留</th><th>搬到哪、改什么</th></tr></thead>
+      <tbody>
+        <tr><td><span class="m">papers.mjs</span></td><td>330</td><td>公共文献库：按内容指纹只存一份原件，重复导入不重存；先写临时目录再改名；课题和论文的关联；读到哪；原件丢了保留关联</td><td><span class="st keep">可搬</span></td><td>文献库服务。规则原样保留。写法改成 T3 的服务；课题换成 T3 的项目</td></tr>
+        <tr><td><span class="m">pdf-extract.mjs</span></td><td>69</td><td>另起一个进程抽每页文字；识别加密、页数过多、文字量过大</td><td><span class="st keep">可搬</span></td><td>同上。服务端要新加 PDF.js 依赖，T3 目前只在界面里用它</td></tr>
+        <tr><td><span class="m">notes.mjs</span></td><td>152</td><td><span class="m">notes.md</span> 的读写：编号、追加、改备注、不动手写的内容；保存前核对引文确实在那一页</td><td><span class="st keep">可搬</span></td><td>摘记服务。要加字段：成立条件、来源身份、已核对、别名。出处要支持网页、助手回答、成品</td></tr>
+        <tr><td><span class="m">citations.mjs</span></td><td>61</td><td>出处的数据格式（论文版本、页码、第几次出现、位置、引文）和定位算法</td><td><span class="st keep">可搬</span></td><td>格式进 <span class="m">contracts/research.ts</span>，作为一种新的引用。拼消息文字的那部分不再用</td></tr>
+        <tr><td><span class="m">selection.mjs</span></td><td>79</td><td>把选中的文字换算成出处；打开论文时高亮原句</td><td><span class="st keep">可搬</span></td><td><span class="m">web/src/components/research/</span>。T3 的 PDF 查看器用同一种文字层，基本原样可用</td></tr>
+        <tr><td><span class="m">schema.mjs</span><br><span class="m">limits.mjs</span><br><span class="m">comparison.mjs</span></td><td>15</td><td>大小上限等常量</td><td><span class="st keep">可搬</span></td><td>并入 <span class="m">contracts/research.ts</span></td></tr>
+        <tr><td><span class="m">comparisons.mjs</span></td><td>143</td><td>对比表的格式和保存；逐格核对引文能不能在原文里找到</td><td><span class="st chg">要改</span></td><td>核对和保存留下，做成 agent 的“保存对比表”工具。原来把论文全文塞进一条消息、不许 agent 用工具的做法不再用，改成 agent 用工具逐页读</td></tr>
+        <tr><td><span class="m">recall.mjs</span></td><td>209</td><td>按问题找相关摘记；要求回答标明依据并核对</td><td><span class="st chg">要改</span></td><td>找摘记的排序留下，做成“查摘记”工具。回答依据原来靠回答最后一行的特殊标记，改成消息里可点的引用。“一次读的条数超过上限先征得同意”是需求 4.3 的要求，留下，做进这个工具。agent 也能绕过工具直接读文件，这一条实际守不守得住要用真账号验证</td></tr>
+        <tr><td><span class="m">subjects.mjs</span></td><td>291</td><td>建课题文件夹、名称校验、给 agent 的规则文字、自己的课题表</td><td><span class="st chg">要改</span></td><td>留下：建文件夹时放好 <span class="m">outputs/</span>、<span class="m">notes.md</span>、课题说明；规则文字。不再用：自己的课题表（T3 有项目表）、安全写文件的函数（T3 有）</td></tr>
+        <tr><td><span class="m">reader.jsx</span></td><td>512</td><td>阅读器：翻页、缩放、搜索；右键菜单（Cite、解释、记下来）；原件丢失时补入</td><td><span class="st chg">要改</span></td><td>翻页、缩放、搜索用 T3 查看器的（能连续滚动，上次的只能一页一页翻）。右键菜单、高亮、补入原件、记位置接到 T3 查看器上</td></tr>
+        <tr><td><span class="m">notes.jsx</span><br><span class="m">comparison.jsx</span></td><td>238</td><td>摘记列表、对比表</td><td><span class="st chg">要改</span></td><td>结构照搬，用 T3 的界面组件重写成右侧标签。“生成对比表”按钮改为在对话里提</td></tr>
+        <tr><td><span class="m">conversations.mjs</span><br><span class="m">service.mjs</span><br><span class="m">store.mjs</span> 等 7 个</td><td>797</td><td>对话、回合、事件存储</td><td><span class="st drop">不再用</span></td><td>T3 的对话编排代替</td></tr>
+        <tr><td><span class="m">agent-bridge/</span><br><span class="m">contracts/</span><br><span class="m">vendor/t3/</span></td><td>293</td><td>两家 agent 的接入、权限四档</td><td><span class="st drop">不再用</span></td><td>T3 的 agent 接入代替</td></tr>
+        <tr><td><span class="m">apps/desktop/</span></td><td>415</td><td>桌面壳</td><td><span class="st drop">不再用</span></td><td>T3 的桌面壳代替</td></tr>
+        <tr><td><span class="m">conversation.jsx</span><br><span class="m">workbench.jsx</span><br><span class="m">cite-editor.jsx</span><br><span class="m">style.css</span></td><td>2231</td><td>对话界面、整体布局、带引用的输入框、样式</td><td><span class="st drop">不再用</span></td><td>T3 的界面代替</td></tr>
+        <tr><td><span class="m">reader/layout.mjs</span><br><span class="m">document.mjs</span><br><span class="m">text-layer.css</span></td><td>206</td><td>当初从 T3 抄来的 PDF 排版和读取</td><td><span class="st drop">不再用</span></td><td>新仓库里直接有原件</td></tr>
+        <tr><td><span class="m">test/papers</span><br><span class="m">test/citations</span><br>3 份 PDF 样本</td><td>233</td><td>一个版本只存一份、并发关联、加密和损坏的文件不入库、重复句子的定位、手写内容不被改动</td><td><span class="st keep">可搬</span></td><td>用例照搬，改成 T3 的测试写法。PDF 样本直接用</td></tr>
+        <tr><td><span class="m">test/subjects</span><br><span class="m">test/recall</span></td><td>452</td><td>名称校验、文件夹被挪走；指定范围找摘记</td><td><span class="st chg">要改</span></td><td>和留下的逻辑对应的用例留下，其余不再用</td></tr>
+        <tr><td><span class="m">test/conversations</span><br><span class="m">test/service</span></td><td>205</td><td>对话和接入的测试</td><td><span class="st drop">不再用</span></td><td>T3 自带更全的测试</td></tr>
+        <tr><td><span class="m">verify-reader</span><br><span class="m">verify-citations</span><br><span class="m">verify-comparison</span></td><td>575</td><td>开着真应用检查精读、引用、对比</td><td><span class="st chg">要改</span></td><td>检查的场景照着写成 T3 的真机场景测试。脚本本身不再用</td></tr>
+        <tr><td>其余脚本和打包配置</td><td>约 1340</td><td>构建、打包、试用包</td><td><span class="st drop">不再用</span></td><td>T3 的构建和打包代替</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:8px"><span class="m">scion\</span> 里有没提交的改动：对比功能的 4 个新文件和 20 多个改过的文件只在工作区里。搬之前要先提交或存档。</p>
+
+  <h2>需求逐节对照</h2>
+  <div class="tblwrap">
+    <table><colgroup><col style="width:24%"><col style="width:40%"><col style="width:36%"></colgroup>
+      <thead><tr><th>需求文档</th><th>T3 现成的</th><th>要做的模块</th></tr></thead>
+      <tbody>
+        <tr><td>4.1 追踪新成果</td><td>内置浏览器、后台任务</td><td>文献追踪（后做）</td></tr>
+        <tr><td>4.2 精读</td><td>PDF 查看器、旁支对话</td><td>论文库、精读、科研引用</td></tr>
+        <tr><td>4.3 摘记与对比</td><td>—</td><td>摘记、对比、给 agent 的科研工具</td></tr>
+        <tr><td>4.4 产出</td><td>PPT 和 Word 预览、多 agent 协作</td><td>成品与出处、成品卡片</td></tr>
+        <tr><td>4.5 接入 agent</td><td>检测、登录、选模型、权限四档、额度</td><td>只留两家</td></tr>
+        <tr><td>4.6 对话、任务、多 agent</td><td>续聊、压缩、换 agent 交接、派工、后台任务</td><td>课题、课题背景与长期记忆</td></tr>
+        <tr><td>4.7 对话里的操作</td><td>九项都有对应功能</td><td>引用扩展到论文、摘记、成品、网页</td></tr>
+        <tr><td>4.8 看网页</td><td>浏览器，agent 可以操作</td><td>网页选段引用</td></tr>
+        <tr><td>4.9 窗口截图</td><td>支持 Windows</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="note" style="margin-top:8px">没有逐项核对的：隐藏过程的四档、语音的个人词典、草稿暂存、用户接管浏览器时 agent 暂停。T3 有对应功能，具体行为和需求是否完全一致还没看。</p>
+
+  <h2>待确认的课题设置</h2>
+  <ul class="plain">
+    <li><b>课题文件夹要不要自动建 Git 仓库。</b>T3 的“改写重来时连文件一起恢复”和“看每次改了哪里”靠 Git 做快照。普通文件夹里这两项不起作用，对话本身的改写重来不受影响。建了就直接用现成的；代价是用户电脑上要装 Git。PDF 原件在公共文献库，不在课题文件夹里，不会进仓库。还有一个代价：T3 在 Git 文件夹里会多显示分支、改动对比这些写代码用的入口，建了仓库就要多藏几处。<b>我原来建议建，现在改为建议骨架阶段先不建。</b>理由有三条：需求只要求对话回到之前，没有要求把文件也恢复；研究者的电脑上多半没装 Git，T3 现成的新建流程没有 Git 就建不成；建了还要多藏界面。等阶段 3 把两种文件夹对照试过，再看值不值得建。</li>
+  </ul>
+</div>
+</body>
+</html>
