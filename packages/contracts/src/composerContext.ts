@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { SnapShotSource } from "./chatAttachment.ts";
 
-import { AssistantCitation } from "./assistantCitations.ts";
+import { MessageCitation } from "./assistantCitations.ts";
 import {
   EnvironmentId,
   ForwardCompatibleArray,
@@ -242,7 +242,7 @@ export const ResponseContextRecord = Schema.Struct({
   ...recordBase,
   kind: Schema.Literal("response"),
   /** Where the response is and how it starts, as the reader saw it. */
-  citation: AssistantCitation,
+  citation: MessageCitation,
   itemId: TurnItemId,
   /** The subagents whose results that response reported on. */
   subagents: Schema.optional(

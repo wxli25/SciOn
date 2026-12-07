@@ -200,7 +200,7 @@ function PdfPage(props: {
         aria-label={gt("Page {number}", { number: String(index + 1) })}
         className="block h-full w-full"
       />
-      <div ref={text} data-pdf-text-layer />
+      <div ref={text} data-pdf-text-layer data-pdf-page={index + 1} />
       {links.length ? (
         <div className="pointer-events-none absolute inset-0">
           {links.map((link) => {
@@ -249,6 +249,7 @@ function PdfPage(props: {
 
 export default function PdfViewer(props: {
   src: string;
+  sourceBase64?: string;
   title: string;
   positionKey?: string;
   initialView?: PdfViewState;
@@ -269,6 +270,7 @@ export default function PdfViewer(props: {
   const submitPassword = useRef<((password: string) => void) | null>(null);
   const [revision, setRevision] = useState(0);
   // Signed URL renewals do not reload the document, but a retry follows them until its fetch succeeds.
+  const { sourceBase64 } = props;
   const [src, setSrc] = useState(props.src);
   const [retrying, setRetrying] = useState(false);
   if (retrying && src !== props.src) {
@@ -302,12 +304,22 @@ export default function PdfViewer(props: {
         void task?.destroy();
       }, 30_000);
     let timeout = startTimeout();
-    void readBoundedDocument(
-      src,
-      controller.signal,
-      50 * 1024 * 1024,
-      revision > 0 ? "reload" : "default",
-    )
+    const bytes =
+      sourceBase64 === undefined
+        ? readBoundedDocument(
+            src,
+            controller.signal,
+            50 * 1024 * 1024,
+            revision > 0 ? "reload" : "default",
+          )
+        : Promise.resolve().then(() => {
+            const decoded = atob(sourceBase64);
+            const bytes = new Uint8Array(decoded.length);
+            for (let index = 0; index < decoded.length; index++)
+              bytes[index] = decoded.charCodeAt(index);
+            return bytes.buffer;
+          });
+    void bytes
       .then(async (bytes) => {
         controller.signal.throwIfAborted();
         setRetrying(false);
@@ -358,7 +370,7 @@ export default function PdfViewer(props: {
       clearTimeout(timeout);
       void task?.destroy();
     };
-  }, [src, revision, initialPage, savedPosition]);
+  }, [src, sourceBase64, revision, initialPage, savedPosition]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measure the PDF viewport before paint and observe resizes for fit-width sizing and visible-page selection.
   useLayoutEffect(() => {
     const node = scroll.current;

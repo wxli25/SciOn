@@ -589,6 +589,7 @@ function ComposerCitationNodeView({ node, editor, getPos }: NodeViewProps) {
       }}
     >
       <AssistantCitationChip
+        draftText={() => editor.state.doc.textBetween(0, editor.state.doc.content.size, "\n", "")}
         citation={citation}
         commentEditor={{
           open: commentTarget !== null,

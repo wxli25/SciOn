@@ -50,3 +50,8 @@
 [data-pdf-text-layer] .pdf-find-match {
   background: #ffc80066;
 }
+
+::highlight(scion-paper-source) {
+  background-color: #ffd166;
+  color: #242424;
+}

@@ -1,3 +1,5 @@
+import type { ProjectId } from "@t3tools/contracts";
+import { paperLibrary } from "./research/PaperLibrary.ts";
 import {
   AgentToolsListError,
   GitCommandError,
@@ -1616,6 +1618,26 @@ export const layerWsRpc = (
       const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
       const npmRelease = yield* NpmRelease.NpmRelease;
       const config = yield* ServerConfig.ServerConfig;
+      const papers = paperLibrary(config.stateDir);
+      const materialError = (cause: unknown) =>
+        new OrchestrationDispatchCommandError({
+          message: cause instanceof Error ? cause.message : "Could not access subject materials.",
+          cause,
+        });
+      const researchOperation = <A>(projectId: ProjectId, perform: (root: string) => Promise<A>) =>
+        projectService.getShell(projectId).pipe(
+          Effect.mapError(materialError),
+          Effect.flatMap((project) =>
+            Option.isNone(project)
+              ? Effect.fail(
+                  new OrchestrationDispatchCommandError({ message: "Subject not found." }),
+                )
+              : Effect.tryPromise({
+                  try: () => perform(project.value.workspaceRoot),
+                  catch: materialError,
+                }),
+          ),
+        );
       const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
       const storageCleanup = yield* StorageCleanup.StorageCleanup;
       const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
@@ -3200,6 +3222,14 @@ export const layerWsRpc = (
                 Effect.ignoreCause({ log: true }),
               ),
           }),
+        [WS_METHODS.researchList]: ({ projectId }) =>
+          researchOperation(projectId, (root) => papers.list(root)),
+        [WS_METHODS.researchImport]: ({ projectId, title, data }) =>
+          researchOperation(projectId, (root) => papers.import(root, title, data)),
+        [WS_METHODS.researchRead]: ({ projectId, paperId }) =>
+          researchOperation(projectId, (root) => papers.read(root, paperId)),
+        [WS_METHODS.researchSaveNote]: ({ projectId, passage, comment }) =>
+          researchOperation(projectId, (root) => papers.save(root, passage, comment)),
         [WS_METHODS.projectsOpenSubject]: (input) =>
           startup.enqueueCommand(openSubject(input)).pipe(
             Effect.catchTags({

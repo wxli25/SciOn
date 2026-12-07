@@ -1,3 +1,4 @@
+import { useSavePaperNote } from "../research/useSavePaperNote";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { AssistantCitation, ResponseContextRecord } from "@t3tools/contracts";
 import {
@@ -6,7 +7,7 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { PencilIcon, QuoteIcon } from "lucide-react";
+import { PencilIcon, QuoteIcon, NotebookPenIcon } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -134,7 +135,19 @@ export function AssistantCitationEmbed({
       citation={citation}
       copyMarkdown={serializeAssistantCitation(citation)}
       cardCopyMarkdown={serializeAssistantCitation(quoted)}
-      label={gt("Go to quoted response: {label}", { label: assistantCitationLabel(quoted) })}
+      label={
+        citation.paper
+          ? gt("Go to page {page}", { page: String(citation.paper.page) })
+          : gt("Go to quoted response: {label}", { label: assistantCitationLabel(quoted) })
+      }
+      {...(citation.paper
+        ? {
+            title: gt("{title} · p. {page}", {
+              title: citation.paper.title,
+              page: String(citation.paper.page),
+            }),
+          }
+        : {})}
       comment={comment}
       leading={leading}
       trailing={trailing}
@@ -185,8 +198,10 @@ export function ResponseReplyCard({
 export function AssistantCitationChip({
   citation,
   commentEditor,
+  draftText,
 }: {
   citation: AssistantCitation;
+  draftText?: () => string;
   commentEditor?: {
     open: boolean;
     sourceAnchor?: AssistantCitationSourceAnchor | undefined;
@@ -200,6 +215,7 @@ export function AssistantCitationChip({
 }) {
   const gt = useGT();
   const sourceLinkProps = useCitationSourceLinkProps(citation);
+  const saveNote = useSavePaperNote();
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const commentPopupRef = useRef<HTMLDivElement>(null);
   const draftCommentRef = useRef<string | null>(null);
@@ -270,7 +286,11 @@ export function AssistantCitationChip({
     <Link
       {...sourceLinkProps}
       className="inline-flex min-w-0 items-center gap-[0.2em] self-baseline text-inherit no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current rounded-sm"
-      aria-label={gt("View cited assistant text: {label}", { label })}
+      aria-label={
+        citation.paper
+          ? gt("Go to page {page}", { page: String(citation.paper.page) })
+          : gt("View cited assistant text: {label}", { label })
+      }
     >
       <QuoteIcon aria-hidden="true" />
       <ContextChipLabel className="max-w-[16em]" dir={textDirection(label)}>
@@ -286,6 +306,22 @@ export function AssistantCitationChip({
       data-markdown-copy={serializeAssistantCitation(citation)}
     >
       {composerSourceLink}
+      {citation.paper && draftText ? (
+        <ContextChipAction
+          aria-label={gt("Save as note")}
+          title={gt("Save as note")}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            if (citation.paper)
+              void saveNote(
+                citation,
+                [citation.comment, draftText().trim()].filter(Boolean).join("\n\n"),
+              );
+          }}
+        >
+          <NotebookPenIcon aria-hidden="true" />
+        </ContextChipAction>
+      ) : null}
       {commentEditor ? (
         <Popover
           open={commentEditor.open && !voiceSetupOpen}

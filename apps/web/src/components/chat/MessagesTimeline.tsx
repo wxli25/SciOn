@@ -808,7 +808,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     alwaysRender: citationAlwaysRender,
   } = useAssistantCitationTarget({
     request: citationRequest,
-    phase: citationRequest
+    phase: citationRequest?.citation.messageId
       ? resolveCitationPhase({
           history: citationHistory,
           messageId: citationRequest.citation.messageId,

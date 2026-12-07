@@ -1,4 +1,12 @@
 import {
+  ResearchMaterials,
+  ResearchImportInput,
+  ResearchPaper,
+  ResearchReadInput,
+  ResearchSaveInput,
+  ResearchNote,
+} from "./research.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -512,6 +520,10 @@ export const WS_METHODS = {
   projectsSearchEntries: "projects.searchEntries",
   projectsWriteFile: "projects.writeFile",
   projectsMutate: "projects.mutate",
+  researchList: "research.list",
+  researchImport: "research.import",
+  researchRead: "research.read",
+  researchSaveNote: "research.saveNote",
   projectsOpenSubject: "projects.openSubject",
   projectsEnsureScratch: "projects.ensureScratch",
   projectsCreateNew: "projects.createNew",
@@ -1767,6 +1779,30 @@ const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
   error: Schema.Union([ProjectMutationError, EnvironmentAuthorizationError]),
 });
 
+const WsResearchListRpc = Rpc.make(WS_METHODS.researchList, {
+  payload: Schema.Struct({ projectId: ProjectId }),
+  success: ResearchMaterials,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchImportRpc = Rpc.make(WS_METHODS.researchImport, {
+  payload: ResearchImportInput,
+  success: ResearchPaper,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchReadRpc = Rpc.make(WS_METHODS.researchRead, {
+  payload: ResearchReadInput,
+  success: Schema.String,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchSaveNoteRpc = Rpc.make(WS_METHODS.researchSaveNote, {
+  payload: ResearchSaveInput,
+  success: ResearchNote,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsOpenSubjectRpc = Rpc.make(WS_METHODS.projectsOpenSubject, {
   payload: Schema.Struct({ projectId: ProjectId, preferredModel: Schema.NullOr(ModelSelection) }),
   success: Schema.Struct({ threadId: ThreadId }),
@@ -2758,6 +2794,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsReadFileRpc,
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,
+  WsResearchListRpc,
+  WsResearchImportRpc,
+  WsResearchReadRpc,
+  WsResearchSaveNoteRpc,
   WsProjectsOpenSubjectRpc,
   WsProjectsEnsureScratchRpc,
   WsProjectsCreateNewRpc,

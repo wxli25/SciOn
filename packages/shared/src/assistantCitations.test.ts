@@ -6,6 +6,7 @@ import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   EnvironmentId,
   MessageId,
+  ProjectId,
   ThreadId,
   type AssistantCitation,
 } from "@t3tools/contracts";
@@ -54,6 +55,33 @@ function readProviderContext(expanded: string): unknown {
 }
 
 describe("assistant citation references", () => {
+  it("round-trips an inline paper excerpt with its original version and page for the provider", () => {
+    const paper = {
+      projectId: ProjectId.make("subject-one"),
+      paperId: "a".repeat(64),
+      page: 2,
+      title: "Observations.pdf",
+    };
+    const reference: AssistantCitation = {
+      version: 1,
+      environmentId: citation.environmentId,
+      threadId: citation.threadId,
+      paper,
+      text: "Signal drift decreased.",
+      start: 46,
+      end: 69,
+      prefix: "",
+      suffix: "",
+      comment: "Check the baseline.",
+    };
+    const marker = serializeAssistantCitation(reference);
+    expect(parseAssistantCitationHref(formatAssistantCitationHref(reference))).toEqual(reference);
+    expect(collectAssistantCitations("Compare " + marker)[0]?.citation).toEqual(reference);
+    const expanded = expandAssistantCitationsForProvider(marker);
+    expect(expanded).toContain(paper.paperId);
+    expect(expanded).toContain(reference.text);
+    expect(expanded).toContain(reference.comment);
+  });
   it("preserves legacy v1 link bytes without adding a comment", () => {
     expect(parseAssistantCitationHref(legacyHref)).toStrictEqual(legacyCitation);
     expect(formatAssistantCitationHref(legacyCitation)).toBe(legacyHref);

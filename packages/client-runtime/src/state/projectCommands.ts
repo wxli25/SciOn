@@ -219,6 +219,26 @@ export function createProjectEnvironmentAtoms<R, E>(
       scheduler: projectScheduler,
       concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
     }),
+    researchList: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "research:list",
+      tag: WS_METHODS.researchList,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+    }),
+    researchImport: createEnvironmentRpcCommand(runtime, {
+      label: "research:import",
+      tag: WS_METHODS.researchImport,
+    }),
+    researchRead: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "research:read",
+      tag: WS_METHODS.researchRead,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+    }),
+    researchSaveNote: createEnvironmentRpcCommand(runtime, {
+      label: "research:savenote",
+      tag: WS_METHODS.researchSaveNote,
+    }),
     openSubject: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:open-subject",
       tag: WS_METHODS.projectsOpenSubject,

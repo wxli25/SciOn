@@ -1,3 +1,17 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  PAPER_MAX_BYTES,
+  type AssistantCitation,
+  type ProjectId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
+import { useRef, useState } from "react";
+import { useGT } from "gt-react";
+import { useEnvironmentQuery } from "../../state/query";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { projectEnvironment } from "../../state/projects";
+import { PaperReader } from "./PaperReader";
+import { showPaper, usePaperReader } from "./paperNavigation";
 import { msg, useMessages } from "gt-react";
 import { BookOpen, NotebookPen, Brain, type LucideIcon } from "lucide-react";
 import type { ResearchPanelKind } from "~/rightPanelStore";
@@ -12,7 +26,7 @@ export const researchPanels = {
   },
 } satisfies Record<ResearchPanelKind, { label: string; empty: string; icon: LucideIcon }>;
 
-export function ResearchPanel({ kind }: { kind: ResearchPanelKind }) {
+function EmptyPanel({ kind }: { kind: ResearchPanelKind }) {
   const messages = useMessages();
   const panel = researchPanels[kind];
   return (
@@ -21,6 +35,153 @@ export function ResearchPanel({ kind }: { kind: ResearchPanelKind }) {
       className="flex flex-1 items-center justify-center p-6"
     >
       <p className="text-center text-sm text-muted-foreground">{messages(panel.empty)}</p>
+    </section>
+  );
+}
+
+type Props = {
+  kind: ResearchPanelKind;
+  projectId: ProjectId | undefined;
+  threadRef: ScopedThreadRef;
+  onCite: (citation: AssistantCitation) => boolean;
+};
+export function ResearchPanel(props: Props) {
+  if (props.kind === "memory" || !props.projectId) return <EmptyPanel kind={props.kind} />;
+  return <MaterialsPanel {...props} projectId={props.projectId} />;
+}
+function MaterialsPanel({ kind, projectId, threadRef, onCite }: Props & { projectId: ProjectId }) {
+  const gt = useGT();
+  const { environmentId } = threadRef;
+  const materials = useEnvironmentQuery(
+    projectEnvironment.researchList({ environmentId, input: { projectId } }),
+  );
+  const upload = useAtomCommand(projectEnvironment.researchImport);
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const reading = usePaperReader((state) => state.byThread[scopedThreadKey(threadRef)]);
+  const current =
+    reading?.projectId === projectId
+      ? materials.data?.papers.find((p) => p.id === reading.paperId)
+      : undefined;
+  const importFile = async (file: File) => {
+    if (busy) return;
+    setError("");
+    if (file.size > PAPER_MAX_BYTES) {
+      setError(gt("Choose a PDF of 32 MiB or less."));
+      return;
+    }
+    setBusy(true);
+    try {
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(reader.error);
+        reader.onload = () => resolve(String(reader.result).split(",")[1]!);
+        reader.readAsDataURL(file);
+      });
+      const result = await upload({ environmentId, input: { projectId, title: file.name, data } });
+      if (result._tag === "Success") {
+        materials.refresh();
+        if (input.current) showPaper(threadRef, projectId, result.value.id);
+      }
+    } catch {
+      setError(gt("Could not read the selected file."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (kind === "papers" && current?.available && reading)
+    return (
+      <PaperReader
+        key={reading.activation}
+        paper={current}
+        passage={reading.passage}
+        threadRef={threadRef}
+        projectId={projectId}
+        onCite={onCite}
+      />
+    );
+  const papers = materials.data?.papers ?? [];
+  const notes = materials.data?.notes ?? [];
+  return (
+    <section
+      className="flex min-h-0 flex-1 flex-col overflow-auto"
+      aria-label={kind === "papers" ? gt("Papers") : gt("Notes")}
+    >
+      {kind === "papers" && (
+        <div className="flex items-center border-b px-3 py-2">
+          <button
+            type="button"
+            disabled={busy}
+            className="rounded border px-3 py-1 text-sm"
+            onClick={() => input.current?.click()}
+          >
+            {busy ? gt("Importing…") : gt("Import PDF")}
+          </button>
+          <input
+            ref={input}
+            hidden
+            type="file"
+            accept=".pdf,application/pdf"
+            aria-label={gt("Import PDF")}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void importFile(file);
+            }}
+          />
+        </div>
+      )}
+      {(error || materials.error) && (
+        <p role="alert" className="p-3 text-sm">
+          {error || materials.error}
+        </p>
+      )}
+      {materials.data && (kind === "papers" ? papers.length === 0 : notes.length === 0) && (
+        <EmptyPanel kind={kind} />
+      )}
+      {kind === "papers"
+        ? papers.map((paper) => (
+            <div key={paper.id} className="border-b px-3 py-3 text-sm">
+              <button
+                type="button"
+                disabled={!paper.available}
+                onClick={() => showPaper(threadRef, projectId, paper.id)}
+                className="text-start"
+              >
+                {paper.title}
+              </button>
+              {!paper.available && (
+                <p className="text-muted-foreground">
+                  {gt("Original missing. Import the same PDF to restore it.")}
+                </p>
+              )}
+            </div>
+          ))
+        : notes.map((note) => {
+            const paper = papers.find((p) => p.id === note.passage.paperId);
+            return (
+              <article key={note.id} className="space-y-2 border-b px-4 py-3 text-sm">
+                <blockquote className="border-s-2 ps-2 text-muted-foreground">
+                  {note.passage.text}
+                </blockquote>
+                {note.comment && <p className="whitespace-pre-wrap">{note.comment}</p>}
+                <button
+                  type="button"
+                  disabled={!paper?.available}
+                  className="text-start underline"
+                  onClick={() =>
+                    showPaper(threadRef, projectId, note.passage.paperId, note.passage)
+                  }
+                >
+                  {gt("{title} · p. {page}", {
+                    title: paper?.title ?? gt("Missing paper"),
+                    page: String(note.passage.page),
+                  })}
+                </button>
+              </article>
+            );
+          })}
     </section>
   );
 }

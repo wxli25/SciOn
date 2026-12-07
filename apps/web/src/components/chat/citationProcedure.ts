@@ -160,7 +160,7 @@ interface CitedHistoryKey {
   readonly key: string;
   readonly environmentId: AssistantCitationRequest["citation"]["environmentId"];
   readonly threadId: AssistantCitationRequest["citation"]["threadId"];
-  readonly messageId: AssistantCitationRequest["citation"]["messageId"];
+  readonly messageId: NonNullable<AssistantCitationRequest["citation"]["messageId"]>;
 }
 
 function waitForSettledThread(
@@ -247,7 +247,7 @@ const NO_CITED_HISTORY_ATOM = Atom.make<CitedHistory>({ _tag: "loading" });
 
 export function useCitedHistory(request: AssistantCitationRequest | null): CitedHistory {
   return useAtomValue(
-    request === null
+    !request?.citation.messageId
       ? NO_CITED_HISTORY_ATOM
       : citedHistoryAtom({
           key: request.key,
