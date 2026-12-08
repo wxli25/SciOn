@@ -1,6 +1,7 @@
 import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
+import { researchWorkbench } from "~/researchWorkbench";
 import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -73,6 +74,8 @@ export interface SettingsSearchItem {
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly agentFeedbackOnly?: boolean;
+  /** A row about T3's own services; SciOn leaves these out. */
+  readonly upstreamOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
@@ -1013,18 +1016,21 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/about",
     searchTerms: [msg("cli terminal shell path install command line")],
     desktopOnly: true,
+    upstreamOnly: true,
   },
   {
     id: "mobile-app",
     title: msg("Mobile app"),
     to: "/settings/about",
     searchTerms: [msg("phone tablet iPhone iPad iOS Android App Store Google Play QR")],
+    upstreamOnly: true,
   },
   {
     id: "welcome-page",
     title: msg("Welcome page"),
     to: "/settings/about",
     primaryEnvironmentOnly: true,
+    upstreamOnly: true,
     searchTerms: [msg("onboarding setup first run getting started agents import projects")],
   },
   {
@@ -1032,6 +1038,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Privacy policy"),
     to: "/settings/about",
     searchTerms: [msg("telemetry analytics usage data tracking legal opt out")],
+    upstreamOnly: true,
   },
   {
     id: "telemetry-export",
@@ -1060,6 +1067,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/labs",
     scope: "environment-defaults",
     agentFeedbackOnly: true,
+    upstreamOnly: true,
     searchTerms: [
       msg("report bug problem t3 team send feedback agents tools automatic when i ask"),
     ],
@@ -1263,7 +1271,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in T3 Code"),
+    title: msg("Open pull requests in SciOn"),
     to: "/settings/diffs",
     searchTerms: [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
@@ -1748,6 +1756,7 @@ export function settingsForThisPlatform(
   return items.filter(
     (item) =>
       (isElectron || item.desktopOnly !== true) &&
+      (researchWorkbench.upstreamServices || item.upstreamOnly !== true) &&
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.macOnly || isMacPlatform(platform)) &&
       (!item.windowsOnly || isWindowsPlatform(platform)),

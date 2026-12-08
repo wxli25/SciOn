@@ -183,8 +183,8 @@ async function guestAt(desk: Desk, url: string): Promise<Page> {
 }
 
 /**
- * The main window, once its sidebar is up. A fresh home opens on the first-run page instead, which
- * closes into the main window when its Start button is pressed.
+ * The main window, once its sidebar is up. A fresh home opens straight on it: nothing here gets
+ * past a setup page, so one showing up fails the check.
  */
 async function mainWindow(desk: Desk): Promise<Page> {
   for (let waited = 0; waited < STEP_TIMEOUT_MS; waited += 500) {
@@ -193,15 +193,42 @@ async function mainWindow(desk: Desk): Promise<Page> {
       try {
         if (await page.getByRole("button", { name: /^(Add subject|添加课题)$/ }).count())
           return page;
-        const start = page.getByRole("button", { name: "Start", exact: true });
-        if ((await start.count()) && (await start.isEnabled())) await start.click();
       } catch {
-        // The first-run window closed between the listing and the look.
+        // The window closed between the listing and the look.
       }
     }
     await NodeTimersPromises.setTimeout(500);
   }
   throw new Error("The main window did not open.");
+}
+
+const UPSTREAM = "T3 Code";
+const ATTRIBUTION = "SciOn is an unofficial derivative of T3 Code.";
+/** Rows about T3's own services, which SciOn's About page leaves out. */
+const UPSTREAM_ROWS = ["Mobile app", "Welcome page", "Privacy policy", "t3 command"];
+
+/**
+ * Reads the first screen and the About page for the name of the app SciOn is built on. Only the
+ * line saying so may carry it.
+ */
+async function readBrand(main: Page) {
+  const title = await main.title();
+  const home = await main.locator("body").innerText();
+  expect(title.includes("SciOn") && !title.includes(UPSTREAM), `The window is titled "${title}".`);
+  expect(!home.includes(UPSTREAM), `The first screen names ${UPSTREAM}: ${home}`);
+  await main.evaluate(() => window.history.pushState({}, "", "/settings/about"));
+  await main.getByText(ATTRIBUTION).waitFor({ timeout: STEP_TIMEOUT_MS });
+  const about = await main.locator("body").innerText();
+  await main.screenshot({ path: NodePath.join(artifactsDir, "about.png") });
+  expect(
+    about.split(UPSTREAM).length === 2,
+    `The About page names ${UPSTREAM} outside the line that credits it: ${about}`,
+  );
+  for (const row of UPSTREAM_ROWS)
+    expect(!about.includes(row), `The About page still has the "${row}" row.`);
+  await main.evaluate(() => window.history.back());
+  await main.getByRole("button", { name: "Add subject", exact: true }).first().waitFor();
+  return { title, about };
 }
 
 function expect(condition: unknown, message: string): asserts condition {
@@ -221,17 +248,17 @@ const ENGLISH: Words = {
   // The surface's button also reads its shortcut letter, so its name only starts with the word.
   browser: /^Browser/,
   addressBar: "Search or enter URL",
-  annotate: "Annotate preview",
-  chip: (label) => new RegExp(`^Preview annotation, ${label}`),
+  annotate: "Annotate page",
+  chip: (label) => new RegExp(`^Web annotation, ${label}`),
   oneElement: "1 element",
 };
 const CHINESE: Words = {
   togglePanel: /^切换右侧面板/,
   browser: /^浏览器/,
   addressBar: "搜索或输入 URL",
-  annotate: "标注预览",
+  annotate: "标注网页",
   // The draft joins kind and label with an ASCII comma, a sent message with the catalog's.
-  chip: (label) => new RegExp(`^预览标注(，|, )${label}`),
+  chip: (label) => new RegExp(`^网页标注(，|, )${label}`),
   oneElement: "1 个元素",
 };
 
@@ -321,11 +348,15 @@ let desk: Desk | undefined;
 let main: Page | undefined;
 try {
   desk = await launch();
-  step = "passing the first-run page";
+  step = "opening a fresh home on the workbench";
   main = await mainWindow(desk);
 
+  step = "reading the window for the name of the app SciOn is built on";
+  record.brand = await readBrand(main);
+
   step = "creating a subject";
-  await main.getByRole("button", { name: "Add subject", exact: true }).click();
+  // With no subject yet the empty home offers the same button; the sidebar's comes first.
+  await main.getByRole("button", { name: "Add subject", exact: true }).first().click();
   await main.getByText("New subject", { exact: true }).click();
   await main.getByPlaceholder("Subject name").fill("Drift study");
   await main.getByRole("button", { name: /^Create \(/ }).click();
@@ -382,6 +413,10 @@ try {
     .first()
     .click();
   await main.getByRole("button", { name: CHINESE.togglePanel }).waitFor();
+  expect(
+    !(await main.locator("body").innerText()).includes(UPSTREAM),
+    `The Chinese window names ${UPSTREAM}.`,
+  );
 
   if (values.send) {
     step = "reading the sent pick after reopening";

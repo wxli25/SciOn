@@ -252,7 +252,7 @@ describe("searchSettings", () => {
     );
   });
 
-  it("finds the Welcome page only where a primary computer can open it", () => {
+  it("lists the Welcome page only where a primary computer can open it", () => {
     const availability = {
       hasCloudPublicConfig: true,
       hasEnvironment: true,
@@ -262,13 +262,30 @@ describe("searchSettings", () => {
       hasThreadAutoSettlement: false,
     };
     const ids = (hasPrimaryEnvironment: boolean) =>
-      searchSettings(
-        "welcome page",
-        filterAvailableSettingsSearchItems({ ...availability, hasPrimaryEnvironment }),
-      ).map((item) => item.id);
+      filterAvailableSettingsSearchItems({ ...availability, hasPrimaryEnvironment }).map(
+        (item) => item.id,
+      );
     // Hosted web reaches remote computers but has no primary one to set up.
     expect(ids(false)).not.toContain("welcome-page");
     expect(ids(true)).toContain("welcome-page");
+  });
+
+  it("leaves rows about T3's own services out of search", () => {
+    const items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS;
+    const upstream = items.filter((item) => item.upstreamOnly === true);
+    expect(upstream.map((item) => item.id)).toEqual([
+      "cli-command",
+      "mobile-app",
+      "welcome-page",
+      "privacy-policy",
+      "agent-feedback",
+    ]);
+    for (const item of upstream) {
+      expect(
+        searchSettings(decodeMsg(item.title)).map((found) => found.id),
+        item.id,
+      ).not.toContain(item.id);
+    }
   });
 
   it("finds keybinding commands by label, command id, and default key", () => {

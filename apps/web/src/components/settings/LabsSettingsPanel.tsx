@@ -31,6 +31,7 @@ import {
 } from "./useScopedSettings";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { firstManagedDenial, usePrimaryManagedPolicy } from "~/state/managedPolicy";
+import { researchWorkbench } from "~/researchWorkbench";
 
 /** Features still settling in. */
 export function LabsSettingsPanel() {
@@ -341,7 +342,7 @@ function SimlockHostsRow() {
           <Link to="/settings/devices" className="underline underline-offset-2">
             Devices
           </Link>
-          . An alpha that may change or break. T3 Code never installs Simlock.
+          . An alpha that may change or break. SciOn never installs Simlock.
         </T>
       }
       control={
@@ -421,6 +422,8 @@ function AgentFeedbackRow() {
   const m = useMessages();
   const mixed = useScopedSettingsMixed(["agentFeedback"]);
   if (
+    // The reports go to the T3 team, who did not build SciOn; the setting stays at its default, off.
+    !researchWorkbench.upstreamServices ||
     scope.kind === "project" ||
     scope.kind === "checkout" ||
     connectedEnvironments.length === 0 ||

@@ -47,7 +47,7 @@ it.each([
       </ComposerContextRecordsContext>,
     );
     await screen
-      .getByRole("button", { name: "Preview annotation, Is this number reliable?. Show details" })
+      .getByRole("button", { name: "Web annotation, Is this number reliable?. Show details" })
       .click();
     const details = page.getByRole("dialog");
     await expect.element(details.getByText(annotation.pageUrl, { exact: true })).toBeVisible();

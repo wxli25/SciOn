@@ -174,7 +174,7 @@ function UserMessagePreviewAnnotationDetails(props: {
         >
           <img
             src={props.image.previewUrl}
-            alt={gt("Annotated preview crop")}
+            alt={gt("Annotated page crop")}
             className="max-h-64 w-full object-contain"
           />
         </button>
@@ -185,7 +185,7 @@ function UserMessagePreviewAnnotationDetails(props: {
       )}
       <div className="min-w-0 px-3 py-2.5">
         <div className="text-message-foreground text-xs font-medium">
-          {props.record.pageTitle?.trim() || props.record.pageUrl || gt("Preview annotation")}
+          {props.record.pageTitle?.trim() || props.record.pageUrl || gt("Web annotation")}
         </div>
         {/* A picked passage is cited by its page, so the address shows even when the page has a title. */}
         {props.record.pageTitle?.trim() && props.record.pageUrl ? (
@@ -544,7 +544,7 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
         record.kind === "preview-annotation" ? (
           <UserMessageContextPopover
             copyMarkdown={context.copyMarkdown}
-            accessibleLabel={context.m(msg("Preview annotation, {label}", { label: record.label }))}
+            accessibleLabel={context.m(msg("Web annotation, {label}", { label: record.label }))}
             kind="preview-annotation"
             icon={<MousePointerClickIcon />}
             label={record.label}

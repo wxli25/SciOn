@@ -154,7 +154,8 @@ test(
       await expect(palette.getByText(term, { exact: true })).toHaveCount(0);
     }
     await browser.keyboard.press("Escape");
-    await screen.getByRole("button", { name: "Add subject", exact: true }).click();
+    // With no subject yet the empty home offers the same button; the sidebar's comes first.
+    await screen.getByRole("button", { name: "Add subject", exact: true }).first().click();
     await expect(palette.getByText("Open local folder", { exact: true })).toBeVisible();
     await expect(palette.getByText("Git URL", { exact: true })).toHaveCount(0);
     await palette.getByText("New subject", { exact: true }).click();

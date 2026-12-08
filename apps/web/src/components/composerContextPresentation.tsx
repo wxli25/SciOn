@@ -443,7 +443,7 @@ function PreviewAnnotationContextChip(props: {
     <ContextChip
       icon={<MousePointerClickIcon />}
       label={previewAnnotationContextLabel(props.annotation, m)}
-      kindLabel={msg("Preview annotation")}
+      kindLabel={msg("Web annotation")}
       details={
         <ComposerPreviewAnnotationDetails
           annotation={props.annotation}
@@ -473,7 +473,7 @@ function ComposerPreviewAnnotationDetails({
       {screenshotUrl ? (
         <img
           src={screenshotUrl}
-          alt={gt("Annotated preview crop")}
+          alt={gt("Annotated page crop")}
           className="max-h-64 w-full border-border/70 border-b bg-muted object-contain"
         />
       ) : (

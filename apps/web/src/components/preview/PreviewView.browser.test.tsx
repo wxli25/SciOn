@@ -424,7 +424,7 @@ describe("PreviewView", () => {
       .element(page.getByPlaceholder("Search or enter URL"))
       .toHaveValue("http://example.com/");
     await expect.element(page.getByText("No preview yet")).not.toBeInTheDocument();
-    await expect.element(page.getByRole("button", { name: "Annotate preview" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Annotate page" })).toBeVisible();
   });
 
   it("keeps the server navigation while the new desktop tab is still idle", async () => {
@@ -473,7 +473,7 @@ describe("PreviewView", () => {
         }),
     );
     await using screen = await render(view(onSendAnnotation));
-    await userEvent.click(page.getByRole("button", { name: "Annotate preview" }));
+    await userEvent.click(page.getByRole("button", { name: "Annotate page" }));
     await vi.waitFor(() => expect(submitPick).toBeDefined());
     expect(mocks.setAnnotationSendEnabled).toHaveBeenLastCalledWith(TEST_RUNTIME_TAB_ID, true);
 
@@ -491,7 +491,7 @@ describe("PreviewView", () => {
     mocks.readEnvironmentScope.mockReturnValue(true);
     mocks.pickElement.mockResolvedValue({ annotation: picked, submission: "send" });
     await screen.rerender(view(onSendAnnotation));
-    await userEvent.click(page.getByRole("button", { name: "Annotate preview" }));
+    await userEvent.click(page.getByRole("button", { name: "Annotate page" }));
     await vi.waitFor(() => expect(onSendAnnotation).toHaveBeenCalledWith(picked, null));
     expect(mocks.setAnnotationSendEnabled).toHaveBeenLastCalledWith(TEST_RUNTIME_TAB_ID, true);
   });
@@ -507,7 +507,7 @@ describe("PreviewView", () => {
     const onSendAnnotation = vi.fn();
     mocks.pickElement.mockResolvedValue({ annotation: picked, submission: "send" });
     await using _screen = await render(view(onSendAnnotation));
-    await userEvent.click(page.getByRole("button", { name: "Annotate preview" }));
+    await userEvent.click(page.getByRole("button", { name: "Annotate page" }));
 
     const sent = { ...picked, screenshot: null };
     await vi.waitFor(() => expect(onSendAnnotation).toHaveBeenCalledWith(sent, null));

@@ -234,7 +234,7 @@ export function PreviewChromeRow({
                 size="icon-xs"
                 onClick={onPickElement}
                 disabled={pickDisabled}
-                aria-label={pickActive ? gt("Cancel annotation") : gt("Annotate preview")}
+                aria-label={pickActive ? gt("Cancel annotation") : gt("Annotate page")}
                 aria-pressed={pickActive ? "true" : "false"}
                 type="button"
               />

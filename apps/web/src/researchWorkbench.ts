@@ -3,4 +3,6 @@ export const researchWorkbench = {
   sourceControl: false,
   terminalLauncher: false,
   remoteConnections: false,
+  /** T3's setup page, phone app, `t3` command, privacy policy and requests for its own project. */
+  upstreamServices: false,
 };
