@@ -134,9 +134,7 @@ for (const language of ["en", "zh"] as const)
         }
       };
       await openTable();
-      await screen
-        .getByRole("button", label("Show rendered markdown", "显示渲染后的 Markdown"))
-        .click();
+      // Markdown opens as the page, so the table is there without asking for a preview.
       const rows = screen.getByRole("row");
       await expect(rows).toHaveText([
         new RegExp(label("Paper", "论文") + ".*" + label("Sample size", "样本量")),

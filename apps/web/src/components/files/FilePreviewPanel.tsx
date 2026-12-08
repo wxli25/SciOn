@@ -1381,9 +1381,11 @@ function FilePreviewPanelContent({
     explorerOpen,
     attachmentOpen: attachment !== undefined,
   });
+  // What an agent writes for a subject is opened to be read, so Markdown shows as the page until
+  // the user asks for its source.
   const [renderMarkdownPreferred, setRenderMarkdownPreferred] = useLocalStorage(
     RENDER_MARKDOWN_STORAGE_KEY,
-    false,
+    true,
     Schema.Boolean,
   );
   const [renderBrowserFilePreferred, setRenderBrowserFilePreferred] = useLocalStorage(

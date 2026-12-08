@@ -79,10 +79,7 @@ for (const language of ["en", "zh"] as const)
       }
 
       await openFrom(answers[0][0]);
-      // Markdown files open as source until the user asks for the rendered page, once.
-      await screen
-        .getByRole("button", label("Show rendered markdown", "显示渲染后的 Markdown"))
-        .click();
+      // Markdown opens as the page, the way the file is meant to be read.
       await expect(deliverable).toBeVisible();
       await expect(screen.getByText(body, { exact: true })).toBeVisible();
       await app.screenshot("research-deliverable-" + language);
