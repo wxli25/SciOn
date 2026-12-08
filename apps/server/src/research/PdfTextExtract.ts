@@ -10,7 +10,13 @@ for await (const chunk of process.stdin) chunks.push(chunk);
 const data = new Uint8Array(Buffer.concat(chunks));
 const task = getDocument({data, isEvalSupported: false, useSystemFonts: false, verbosity: 0});
 try {
-  const pdf = await task.promise;
+  // A password is a separate failure: the file is fine, it only needs unlocking first.
+  const pdf = await task.promise.catch((error) => {
+    if (error?.name === "PasswordException") return null;
+    throw error;
+  });
+  if (!pdf) process.stdout.write(JSON.stringify({password: true}));
+  else {
   if (pdf.numPages > 2000) throw new Error("Too many PDF pages.");
   const number = Number(process.argv[2]);
   let text = "";
@@ -21,6 +27,7 @@ try {
     if (text.length > 1000000) throw new Error("PDF page text is too large.");
   }
   process.stdout.write(JSON.stringify({pages: pdf.numPages, text}));
+  }
 } finally { await task.destroy(); }
 `;
 
@@ -62,6 +69,7 @@ export function extractPdf(bytes: Buffer, page = 0): Promise<{ pages: number; te
         // PDF.js may log platform warnings before the result.
         const output = Buffer.concat(chunks).toString("utf8").trimEnd();
         const result = JSON.parse(output.slice(output.lastIndexOf("\n") + 1));
+        if (result.password === true) throw new Error(ResearchErrorText.pdfPassword);
         if (
           !Number.isSafeInteger(result.pages) ||
           result.pages < 1 ||

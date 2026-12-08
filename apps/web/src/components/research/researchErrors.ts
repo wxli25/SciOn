@@ -29,6 +29,7 @@ export const RESEARCH_ERROR_MESSAGES: { readonly [Key in ResearchErrorKey]: stri
     "Cannot read this PDF or page. Check for a damaged or password-protected document.",
   ),
   invalidPdf: msg("Invalid PDF."),
+  pdfPassword: msg("This PDF is password-protected. Remove the password, then import it again."),
   passageOtherSubject: msg("The selected passage belongs to a different subject."),
   memoryUnavailable: msg("Could not access long-term memory."),
   memoryEntryGone: msg("This memory entry no longer exists."),

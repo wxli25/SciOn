@@ -188,3 +188,21 @@ it("tells a file that is not a PDF from a PDF it cannot read", async () => {
     await NodeFSP.rm(temp, { recursive: true, force: true });
   }
 });
+
+it("names a password as the reason and keeps a page without text readable", async () => {
+  const temp = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "scion-research-"));
+  try {
+    const lib = paperLibrary(NodePath.join(temp, "app"));
+    const fixture = (name: string) =>
+      NodeFSP.readFile(new URL(`../../test/fixtures/research/${name}`, import.meta.url), "base64");
+    await expect(lib.import(temp, "Locked.pdf", await fixture("locked.pdf"))).rejects.toThrow(
+      ResearchErrorText.pdfPassword,
+    );
+    // A scanned page has no text layer: the paper still opens and the page reads as empty.
+    const scanned = await lib.import(temp, "Scanned.pdf", await fixture("textless.pdf"));
+    expect(scanned.pages).toBe(1);
+    expect(await lib.readPage(temp, scanned.id, 1)).toMatchObject({ text: "", nextOffset: null });
+  } finally {
+    await NodeFSP.rm(temp, { recursive: true, force: true });
+  }
+});

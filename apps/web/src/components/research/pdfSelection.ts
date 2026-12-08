@@ -39,3 +39,30 @@ export function locatePassage(layer: HTMLElement, passage: PaperPassage): Range 
   }
   return null;
 }
+
+const textLayerOf = (node: Node | null) =>
+  (node?.nodeType === Node.ELEMENT_NODE
+    ? (node as Element)
+    : node?.parentElement
+  )?.closest<HTMLElement>("[data-pdf-text-layer]") ?? null;
+
+/**
+ * Why a right-click in the reader cannot quote anything: the selection runs over two pages, or the
+ * page has no text layer, as with a scanned page. Null when there is nothing to explain.
+ */
+export function unselectableText(
+  viewer: HTMLElement,
+  target: EventTarget | null,
+): "across-pages" | "no-text" | null {
+  const selection = viewer.ownerDocument.getSelection();
+  if (selection && selection.rangeCount === 1 && !selection.isCollapsed) {
+    const range = selection.getRangeAt(0);
+    const start = textLayerOf(range.startContainer);
+    const end = textLayerOf(range.endContainer);
+    if (start && end && start !== end && viewer.contains(start) && viewer.contains(end))
+      return "across-pages";
+    return null;
+  }
+  const layer = target instanceof Node ? textLayerOf(target) : null;
+  return layer && viewer.contains(layer) && !layer.textContent.trim() ? "no-text" : null;
+}

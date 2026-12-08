@@ -398,3 +398,54 @@ it.each(["thread", "session"] as const)(
     expect(restored?.images).toEqual([]);
   },
 );
+
+it("sends a PDF to the subject's papers and keeps other files as attachments", async () => {
+  const importPaper = vi.fn();
+  const addComposerFilesToDraft = vi.fn<IntakeInput["addComposerFilesToDraft"]>(() => ({
+    addedIds: [],
+    committedIds: [],
+  }));
+  let intake!: Intake;
+  const input: IntakeInput = {
+    activeThreadId: ThreadId.make("subject-main"),
+    activePendingProgress: null,
+    activePendingIsResponding: false,
+    pendingUserInputs: [],
+    supportsQuestionAttachments: true,
+    isLiteralPendingAnswer: false,
+    projectSelectionRequired: false,
+    questionAttachmentTarget: null,
+    attachmentTargetKey: "papers-intake",
+    fileStagingLimit: 1024 * 1024,
+    promptRef: { current: "" },
+    composerImagesRef: { current: [] },
+    composerFilesRef: { current: [] },
+    composerEditorRef: { current: null },
+    isRevertingCheckpointRef: { current: false },
+    setThreadError: () => {},
+    countReservedAttachments: () => 0,
+    addComposerImage: () => [],
+    addComposerImagesToDraft: () => [],
+    addComposerFilesToDraft,
+    removeComposerImageFromDraft: () => {},
+    insertAttachmentReferences: () => false,
+    importPaper,
+  };
+  await using _screen = await render(
+    <Harness
+      input={input}
+      ready={(value) => {
+        intake = value;
+      }}
+    />,
+  );
+  const paper = new File(["%PDF-1.7"], "Treated.pdf", { type: "application/pdf" });
+  const unnamedType = new File(["%PDF-1.7"], "Control.PDF");
+  const notes = new File(["notes"], "notes.txt", { type: "text/plain" });
+  await act(async () => {
+    await intake.addComposerAttachments([paper, notes, unnamedType]);
+  });
+  expect(importPaper.mock.calls.map(([file]) => file.name)).toEqual(["Treated.pdf", "Control.PDF"]);
+  expect(addComposerFilesToDraft).toHaveBeenCalledOnce();
+  expect(addComposerFilesToDraft.mock.calls[0]![0].map(({ name }) => name)).toEqual(["notes.txt"]);
+});

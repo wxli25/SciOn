@@ -262,6 +262,7 @@ import { observeResize } from "~/lib/observeResize";
 
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
+import { useImportPaper } from "../research/useImportPaper";
 import { m as resolveMessage } from "../../i18n/messages";
 import { BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -564,6 +565,7 @@ const NO_PROVIDER_SLASH_COMMANDS: ServerProvider["slashCommands"] = [];
 
 export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
   const gt = useGT();
+  const importPaper = useImportPaper();
   const m = useMessages();
   const {
     composerDraftTarget,
@@ -3040,6 +3042,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       addComposerFilesToDraft,
       removeComposerImageFromDraft,
       insertAttachmentReferences,
+      importPaper:
+        routeKind === "server" && activeProjectId && activeThreadId
+          ? (file) => {
+              void importPaper(
+                scopeThreadRef(environmentId, activeThreadId),
+                activeProjectId,
+                file,
+              ).then((result) => {
+                if (result && !result.ok)
+                  toastManager.add({
+                    type: "error",
+                    title: gt("Could not import the PDF"),
+                    description: result.error,
+                  });
+              });
+            }
+          : undefined,
     });
 
   const onComposerCommandKeyStable = useStableCallback(onComposerCommandKey);

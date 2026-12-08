@@ -1,6 +1,5 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
-  PAPER_MAX_BYTES,
   type AssistantCitation,
   type PaperCitation,
   type PaperPassage,
@@ -12,8 +11,8 @@ import { withAssistantCitationComment } from "@t3tools/shared/assistantCitations
 import { useRef, useState } from "react";
 import { useGT } from "gt-react";
 import { useEnvironmentQuery } from "../../state/query";
-import { formatResearchError, researchErrorText } from "./researchErrors";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { researchErrorText } from "./researchErrors";
+import { useImportPaper } from "./useImportPaper";
 import { projectEnvironment } from "../../state/projects";
 import { useCitationSourceLinkProps } from "../chat/AssistantCitationChip";
 import { MemoryPanel } from "./MemoryPanel";
@@ -80,7 +79,7 @@ function MaterialsPanel({
   const materials = useEnvironmentQuery(
     projectEnvironment.researchList({ environmentId, input: { projectId } }),
   );
-  const upload = useAtomCommand(projectEnvironment.researchImport, { reportFailure: false });
+  const importPaper = useImportPaper();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -92,28 +91,12 @@ function MaterialsPanel({
   const importFile = async (file: File) => {
     if (busy) return;
     setError("");
-    if (file.size > PAPER_MAX_BYTES) {
-      setError(gt("Choose a PDF of 32 MiB or less."));
-      return;
-    }
     setBusy(true);
-    try {
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(reader.error);
-        reader.onload = () => resolve(String(reader.result).split(",")[1]!);
-        reader.readAsDataURL(file);
-      });
-      const result = await upload({ environmentId, input: { projectId, title: file.name, data } });
-      if (result._tag === "Success") {
-        materials.refresh();
-        if (input.current) showPaper(threadRef, projectId, result.value.id);
-      } else setError(formatResearchError(result.cause));
-    } catch {
-      setError(gt("Could not read the selected file."));
-    } finally {
-      setBusy(false);
-    }
+    const result = await importPaper(threadRef, projectId, file, {
+      open: () => input.current !== null,
+    }).catch(() => ({ ok: false as const, error: gt("Could not read the selected file.") }));
+    setBusy(false);
+    if (result && !result.ok) setError(result.error);
   };
   if (kind === "papers" && current?.available && reading)
     return (

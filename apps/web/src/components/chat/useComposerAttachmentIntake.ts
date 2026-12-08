@@ -50,6 +50,7 @@ import {
   prepareImageForAttachment,
 } from "../../lib/imageCompression";
 import { requestConfirmDialog } from "~/confirmDialog";
+import { isPdfFile } from "../research/useImportPaper";
 import { toastManager } from "../ui/toast";
 import { type RefObject, useRef } from "react";
 import { serializeComposerImages } from "./composerImagePersistence";
@@ -97,6 +98,8 @@ export function useComposerAttachmentIntake(input: {
     selection?: { start: number; end: number },
     pendingInsertion?: ComposerAttachmentInsertion,
   ) => boolean;
+  /** In a subject, a PDF goes to its papers instead of riding along as an attachment. */
+  readonly importPaper?: ((file: File) => void) | undefined;
 }) {
   const {
     activeThreadId,
@@ -129,6 +132,19 @@ export function useComposerAttachmentIntake(input: {
 
   /** Resolves with whether inline references were inserted and how many attachments the draft took. */
   const stageComposerAttachments = async (
+    files: File[],
+    options?: Parameters<typeof stageFiles>[1],
+  ): Promise<{ readonly inserted: boolean; readonly staged: number }> => {
+    // An answer to an agent's question keeps its files; it is not reading material.
+    const importPaper = pendingUserInputs.length === 0 ? input.importPaper : undefined;
+    if (!importPaper || options?.source !== undefined) return stageFiles(files, options);
+    const papers = files.filter(isPdfFile);
+    for (const paper of papers) importPaper(paper);
+    const rest = files.filter((file) => !papers.includes(file));
+    return rest.length > 0 ? stageFiles(rest, options) : { inserted: false, staged: 0 };
+  };
+
+  const stageFiles = async (
     files: File[],
     options?: {
       readonly source?: ChatFileAttachment["source"];

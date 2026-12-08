@@ -135,6 +135,7 @@ export const ResearchErrorText = {
   pdfUnreadable:
     "Cannot read this PDF or page. Check for a damaged or password-protected document.",
   invalidPdf: "Invalid PDF.",
+  pdfPassword: "This PDF is password-protected. Remove the password, then import it again.",
   passageOtherSubject: "The selected passage belongs to a different subject.",
   memoryUnavailable: "Could not access long-term memory.",
   memoryEntryGone: "This memory entry no longer exists.",
