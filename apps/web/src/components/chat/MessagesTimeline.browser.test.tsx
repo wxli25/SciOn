@@ -2576,6 +2576,13 @@ describe("MessagesTimeline attachments", () => {
       ),
     ]);
     await click(screen.button(/^Preview annotation,/));
+    // A record names its page by title and, below it, by address; the old text form had no address.
+    await expect
+      .element(page.getByRole("dialog").getByText("Example", { exact: true }))
+      .toBeVisible();
+    expect(
+      page.getByRole("dialog").getByText("https://example.com/", { exact: true }).elements(),
+    ).toHaveLength(legacy ? 0 : 1);
     if (inAnnotation) {
       await expect.element(page.getByRole("dialog").getByRole("img")).toBeVisible();
       expect(screen.buttons(`Preview ${name}`)).toHaveLength(0);

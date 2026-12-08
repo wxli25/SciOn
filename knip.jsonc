@@ -28,6 +28,7 @@
         "sign-macos.ts",
         "prepare-server-compile-cache.cjs",
         "smoke-desktop-app.ts",
+        "desktop-annotation-check.ts",
         "smoke-cli-archive.ts",
         "resolve-nightly-release.ts",
         "verify-windows-desktop-artifact.ts",

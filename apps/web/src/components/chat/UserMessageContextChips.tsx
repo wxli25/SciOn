@@ -187,6 +187,12 @@ function UserMessagePreviewAnnotationDetails(props: {
         <div className="text-message-foreground text-xs font-medium">
           {props.record.pageTitle?.trim() || props.record.pageUrl || gt("Preview annotation")}
         </div>
+        {/* A picked passage is cited by its page, so the address shows even when the page has a title. */}
+        {props.record.pageTitle?.trim() && props.record.pageUrl ? (
+          <div className="mt-0.5 line-clamp-3 break-all text-secondary-label text-3xs">
+            {props.record.pageUrl}
+          </div>
+        ) : null}
         {props.record.comment ? (
           <div className="mt-1 whitespace-pre-wrap wrap-break-word text-sm">
             {props.record.comment}

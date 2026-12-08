@@ -363,12 +363,13 @@ function ReviewCommentContextChip(props: {
   );
 }
 
-function previewAnnotationTooltip(
+/** The user's comment and what they marked; the page itself is shown above it. */
+function previewAnnotationSummary(
   annotation: PreviewAnnotationPayload,
   resolve: MessageResolver,
 ): string {
-  const lines = [annotation.pageTitle?.trim() || annotation.pageUrl];
-  if (annotation.comment.trim()) lines.push("", annotation.comment.trim());
+  const parts: string[] = [];
+  if (annotation.comment.trim()) parts.push(annotation.comment.trim());
   const targets: string[] = [];
   const { elements, regions, strokes, styleChanges } = annotation;
   if (elements.length > 0) {
@@ -407,8 +408,8 @@ function previewAnnotationTooltip(
       ),
     );
   }
-  if (targets.length > 0) lines.push("", targets.join(", "));
-  return lines.join("\n");
+  if (targets.length > 0) parts.push(targets.join(", "));
+  return parts.join("\n\n");
 }
 
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
@@ -464,7 +465,8 @@ function ComposerPreviewAnnotationDetails({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const summary = previewAnnotationTooltip(annotation, m);
+  const title = annotation.pageTitle?.trim();
+  const summary = previewAnnotationSummary(annotation, m);
   const screenshotUrl = annotation.screenshot?.dataUrl || screenshot?.previewUrl;
   return (
     <div className="overflow-hidden rounded-lg border border-border/70 bg-background/70">
@@ -479,8 +481,15 @@ function ComposerPreviewAnnotationDetails({
           <T>Screenshot unavailable</T>
         </div>
       )}
-      <div className="whitespace-pre-wrap wrap-break-word px-3 py-2.5 text-sm text-foreground">
-        {summary}
+      <div className="px-3 py-2.5 text-sm text-foreground">
+        <div className="wrap-break-word">{title || annotation.pageUrl}</div>
+        {/* A picked passage is cited by its page, so the address shows even when the page has a title. */}
+        {title ? (
+          <div className="mt-0.5 line-clamp-3 break-all text-secondary-label text-xs">
+            {annotation.pageUrl}
+          </div>
+        ) : null}
+        {summary ? <div className="mt-2 whitespace-pre-wrap wrap-break-word">{summary}</div> : null}
       </div>
     </div>
   );

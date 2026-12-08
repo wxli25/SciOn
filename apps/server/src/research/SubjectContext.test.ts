@@ -54,6 +54,8 @@ it("keeps every context entry inside the size an agent receives whole", () => {
   assert.include(subject, "research_save_comparison");
   assert.include(subject, "html_render");
   assert.include(subject, "](<its full path>)");
+  // So does how to treat a passage picked on a web page.
+  assert.include(subject, "give the page's url as its source");
   assert.notInclude(subject, "\uFFFD");
   assert.include(materials, "Papers: 200. Saved notes: 0.");
   assert.include(
