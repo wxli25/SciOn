@@ -258,17 +258,19 @@ async function readSettingsList(main: Page) {
   return pages.map(([, label]) => label);
 }
 
+/** The address of a conversation that has been saved, as against a draft's or a settings page's. */
+const SAVED_CONVERSATION = /#\/(?!draft\/|settings\/)[^/]+\/[^/]+/;
+
 /**
  * Opens a subject's main conversation from the sidebar. Just after launch the window is still
  * settling on its first view and drops an open that this overtakes, so the row is pressed again
  * until the address is a saved conversation's.
  */
 async function openSubject(main: Page, name: RegExp) {
-  const conversation = /#\/(?!draft\/|settings\/)[^/]+\/[^/]+/;
   for (let waited = 0; waited < STEP_TIMEOUT_MS; waited += 2_000) {
     await main.getByRole("button", { name }).first().click();
     try {
-      await main.waitForURL(conversation, { timeout: 2_000 });
+      await main.waitForURL(SAVED_CONVERSATION, { timeout: 2_000 });
       return;
     } catch {
       // Still on the view the window opened with.
@@ -290,7 +292,9 @@ interface Words {
   readonly oneElement: string;
   /** What the overlay drawn on the page says: its tools, its comment box, its button. */
   readonly overlay: ReadonlyArray<string>;
-  /** How a subject's empty conversation asks what to do. */
+  /** The sidebar's button for another conversation in the open subject. */
+  readonly newConversation: string;
+  /** How a conversation not yet started asks what to do. */
   readonly heading: RegExp;
 }
 const ENGLISH: Words = {
@@ -302,6 +306,7 @@ const ENGLISH: Words = {
   chip: (label) => new RegExp(`^Web annotation, ${label}`),
   oneElement: "1 element",
   overlay: ["Select", "Region", "Draw", "Erase", "Ask about this, or add a note…", "Attach"],
+  newConversation: "New thread",
   heading: /^What should we work on/,
 };
 const CHINESE: Words = {
@@ -313,6 +318,7 @@ const CHINESE: Words = {
   chip: (label) => new RegExp(`^网页标注(，|, )${label}`),
   oneElement: "1 个元素",
   overlay: ["选取", "框选", "绘制", "擦除", "就这段内容提问，或写点备注…", "加入"],
+  newConversation: "新建会话",
   heading: /做些什么？/,
 };
 /** The overlay's button for restyling the picked element, a tool for changing a page's code. */
@@ -372,6 +378,22 @@ async function overlayWords(guest: Page): Promise<ReadonlyArray<string>> {
   } finally {
     await session.detach().catch(() => {});
   }
+}
+
+/**
+ * Opens a new conversation in the open subject, reads how it asks what to do, and goes back. The
+ * heading names the subject, and once named what to "build" there.
+ */
+async function readHeading(main: Page, words: Words) {
+  await main.getByRole("button", { name: words.newConversation, exact: true }).click();
+  const heading = main.getByRole("heading", { level: 1 }).first();
+  await heading.waitFor({ timeout: STEP_TIMEOUT_MS });
+  const text = (await heading.innerText()).replace(/\s+/g, " ").trim();
+  expect(words.heading.test(text), `A new conversation's heading reads "${text}".`);
+  await main.evaluate(() => window.history.back());
+  await main.waitForURL(SAVED_CONVERSATION, { timeout: STEP_TIMEOUT_MS });
+  await main.getByRole("button", { name: words.togglePanel }).waitFor();
+  return text;
 }
 
 /**
@@ -473,11 +495,8 @@ try {
   await main.getByRole("button", { name: /^Create \(/ }).click();
   await main.getByRole("button", { name: ENGLISH.togglePanel }).waitFor();
 
-  step = "reading how the subject's empty conversation asks what to do";
-  const heading = main.getByRole("heading", { level: 1 }).first();
-  await heading.waitFor({ timeout: STEP_TIMEOUT_MS });
-  record.heading = (await heading.innerText()).trim();
-  expect(ENGLISH.heading.test(String(record.heading)), `The heading reads "${record.heading}".`);
+  step = "reading how a new conversation asks what to do";
+  record.heading = await readHeading(main, ENGLISH);
 
   step = "opening the page in the built-in browser";
   let guest = await openPage(desk, main, ENGLISH);
@@ -534,16 +553,8 @@ try {
   expect(!chineseWindow.includes(UPSTREAM), `The Chinese window names ${UPSTREAM}.`);
   // 项目 is T3's word for what SciOn calls a subject, 课题.
   expect(!chineseWindow.includes("项目"), `The Chinese window says 项目: ${chineseWindow}`);
-  if (!values.send) {
-    // Nothing was sent, so the conversation is still empty and asks what to do.
-    record.chineseHeading = (
-      await main.getByRole("heading", { level: 1 }).first().innerText()
-    ).trim();
-    expect(
-      CHINESE.heading.test(String(record.chineseHeading)),
-      `The Chinese heading reads "${record.chineseHeading}".`,
-    );
-  }
+  step = "reading how a new conversation asks what to do in Chinese";
+  record.chineseHeading = await readHeading(main, CHINESE);
 
   if (values.send) {
     step = "reading the sent pick after reopening";
