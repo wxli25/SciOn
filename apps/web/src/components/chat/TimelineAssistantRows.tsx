@@ -10,6 +10,7 @@ import { AssistantCitationEmbed } from "./AssistantCitationChip";
 import ChatMarkdown from "../ChatMarkdown";
 import { GitForkIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
+import { holdSpacedFileLinks } from "~/lib/spacedFileLinks";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
@@ -39,7 +40,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   const messageText =
     !row.message.streaming && !row.suppressEmptyResponse && text.trim().length === 0
       ? gt("(empty response)")
-      : text;
+      : holdSpacedFileLinks(text);
 
   const selection = row.message.runId && ctx.paperSelections?.get(row.message.runId);
   // Keep the original selection reachable even when the provider omits a link from its final reply.
@@ -126,7 +127,7 @@ export function SentMessageTimelineRow({
         listRef={ctx.listRef}
       >
         <ChatMarkdown
-          text={row.text}
+          text={holdSpacedFileLinks(row.text)}
           previewMarkdownFences
           cwd={ctx.markdownCwd}
           threadRef={ctx.threadRef ?? undefined}

@@ -244,9 +244,11 @@ test(
     await selectRepeatedPassage(browser);
     await screen.getByText("Explain", { exact: true }).click();
     const side = screen.getByTestId("side-thread-pane");
-    // The opening of the replayed explanation.
-    const sentence = "The project has a single math module.";
-    await expect(side.getByText(sentence, { exact: false })).toBeVisible();
+    // A line of the replayed explanation's closing answer. What the agent says while it works is
+    // folded away when the turn ends, so the note is taken once the turn has ended.
+    const sentence = "Asks before it writes";
+    await expect(side.getByText(/^Worked for /)).toBeVisible();
+    await expect(side.getByText(sentence, { exact: true })).toBeVisible();
     const sideThreadId = await side.getAttribute("data-side-chat-pane");
     expect(sideThreadId).toBeTruthy();
 
@@ -268,6 +270,6 @@ test(
       .getByRole("link", { name: /^Answer by / })
       .click();
     await expect.poll(() => markedSentence(browser)).toEqual([sentence]);
-    await expect(side.getByText(sentence, { exact: false })).toBeVisible();
+    await expect(side.getByText(sentence, { exact: true })).toBeVisible();
   },
 );

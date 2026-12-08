@@ -8,27 +8,38 @@ import { type rpcClient, type test, uuid } from "./t3.ts";
 type ScenarioBrowser = Parameters<Parameters<typeof test>[2]>[0]["browser"];
 type Client = Effect.Success<ReturnType<typeof rpcClient>>;
 
-/** The replay agent's "Tool call" model calls the server tool a message names, as the conversation. */
+/**
+ * The replay agent's "Tool call" model does what a message directs, as the conversation: it calls
+ * the server tool the message names, or answers in the words the message gives.
+ */
 export const TOOL_CALL = { instanceId: ProviderInstanceId.make("devReplay"), model: "tool-call" };
 
-/** Has the replay agent of a conversation call a server tool with these arguments. */
-export function callTool(client: Client, threadId: ThreadId, tool: string, args: object) {
-  const text = `call ${tool} ${JSON.stringify(args)}`;
-  return Effect.gen(function* () {
-    yield* client["orchestration.dispatchCommand"]({
-      type: "message.dispatch",
-      commandId: CommandId.make(yield* uuid),
-      createdBy: "user",
-      creationSource: "web",
-      messageId: MessageId.make(yield* uuid),
-      threadId,
-      text,
-      attachments: [],
-      modelSelection: TOOL_CALL,
-      dispatchMode: { type: "start_immediately" },
-    });
+const direct = Effect.fn("researchScenario.direct")(function* (
+  client: Client,
+  threadId: ThreadId,
+  text: string,
+) {
+  yield* client["orchestration.dispatchCommand"]({
+    type: "message.dispatch",
+    commandId: CommandId.make(yield* uuid),
+    createdBy: "user",
+    creationSource: "web",
+    messageId: MessageId.make(yield* uuid),
+    threadId,
+    text,
+    attachments: [],
+    modelSelection: TOOL_CALL,
+    dispatchMode: { type: "start_immediately" },
   });
-}
+});
+
+/** Has the replay agent of a conversation call a server tool with these arguments. */
+export const callTool = (client: Client, threadId: ThreadId, tool: string, args: object) =>
+  direct(client, threadId, `call ${tool} ${JSON.stringify(args)}`);
+
+/** Has the replay agent of a conversation answer in exactly these words. */
+export const answerWith = (client: Client, threadId: ThreadId, words: string) =>
+  direct(client, threadId, `say ${JSON.stringify(words)}`);
 
 /** Waits until the replay agent lists `model`; its models appear once it has been probed. */
 export const replayModelListed = (client: Client, model: string) =>

@@ -76,7 +76,8 @@ export const SCENARIOS = [
   { id: "bench-stream", name: "Long stream", file: "./dev-replay/bench_stream_transcript.ndjson" },
 ] as const;
 
-// No recording: each prompt names one of the server's own tools, and the agent calls it for real.
+// No recording: each prompt names one of the server's own tools, and the agent calls it for real,
+// or gives the words of the answer.
 const TOOL_CALL = { id: "tool-call", name: "Tool call" } as const;
 const MODELS = [...SCENARIOS, TOOL_CALL];
 
@@ -171,17 +172,22 @@ function materialize(
   );
 }
 
-/** The server tool a prompt asks for: `call <tool> <JSON arguments>` on a line of its own. */
-export function parseToolCall(prompt: unknown) {
+/**
+ * What a prompt asks of the "Tool call" model, on a line of its own: `call <tool> <JSON arguments>`
+ * for one of the server's tools, or `say <JSON string>` for an answer in exactly those words.
+ */
+export function parseDirection(prompt: unknown) {
   const text = (Array.isArray(prompt) ? prompt : [])
     .map((block: { type?: unknown; text?: unknown }) =>
       block?.type === "text" && typeof block.text === "string" ? block.text : "",
     )
     .join("\n");
-  const request = [...text.matchAll(/^call ([\w.-]+) (\{.*\})\s*$/gm)].at(-1);
+  const request = [...text.matchAll(/^(?:call ([\w.-]+) (\{.*\})|say (".*"))\s*$/gm)].at(-1);
   if (request === undefined) return undefined;
   try {
-    return { tool: request[1]!, args: JSON.parse(request[2]!) as Record<string, unknown> };
+    return request[3] === undefined
+      ? { tool: request[1]!, args: JSON.parse(request[2]!) as Record<string, unknown> }
+      : { say: JSON.parse(request[3]) as string };
   } catch {
     return undefined;
   }
@@ -403,9 +409,11 @@ function runAgent(): void {
       send({ method: "session/update", params: { sessionId, update: body } });
     const say = (text: string) =>
       update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
-    const request = parseToolCall(prompt);
+    const request = parseDirection(prompt);
     const server = sessions.get(sessionId)!.tools;
-    if (request === undefined) return say("Write: call <tool> <JSON arguments>");
+    if (request === undefined)
+      return say("Write: call <tool> <JSON arguments>, or: say <JSON string>");
+    if ("say" in request) return say(request.say);
     if (server === undefined) return say("This session has no server tools.");
     const toolCallId = NodeCrypto.randomUUID();
     update({

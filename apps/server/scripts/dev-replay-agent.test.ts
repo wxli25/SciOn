@@ -7,7 +7,7 @@ import * as NodeURL from "node:url";
 
 import { describe, expect, it } from "@effect/vitest";
 
-import { parseReplayTurns, parseToolCall, SCENARIOS, streamChunks } from "./dev-replay-agent.ts";
+import { parseDirection, parseReplayTurns, SCENARIOS, streamChunks } from "./dev-replay-agent.ts";
 
 interface AgentMessage {
   readonly id?: number;
@@ -190,14 +190,19 @@ describe("dev replay agent", () => {
     expect(turns[0]!.frames).toHaveLength(1);
   });
 
-  it("reads the tool call a prompt asks for from its last such line", () => {
+  it("reads what a prompt asks for from its last such line", () => {
     const prompt = (text: string) => [{ type: "resource" }, { type: "text", text }];
     expect(
-      parseToolCall(prompt('Background\ncall first {}\ncall save_table {"title":"A b"}\n')),
+      parseDirection(prompt('Background\ncall first {}\ncall save_table {"title":"A b"}\n')),
     ).toEqual({ tool: "save_table", args: { title: "A b" } });
-    expect(parseToolCall(prompt("Please call save_table {}"))).toBeUndefined();
-    expect(parseToolCall(prompt("call save_table {broken}"))).toBeUndefined();
-    expect(parseToolCall(undefined)).toBeUndefined();
+    expect(parseDirection(prompt("Please call save_table {}"))).toBeUndefined();
+    expect(parseDirection(prompt("call save_table {broken}"))).toBeUndefined();
+    expect(parseDirection(undefined)).toBeUndefined();
+    // An answer is given as a JSON string, so it can span lines and hold any link.
+    expect(
+      parseDirection(prompt('call first {}\nsay "Saved [a b](<D:/x y/a b.md>)\\nDone."')),
+    ).toEqual({ say: "Saved [a b](<D:/x y/a b.md>)\nDone." });
+    expect(parseDirection(prompt("say hello"))).toBeUndefined();
   });
 
   it("calls the server tool a prompt names as the session's thread and reports the answer", async () => {
@@ -274,6 +279,7 @@ describe("dev replay agent", () => {
         prompt('call save_table {"title":"A b"}'),
         prompt("call refuse {}"),
         prompt("no call here"),
+        prompt('say "Saved [notes](outputs/notes.md)."'),
       ]);
       expect(calls.map((call) => call.method)).toEqual([
         "initialize",
@@ -314,7 +320,8 @@ describe("dev replay agent", () => {
       ).toEqual([
         "save_table answered:\n\nran save_table",
         "refuse refused:\n\nran refuse",
-        "Write: call <tool> <JSON arguments>",
+        "Write: call <tool> <JSON arguments>, or: say <JSON string>",
+        "Saved [notes](outputs/notes.md).",
       ]);
     } finally {
       server.close();
