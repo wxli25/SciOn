@@ -216,7 +216,10 @@ async function readBrand(main: Page) {
   const home = await main.locator("body").innerText();
   expect(title.includes("SciOn") && !title.includes(UPSTREAM), `The window is titled "${title}".`);
   expect(!home.includes(UPSTREAM), `The first screen names ${UPSTREAM}: ${home}`);
-  await main.evaluate(() => window.history.pushState({}, "", "/settings/about"));
+  // The desktop window keeps its route in the address's hash.
+  await main.evaluate(() => {
+    window.location.hash = "#/settings/about";
+  });
   await main.getByText(ATTRIBUTION).waitFor({ timeout: STEP_TIMEOUT_MS });
   const about = await main.locator("body").innerText();
   await main.screenshot({ path: NodePath.join(artifactsDir, "about.png") });
@@ -229,6 +232,25 @@ async function readBrand(main: Page) {
   await main.evaluate(() => window.history.back());
   await main.getByRole("button", { name: "Add subject", exact: true }).first().waitFor();
   return { title, about };
+}
+
+/**
+ * Opens a subject's main conversation from the sidebar. Just after launch the window is still
+ * settling on its first view and drops an open that this overtakes, so the row is pressed again
+ * until the address is a saved conversation's.
+ */
+async function openSubject(main: Page, name: RegExp) {
+  const conversation = /#\/(?!draft\/|settings\/)[^/]+\/[^/]+/;
+  for (let waited = 0; waited < STEP_TIMEOUT_MS; waited += 2_000) {
+    await main.getByRole("button", { name }).first().click();
+    try {
+      await main.waitForURL(conversation, { timeout: 2_000 });
+      return;
+    } catch {
+      // Still on the view the window opened with.
+    }
+  }
+  throw new Error(`The subject's main conversation did not open; the window is at ${main.url()}.`);
 }
 
 function expect(condition: unknown, message: string): asserts condition {
@@ -404,14 +426,14 @@ try {
   step = "quitting and reopening in Chinese";
   await quit(desk);
   desk = undefined;
-  const settings = JSON.parse(NodeFS.readFileSync(settingsFile, "utf8"));
+  // The window writes this file on the first changed setting, so a fresh home may not have it yet.
+  const settings = NodeFS.existsSync(settingsFile)
+    ? JSON.parse(NodeFS.readFileSync(settingsFile, "utf8"))
+    : {};
   NodeFS.writeFileSync(settingsFile, JSON.stringify({ ...settings, language: "zh" }));
   desk = await launch();
   main = await mainWindow(desk);
-  await main
-    .getByRole("button", { name: /^Drift study/ })
-    .first()
-    .click();
+  await openSubject(main, /^Drift study/);
   await main.getByRole("button", { name: CHINESE.togglePanel }).waitFor();
   expect(
     !(await main.locator("body").innerText()).includes(UPSTREAM),
