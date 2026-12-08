@@ -3,22 +3,27 @@
 // the built-in browser on a fixed page, the pick, the draft's chip and its details. With --send it
 // also sends the pick to the default agent, then quits, reopens in Chinese and reads the sent pick
 // back. The built-in browser exists only in the desktop app, so the web scenarios cannot cover it.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
-import * as NodeNet from "node:net";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import type { Page } from "playwright-core";
+import {
+  deskHome,
+  expect,
+  guestAt,
+  mainWindow,
+  quit,
+  STEP_TIMEOUT_MS,
+  type Desk,
+} from "./lib/desktop-window.ts";
 
 const PAGE_TITLE = "Drift recalibration notes";
 const SENTENCE = "Signal drift fell by 37 percent after weekly recalibration.";
 const OTHER_SENTENCE = "每周重新校准后，对照组的漂移没有变化。";
 // A chip shows its comment as the label up to 48 characters, so both stay under that.
 const QUESTION = "Quote this passage and give its page address.";
-const STEP_TIMEOUT_MS = 60_000;
 const TURN_TIMEOUT_MS = 300_000;
 
 const { values } = NodeUtil.parseArgs({
@@ -39,14 +44,8 @@ const executable = NodePath.resolve(values.executable);
 const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "desktop-annotation-check");
 NodeFS.mkdirSync(artifactsDir, { recursive: true });
 
-// Everything the app writes stays in here; the user's own SciOn data and login are not touched.
-const profile = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "scion-annotation-"));
-const home = NodePath.join(profile, "home");
-const settingsFile = NodePath.join(home, "userdata/client-settings.json");
-NodeFS.mkdirSync(NodePath.join(home, "userdata"), { recursive: true });
-// A fresh home's first launch installs the app's command and adds a folder to the user's PATH.
-// This marker says that launch already happened, so a check never edits the user's environment.
-NodeFS.writeFileSync(NodePath.join(home, "userdata/cli-command-first-launch"), "");
+const scratch = deskHome({ executable, show: values.show, prefix: "scion-annotation-" });
+const { home } = scratch;
 
 const site = NodeHttp.createServer((_request, response) => {
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
@@ -61,146 +60,6 @@ await new Promise<void>((done) => site.listen(0, "127.0.0.1", done));
 const address = site.address();
 if (address === null || typeof address === "string") throw new Error("The test page has no port.");
 const pageUrl = `http://127.0.0.1:${address.port}/notes.html`;
-
-const INHERITED = /^(T3CODE_|SCION_|CLAUDE|MCP_|CODEX_|ELECTRON_)/;
-
-interface Desk {
-  /** Ends when the app does. */
-  readonly process: NodeChildProcess.ChildProcess;
-  /** The app's own process id, once known. */
-  readonly pid: () => number | undefined;
-  readonly browser: Browser;
-  readonly context: BrowserContext;
-}
-
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const probe = NodeNet.createServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const bound = probe.address();
-      probe.close(() =>
-        bound !== null && typeof bound !== "string"
-          ? resolve(bound.port)
-          : reject(new Error("No free port.")),
-      );
-    });
-  });
-
-/**
- * Starts the app and attaches to its window through Chromium's DevTools port, as
- * smoke-desktop-app.ts does. On Windows the app runs on a desktop of its own: a window on the
- * user's desktop takes their keyboard, and their next key or click would land in the check.
- */
-async function launch(): Promise<Desk> {
-  const port = await freePort();
-  const options = {
-    cwd: profile,
-    env: {
-      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !INHERITED.test(key))),
-      SCION_HOME: home,
-      // The window's own profile; the Windows user folder stays real so agents stay signed in.
-      APPDATA: NodePath.join(profile, "appdata"),
-      LOCALAPPDATA: NodePath.join(profile, "localappdata"),
-      XDG_CONFIG_HOME: NodePath.join(profile, ".config"),
-      T3CODE_TELEMETRY_ENABLED: "false",
-      T3CODE_DISABLE_AUTO_UPDATE: "true",
-    },
-  };
-  let pid: number | undefined;
-  let app: NodeChildProcess.ChildProcess;
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone Node tooling has no Effect runtime.
-  if (process.platform === "win32" && !values.show) {
-    app = NodeChildProcess.spawn(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        NodePath.join(import.meta.dirname, "lib/hidden-desktop.ps1"),
-        "-Desktop",
-        `scion-check-${process.pid}`,
-        "-CommandLine",
-        `"${executable}" --remote-debugging-port=${port}`,
-        "-Cwd",
-        profile,
-      ],
-      { ...options, stdio: ["ignore", "pipe", "inherit"] },
-    );
-    app.stdout?.on("data", (chunk: Buffer) => {
-      const started = /pid (\d+)/.exec(chunk.toString());
-      if (started?.[1]) pid = Number(started[1]);
-    });
-  } else {
-    app = NodeChildProcess.spawn(executable, [`--remote-debugging-port=${port}`], {
-      ...options,
-      stdio: "ignore",
-    });
-    pid = app.pid;
-  }
-  for (let waited = 0; waited < STEP_TIMEOUT_MS; waited += 500) {
-    if (app.exitCode !== null) throw new Error(`The app exited (code ${app.exitCode}) at once.`);
-    const browser = await chromium
-      .connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 2_000 })
-      .catch(() => undefined);
-    const context = browser?.contexts()[0];
-    if (browser && context) return { process: app, pid: () => pid, browser, context };
-    await browser?.close().catch(() => {});
-    await NodeTimersPromises.setTimeout(500);
-  }
-  throw new Error(`DevTools did not open within ${STEP_TIMEOUT_MS}ms.`);
-}
-
-/** Asks the app to quit as its user would, so it saves what it has; kills it only if it stays. */
-async function quit(desk: Desk) {
-  const exited = new Promise((resolve) =>
-    desk.process.exitCode === null ? desk.process.once("exit", resolve) : resolve(undefined),
-  );
-  const session = await desk.browser.newBrowserCDPSession().catch(() => undefined);
-  // The answer never comes: the app closes the connection as it quits.
-  void session?.send("Browser.close").catch(() => {});
-  await Promise.race([exited, NodeTimersPromises.setTimeout(10_000, undefined, { ref: false })]);
-  await desk.browser.close().catch(() => {});
-  const pid = desk.pid();
-  if (desk.process.exitCode !== null || pid === undefined) return;
-  try {
-    process.kill(pid);
-  } catch {
-    // It quit between the look and the kill.
-  }
-  await Promise.race([exited, NodeTimersPromises.setTimeout(5_000, undefined, { ref: false })]);
-}
-
-/** The page of the built-in browser showing `url`, once it has opened. */
-async function guestAt(desk: Desk, url: string): Promise<Page> {
-  for (let waited = 0; waited < STEP_TIMEOUT_MS; waited += 250) {
-    const found = desk.context.pages().find((page) => !page.isClosed() && page.url() === url);
-    if (found) return found;
-    await NodeTimersPromises.setTimeout(250);
-  }
-  throw new Error(`The built-in browser did not open ${url}.`);
-}
-
-/**
- * The main window, once its sidebar is up. A fresh home opens straight on it: nothing here gets
- * past a setup page, so one showing up fails the check.
- */
-async function mainWindow(desk: Desk): Promise<Page> {
-  for (let waited = 0; waited < STEP_TIMEOUT_MS; waited += 500) {
-    for (const page of desk.context.pages()) {
-      if (page.isClosed() || !page.url().startsWith("t3code://app/")) continue;
-      try {
-        if (await page.getByRole("button", { name: /^(Add subject|添加课题)$/ }).count())
-          return page;
-      } catch {
-        // The window closed between the listing and the look.
-      }
-    }
-    await NodeTimersPromises.setTimeout(500);
-  }
-  throw new Error("The main window did not open.");
-}
 
 const UPSTREAM = "T3 Code";
 const ATTRIBUTION = "SciOn is an unofficial derivative of T3 Code.";
@@ -304,10 +163,6 @@ async function openSubject(main: Page, name: RegExp) {
     }
   }
   throw new Error(`The subject's main conversation did not open; the window is at ${main.url()}.`);
-}
-
-function expect(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(message);
 }
 
 interface Words {
@@ -505,7 +360,7 @@ let step = "launching the app";
 let desk: Desk | undefined;
 let main: Page | undefined;
 try {
-  desk = await launch();
+  desk = await scratch.launch();
   step = "opening a fresh home on the workbench";
   main = await mainWindow(desk);
 
@@ -567,12 +422,8 @@ try {
   step = "quitting and reopening in Chinese";
   await quit(desk);
   desk = undefined;
-  // The window writes this file on the first changed setting, so a fresh home may not have it yet.
-  const settings = NodeFS.existsSync(settingsFile)
-    ? JSON.parse(NodeFS.readFileSync(settingsFile, "utf8"))
-    : {};
-  NodeFS.writeFileSync(settingsFile, JSON.stringify({ ...settings, language: "zh" }));
-  desk = await launch();
+  scratch.writeSettings({ language: "zh" });
+  desk = await scratch.launch();
   main = await mainWindow(desk);
   await openSubject(main, /^Drift study/);
   await main.getByRole("button", { name: CHINESE.togglePanel }).waitFor();
@@ -636,5 +487,5 @@ try {
   const logs = NodePath.join(home, "userdata/logs");
   if (process.exitCode && NodeFS.existsSync(logs))
     NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
-  NodeFS.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  scratch.remove();
 }
