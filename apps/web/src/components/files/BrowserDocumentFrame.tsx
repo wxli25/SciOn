@@ -17,6 +17,7 @@ import {
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
   htmlRenderResult,
+  readHtmlRenderCitationRequest,
   readHtmlRenderContentHeight,
   readHtmlRenderImageRequest,
   readHtmlRenderKeyDown,
@@ -46,6 +47,7 @@ import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePreview";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { shortcutConflictKey } from "~/keybindings";
+import { useOpenCitationLink } from "~/lib/openCitationLink";
 import { useOpenIssueLink } from "~/lib/openIssueLink";
 import { useOpenChangeRequestLink } from "~/lib/openPullRequestLink";
 import { readLocalApi } from "~/localApi";
@@ -309,6 +311,8 @@ export function HtmlRenderDocument(props: {
   readonly containScroll?: boolean | undefined;
   /** Reports fullscreen changes so virtualized rows can stay mounted. */
   readonly onFullscreenChange?: ((fullscreen: boolean) => void) | undefined;
+  /** Called when a link on the page opened a quoted source, which appears beside the chat. */
+  readonly onSourceOpened?: (() => void) | undefined;
 }) {
   const theme = useHtmlRenderTheme();
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -376,6 +380,7 @@ export function HtmlRenderDocument(props: {
   );
   const openChangeRequestLink = useOpenChangeRequestLink(props.threadRef);
   const openIssueLink = useOpenIssueLink(props.threadRef);
+  const openCitationLink = useOpenCitationLink();
   const openLink = useOpenLink(props.threadRef);
   const open = useEffectEvent((url: string, modifiers: { metaKey: boolean; ctrlKey: boolean }) => {
     if (modifiers.metaKey || modifiers.ctrlKey) {
@@ -415,6 +420,13 @@ export function HtmlRenderDocument(props: {
       return;
     }
     if (document.activeElement !== frame || navigator.userActivation?.isActive === false) return;
+    // A source under a value on a chart opens the paper at the quoted words, as it does in chat.
+    const citationRequest = readHtmlRenderCitationRequest(event.data);
+    if (citationRequest !== undefined) {
+      if (openCitationLink(citationRequest.url)) props.onSourceOpened?.();
+      frame.contentWindow?.postMessage(htmlRenderResult(citationRequest.id), "*");
+      return;
+    }
     const linkRequest = readHtmlRenderLinkRequest(event.data);
     if (linkRequest !== undefined) {
       open(linkRequest.url, linkRequest);

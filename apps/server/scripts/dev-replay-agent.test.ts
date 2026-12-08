@@ -18,6 +18,7 @@ interface AgentMessage {
       readonly toolCallId?: string;
       readonly status?: string;
       readonly rawInput?: { readonly path?: string };
+      readonly rawOutput?: unknown;
       readonly content?: { readonly text?: string };
     };
   };
@@ -296,6 +297,16 @@ describe("dev replay agent", () => {
           update.sessionUpdate === "tool_call_update" ? [update.status] : [],
         ),
       ).toEqual(["completed", "failed"]);
+      // Reported as a call to the server's tools, with the result the server gave.
+      expect(updates.find((update) => update.sessionUpdate === "tool_call")).toMatchObject({
+        _meta: { is_mcp_tool_call: true },
+        rawInput: { server: "t3-code", tool: "save_table", arguments: { title: "A b" } },
+      });
+      expect(
+        updates.find((update) => update.sessionUpdate === "tool_call_update")?.rawOutput,
+      ).toEqual({
+        result: { isError: false, content: [{ type: "text", text: "ran save_table" }] },
+      });
       expect(
         updates.flatMap((update) =>
           update.sessionUpdate === "agent_message_chunk" ? [update.content?.text] : [],

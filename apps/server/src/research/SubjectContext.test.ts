@@ -50,6 +50,9 @@ it("keeps every context entry inside the size an agent receives whole", () => {
   const [subject, materials, memory] = entries.map((entry) => entry.text);
   assert.include(subject, "Subject: 视觉语言模型的指代消解");
   assert.include(subject, "(The description continues in subject.md.)");
+  // How to compare papers and draw the result stays in front of the description, however long.
+  assert.include(subject, "research_save_comparison");
+  assert.include(subject, "html_render");
   assert.notInclude(subject, "\uFFFD");
   assert.include(materials, "Papers: 200. Saved notes: 0.");
   assert.include(

@@ -188,6 +188,7 @@ export function parseToolCall(prompt: unknown) {
 }
 
 interface ServerTools {
+  readonly name: string;
   readonly endpoint: string;
   readonly authorization: string;
 }
@@ -203,12 +204,16 @@ function serverTools(mcpServers: unknown): ServerTools | undefined {
     const endpoint = env.get("T3_ACP_MCP_ENDPOINT");
     const authorization = env.get("T3_ACP_MCP_AUTHORIZATION");
     if (typeof endpoint === "string" && typeof authorization === "string")
-      return { endpoint, authorization };
+      return {
+        name: typeof server?.name === "string" ? server.name : "t3-code",
+        endpoint,
+        authorization,
+      };
   }
   return undefined;
 }
 
-/** Calls one tool as the session's thread and returns the text it answered with. */
+/** Calls one tool as the session's thread and returns its result with the text it answered. */
 async function callServerTool(
   server: ServerTools,
   tool: string,
@@ -257,13 +262,15 @@ async function callServerTool(
       .filter((line) => line.startsWith("{"))
       .map((line) => JSON.parse(line) as JsonRpcMessage)
       .find((message) => message.id === 2);
-    if (answer?.error !== undefined) return { failed: true, text: JSON.stringify(answer.error) };
+    if (answer?.error !== undefined)
+      return { failed: true, text: JSON.stringify(answer.error), result: undefined };
     const result = answer?.result as
       | { isError?: boolean; content?: ReadonlyArray<{ type?: string; text?: string }> }
       | undefined;
     return {
       failed: result?.isError === true,
       text: (result?.content ?? []).map((part) => part.text ?? "").join("\n"),
+      result,
     };
   } finally {
     if (mcpSession !== null)
@@ -407,10 +414,13 @@ function runAgent(): void {
       title: request.tool,
       kind: "other",
       status: "in_progress",
-      rawInput: request.args,
+      // Reported the way agents report a call to an MCP server, so the conversation treats the
+      // result as that tool's: a page from html_render is shown, not only named.
+      _meta: { is_mcp_tool_call: true },
+      rawInput: { server: server.name, tool: request.tool, arguments: request.args },
     });
     const answer = await callServerTool(server, request.tool, request.args, signal).catch(
-      (error: Error) => ({ failed: true, text: error.message }),
+      (error: Error) => ({ failed: true, text: error.message, result: undefined }),
     );
     if (signal.aborted) return;
     update({
@@ -418,6 +428,7 @@ function runAgent(): void {
       toolCallId,
       status: answer.failed ? "failed" : "completed",
       content: [{ type: "content", content: { type: "text", text: answer.text } }],
+      ...(answer.result === undefined ? {} : { rawOutput: { result: answer.result } }),
     });
     say(`${request.tool} ${answer.failed ? "refused" : "answered"}:\n\n${answer.text}`);
   };

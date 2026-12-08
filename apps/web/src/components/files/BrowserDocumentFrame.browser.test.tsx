@@ -17,7 +17,9 @@ const links = vi.hoisted(() => ({
   openLink: vi.fn(async () => undefined),
   openChangeRequestLink: vi.fn(() => false),
   openIssueLink: vi.fn(() => true),
+  openCitationLink: vi.fn(() => true),
 }));
+vi.mock("~/lib/openCitationLink", () => ({ useOpenCitationLink: () => links.openCitationLink }));
 vi.mock("~/browser/useOpenLink", () => ({ useOpenLink: () => links.openLink }));
 vi.mock("~/lib/openPullRequestLink", () => ({
   useOpenChangeRequestLink: () => links.openChangeRequestLink,
@@ -97,6 +99,29 @@ describe("HtmlRenderDocument", () => {
       issueUrl,
       threadRef.environmentId,
     );
+  });
+
+  it("opens the source a chart names under a value, and never as a web link", async () => {
+    // Written as an agent writes it into a page: the "." id and the "+" must arrive unchanged.
+    const source =
+      "t3-citation://v1/local/thread/paper/project/./2?text=Signal+drift&start=4&end=16&prefix=&suffix=&title=Control+run.pdf";
+    links.openLink.mockClear();
+    const html = injectHtmlRenderBootstrap(
+      `<!doctype html><html><body><a href="${source.replaceAll("&", "&amp;")}">Control run.pdf · p. 2</a></body></html>`,
+    );
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    const onSourceOpened = vi.fn();
+    await using screen = await render(
+      <HtmlRenderDocument src={src} title="Chart" onSourceOpened={onSourceOpened} />,
+    );
+
+    await page.frameLocator(screen.getByTitle("Chart")).getByRole("link").click();
+
+    await vi.waitFor(() => expect(links.openCitationLink).toHaveBeenCalledWith(source));
+    expect(links.openLink).not.toHaveBeenCalled();
+    // A full screen view closes on this, since the source opens beside the chat.
+    expect(onSourceOpened).toHaveBeenCalledTimes(1);
   });
 });
 

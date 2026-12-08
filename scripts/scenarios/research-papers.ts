@@ -1,11 +1,34 @@
 /// <reference lib="dom" />
 // Steps shared by the scenarios that read the research fixture PDF.
+import { CommandId, MessageId, ProviderInstanceId, type ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import type { rpcClient, test } from "./t3.ts";
+import { type rpcClient, type test, uuid } from "./t3.ts";
 
 type ScenarioBrowser = Parameters<Parameters<typeof test>[2]>[0]["browser"];
 type Client = Effect.Success<ReturnType<typeof rpcClient>>;
+
+/** The replay agent's "Tool call" model calls the server tool a message names, as the conversation. */
+export const TOOL_CALL = { instanceId: ProviderInstanceId.make("devReplay"), model: "tool-call" };
+
+/** Has the replay agent of a conversation call a server tool with these arguments. */
+export function callTool(client: Client, threadId: ThreadId, tool: string, args: object) {
+  const text = `call ${tool} ${JSON.stringify(args)}`;
+  return Effect.gen(function* () {
+    yield* client["orchestration.dispatchCommand"]({
+      type: "message.dispatch",
+      commandId: CommandId.make(yield* uuid),
+      createdBy: "user",
+      creationSource: "web",
+      messageId: MessageId.make(yield* uuid),
+      threadId,
+      text,
+      attachments: [],
+      modelSelection: TOOL_CALL,
+      dispatchMode: { type: "start_immediately" },
+    });
+  });
+}
 
 /** Waits until the replay agent lists `model`; its models appear once it has been probed. */
 export const replayModelListed = (client: Client, model: string) =>

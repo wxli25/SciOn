@@ -4,6 +4,7 @@ import {
   htmlRenderFileName,
   htmlRenderFrameHeight,
   injectHtmlRenderBootstrap,
+  readHtmlRenderCitationRequest,
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
   htmlRenderTheme,
@@ -182,6 +183,25 @@ describe("readHtmlRenderLinkRequest", () => {
     expect(
       readHtmlRenderLinkRequest({ type: "t3-html-render-link", url: "https://example.com" }),
     ).toBeUndefined();
+  });
+
+  it("keeps links to quoted sources apart from web links", () => {
+    const link = (url: string) => ({
+      jsonrpc: "2.0",
+      id: "t3-link-1",
+      method: "ui/open-link",
+      params: { url },
+    });
+    const source = "t3-citation://v1/environment/thread/paper/project/paper/2?text=Drift&start=4";
+    expect(readHtmlRenderCitationRequest(link(source))).toEqual({
+      id: "t3-link-1",
+      url: source,
+      metaKey: false,
+      ctrlKey: false,
+    });
+    expect(readHtmlRenderLinkRequest(link(source))).toBeUndefined();
+    expect(readHtmlRenderCitationRequest(link("https://example.com/a"))).toBeUndefined();
+    expect(readHtmlRenderCitationRequest(link("t3-citation://v2/thread"))).toBeUndefined();
   });
 });
 

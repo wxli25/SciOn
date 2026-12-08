@@ -68,6 +68,8 @@ export function HtmlRenderDialog(props: {
                   threadRef={props.threadRef}
                   className="block size-full"
                   onContentHeight={setContentHeight}
+                  // The source opens beside the chat, which this dialog covers.
+                  onSourceOpened={props.onClose}
                 />
               </div>
             </div>

@@ -4,15 +4,12 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
-import { CommandId, MessageId, ProviderInstanceId } from "@t3tools/contracts";
 import { T3_HOME } from "../e2e.config.ts";
-import { replayModelListed } from "./research-papers.ts";
-import { rpcClient, runPromise, test, uuid, WEB } from "./t3.ts";
+import { callTool, replayModelListed, TOOL_CALL } from "./research-papers.ts";
+import { rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 type Client = Effect.Success<ReturnType<typeof rpcClient>>;
 
-// The replay agent's "Tool call" model calls the server tool a message names, as the conversation.
-const REPLAY = { instanceId: ProviderInstanceId.make("devReplay"), model: "tool-call" };
 const fixture = (name: string) =>
   NodeFSP.readFile(
     new URL(`../../apps/server/test/fixtures/research/${name}`, import.meta.url),
@@ -45,9 +42,9 @@ for (const language of ["en", "zh"] as const)
           return call((client) => client["research.import"]({ projectId, title: title!, data }));
         }),
       );
-      await call((client) => replayModelListed(client, REPLAY.model));
+      await call((client) => replayModelListed(client, TOOL_CALL.model));
       const thread = await call((client) =>
-        client["projects.openSubject"]({ projectId, preferredModel: REPLAY }),
+        client["projects.openSubject"]({ projectId, preferredModel: TOOL_CALL }),
       );
       const { root } = await call((client) => client["research.background"]({ projectId }));
 
@@ -74,25 +71,8 @@ for (const language of ["en", "zh"] as const)
           },
         ],
       });
-      const ask = (comparison: object) => {
-        const text = "call research_save_comparison " + JSON.stringify(comparison);
-        return call((client) =>
-          Effect.gen(function* () {
-            yield* client["orchestration.dispatchCommand"]({
-              type: "message.dispatch",
-              commandId: CommandId.make(yield* uuid),
-              createdBy: "user",
-              creationSource: "web",
-              messageId: MessageId.make(yield* uuid),
-              threadId: thread.threadId,
-              text,
-              attachments: [],
-              modelSelection: REPLAY,
-              dispatchMode: { type: "start_immediately" },
-            });
-          }),
-        );
-      };
+      const ask = (comparison: object) =>
+        call((client) => callTool(client, thread.threadId, "research_save_comparison", comparison));
       const saved = () =>
         NodeFSP.readFile(file, "utf8").then(
           (text) => text,
