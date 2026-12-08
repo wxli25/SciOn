@@ -10,7 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { useGT } from "gt-react";
 import { useQuietThreadShell } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
-import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
+import { useEnvironmentQuery } from "../../state/query";
+import { formatResearchError, researchErrorText } from "./researchErrors";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
@@ -67,7 +68,7 @@ export function MemoryPanel({
       if (result._tag === "Success") {
         setSaved({ at: background.dataUpdatedAt, value: apply(result.value, loaded) });
         done();
-      } else setError(formatEnvironmentQueryError(result.cause));
+      } else setError(formatResearchError(result.cause));
       // After a refused save too: it reloads what the refusal was about and keeps the draft.
       refresh();
     } finally {
@@ -124,7 +125,9 @@ export function MemoryPanel({
       aria-label={gt("Memory", { $context: "research subject memory" })}
       className="flex min-h-0 flex-1 flex-col gap-6 overflow-auto p-4 text-sm"
     >
-      {(error || background.error) && <p role="alert">{error || background.error}</p>}
+      {(error || background.error) && (
+        <p role="alert">{error || researchErrorText(background.error ?? "")}</p>
+      )}
       {loaded && (
         <>
           <div className="space-y-2">

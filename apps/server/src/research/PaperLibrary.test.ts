@@ -3,7 +3,13 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { expect, it } from "vite-plus/test";
-import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ResearchErrorText,
+  ThreadId,
+} from "@t3tools/contracts";
 import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
 import { paperExplanationContext } from "./PaperExplanation.ts";
 import { paperLibrary } from "./PaperLibrary.ts";
@@ -161,6 +167,22 @@ it("keeps a sentence from an answer with the cited passages that match their PDF
     );
     await expect(lib.saveAnswer(root, { ...answer, end: 4 }, [], "")).rejects.toThrow(
       "Select text",
+    );
+  } finally {
+    await NodeFSP.rm(temp, { recursive: true, force: true });
+  }
+});
+
+it("tells a file that is not a PDF from a PDF it cannot read", async () => {
+  const temp = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "scion-research-"));
+  try {
+    const lib = paperLibrary(NodePath.join(temp, "app"));
+    const encode = (text: string) => Buffer.from(text).toString("base64");
+    await expect(lib.import(temp, "Notes.pdf", encode("not a PDF"))).rejects.toThrow(
+      ResearchErrorText.notPdf,
+    );
+    await expect(lib.import(temp, "Broken.pdf", encode("%PDF-1.7\nbroken"))).rejects.toThrow(
+      ResearchErrorText.pdfUnreadable,
     );
   } finally {
     await NodeFSP.rm(temp, { recursive: true, force: true });

@@ -74,17 +74,17 @@ test(
     const openFolder = screen.getByTestId("sidebar-project-folder");
     await expect(openFolder).toContainText("No subject", { timeout: 60_000 });
     await screen.getByLabel("Language", { exact: true }).tap();
-    await screen.getByText("日本語", { exact: true }).tap();
-    await screen.getByLabel("言語", { exact: true }).waitFor();
+    await screen.getByText("中文（简体）", { exact: true }).tap();
+    await screen.getByLabel("语言", { exact: true }).waitFor();
     // Settings leaves the sidebar mounted. Keep this failure through the capture after reopening.
-    await expect.soft(openFolder).toContainText("プロジェクトなし");
+    await expect.soft(openFolder).toContainText("未选课题");
 
     await t3.open(thread);
     const folder = screen.getByTestId("sidebar-project-folder");
-    await folder.getByText(/^(?:No subject|プロジェクトなし)$/, { exact: true }).waitFor({
+    await folder.getByText(/^(?:No subject|未选课题)$/, { exact: true }).waitFor({
       timeout: 60_000,
     });
-    await app.screenshot("scratch-folder-in-japanese");
-    await expect(folder).toContainText("プロジェクトなし");
+    await app.screenshot("scratch-folder-in-chinese");
+    await expect(folder).toContainText("未选课题");
   },
 );

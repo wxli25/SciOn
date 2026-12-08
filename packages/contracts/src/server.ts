@@ -786,6 +786,10 @@ export const ServerConfig = Schema.Struct({
   secretRequestReferences: Schema.optionalKey(Schema.Boolean),
   scratchWorkspaceRoot: Schema.optionalKey(TrimmedNonEmptyString),
   newProjectsRoot: Schema.optionalKey(TrimmedNonEmptyString),
+  /** SciOn's own folders: the shared PDF library, and the app data that holds conversations and memory. */
+  researchFolders: Schema.optionalKey(
+    Schema.Struct({ paperLibrary: TrimmedNonEmptyString, appData: TrimmedNonEmptyString }),
+  ),
   /**
    * The latest stall long enough to notice, sent only for a few minutes after
    * it. A client that reconnects reads it to say why the host stopped

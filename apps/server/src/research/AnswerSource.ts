@@ -6,6 +6,7 @@ import {
   type ProjectId,
   type ProviderDriverKind,
   type ThreadId,
+  ResearchErrorText,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -46,13 +47,14 @@ export const answerSource = (
       WHERE m.thread_id = ${threadId} AND m.message_id = ${messageId}
     `.pipe(
       Effect.mapError(
-        (cause) => new AnswerSourceError({ message: "Could not read the conversation.", cause }),
+        (cause) =>
+          new AnswerSourceError({ message: ResearchErrorText.conversationUnreadable, cause }),
       ),
     );
     const row = rows[0];
     if (!row || row.projectId !== projectId || row.role !== "assistant")
       return yield* new AnswerSourceError({
-        message: "This answer is no longer in the subject's conversation.",
+        message: ResearchErrorText.answerGone,
       });
     // Both names end up in the note; one that outgrows the note's format is shortened, not refused.
     const model = typeof row.model === "string" ? row.model.slice(0, ANSWER_WRITER_MAX_LENGTH) : "";

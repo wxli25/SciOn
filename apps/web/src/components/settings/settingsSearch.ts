@@ -21,6 +21,7 @@ import type { ResolvedSettingsScope } from "./settingsScope";
 export type SettingsPath =
   | "/settings/projects"
   | "/settings/general"
+  | "/settings/research"
   | "/settings/diagnostics"
   | "/settings/voice"
   | "/settings/appearance"
@@ -76,6 +77,8 @@ export interface SettingsSearchItem {
   readonly agentFeedbackOnly?: boolean;
   /** A row about T3's own services; SciOn leaves these out. */
   readonly upstreamOnly?: boolean;
+  /** A row about code repositories, shown only along with source control. */
+  readonly sourceControlOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
@@ -103,6 +106,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Subjects"),
   "/settings/general": msg("General"),
+  "/settings/research": msg("Research"),
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
   "/settings/diffs": msg("Diffs & pull requests"),
@@ -147,6 +151,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     headingHidden: true,
     paths: [
       "/settings/general",
+      "/settings/research",
       "/settings/appearance",
       "/settings/chat",
       "/settings/diffs",
@@ -831,8 +836,29 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "research-output-language",
     title: msg("Research output language"),
-    to: "/settings/general",
+    to: "/settings/research",
     searchTerms: [msg("Language")],
+  },
+  {
+    id: "research-new-subjects-folder",
+    title: msg("New subjects folder"),
+    to: "/settings/research",
+    environmentOnly: true,
+    searchTerms: [msg("data directory folder location path create subject")],
+  },
+  {
+    id: "research-paper-library",
+    title: msg("Paper library"),
+    to: "/settings/research",
+    environmentOnly: true,
+    searchTerms: [msg("data directory folder location path PDF papers originals")],
+  },
+  {
+    id: "research-app-data",
+    title: msg("Conversations and memory"),
+    to: "/settings/research",
+    environmentOnly: true,
+    searchTerms: [msg("data directory folder location path database long-term memory")],
   },
   {
     id: "time-format",
@@ -978,6 +1004,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Clone into host folders"),
     to: "/settings/threads",
     scope: "environment-defaults",
+    sourceControlOnly: true,
     searchTerms: [msg("ghq clone destination host owner repository root layout")],
   },
   {
@@ -1614,6 +1641,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/diagnostics": "environment",
   "/settings/projects": "project",
   "/settings/general": null,
+  "/settings/research": null,
   "/settings/voice": null,
   "/settings/appearance": null,
   "/settings/chat": null,
@@ -1785,6 +1813,7 @@ export function settingsForThisPlatform(
     (item) =>
       (isElectron || item.desktopOnly !== true) &&
       (researchWorkbench.upstreamServices || item.upstreamOnly !== true) &&
+      (researchWorkbench.sourceControl || item.sourceControlOnly !== true) &&
       isSettingsPageListed(item.to) &&
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.macOnly || isMacPlatform(platform)) &&

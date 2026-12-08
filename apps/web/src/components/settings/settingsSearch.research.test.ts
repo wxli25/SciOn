@@ -11,6 +11,7 @@ it("lists no page for writing code or for reaching this computer from another", 
   expect(settingsNavGroups(true).map((group) => group.paths)).toEqual([
     [
       "/settings/general",
+      "/settings/research",
       "/settings/appearance",
       "/settings/chat",
       "/settings/keybindings",
@@ -46,4 +47,20 @@ it("finds no row on a page it leaves out", () => {
     ).not.toContain(item.id);
   }
   expect(searchSettings("theme").length).toBeGreaterThan(0);
+  expect(searchSettings("Clone into host folders").map((item) => item.id)).not.toContain(
+    "ghq-clone-layout",
+  );
+});
+
+it("finds the research folders and output language on the Research page", () => {
+  for (const [query, id] of [
+    ["paper library", "research-paper-library"],
+    ["new subjects folder", "research-new-subjects-folder"],
+    ["conversations and memory", "research-app-data"],
+    ["research output language", "research-output-language"],
+  ] as const) {
+    const [first] = searchSettings(query);
+    expect(first?.id, query).toBe(id);
+    expect(first?.to, query).toBe("/settings/research");
+  }
 });

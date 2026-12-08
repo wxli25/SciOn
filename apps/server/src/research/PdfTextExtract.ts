@@ -1,6 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off - A short-lived Node subprocess bounds PDF parsing time and memory.
 import * as NodeChildProcess from "node:child_process";
 
+import { ResearchErrorText } from "@t3tools/contracts";
+
 const extractor = `
 const { getDocument } = await import(process.argv[1]);
 const chunks = [];
@@ -55,12 +57,7 @@ export function extractPdf(bytes: Buffer, page = 0): Promise<{ pages: number; te
       else chunks.push(chunk);
     });
     child.on("close", (code) => {
-      if (code !== 0)
-        return reject(
-          new Error(
-            "Cannot read this PDF or page. Check for a damaged or password-protected document.",
-          ),
-        );
+      if (code !== 0) return reject(new Error(ResearchErrorText.pdfUnreadable));
       try {
         // PDF.js may log platform warnings before the result.
         const output = Buffer.concat(chunks).toString("utf8").trimEnd();
@@ -70,7 +67,7 @@ export function extractPdf(bytes: Buffer, page = 0): Promise<{ pages: number; te
           result.pages < 1 ||
           typeof result.text !== "string"
         )
-          throw new Error("Invalid PDF.");
+          throw new Error(ResearchErrorText.invalidPdf);
         resolve(result);
       } catch (error) {
         reject(error);

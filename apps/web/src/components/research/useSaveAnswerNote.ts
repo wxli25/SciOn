@@ -3,9 +3,9 @@ import { useGT } from "gt-react";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useQuietThreadShell } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
-import { formatEnvironmentQueryError } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { toastManager } from "../ui/toast";
+import { formatResearchError } from "./researchErrors";
 
 /** The server keeps at most this many paper passages with one answer note. */
 const EVIDENCE_LIMIT = 20;
@@ -46,7 +46,7 @@ export function useSaveAnswerNote(threadRef: ScopedThreadRef) {
       toastManager.add({
         type: "error",
         title: gt("Could not save the note"),
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatResearchError(result.cause),
       });
     }
     return result._tag === "Success";

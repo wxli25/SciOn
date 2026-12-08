@@ -1,4 +1,5 @@
 import type { ProjectId, ResearchMemoryEntry } from "@t3tools/contracts";
+import { ResearchErrorText } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -16,7 +17,7 @@ export class SubjectMemoryError extends Schema.TaggedError<SubjectMemoryError>()
  */
 export function subjectMemory(sql: SqlClient.SqlClient) {
   const failed = (cause: unknown) =>
-    new SubjectMemoryError({ message: "Could not access long-term memory.", cause });
+    new SubjectMemoryError({ message: ResearchErrorText.memoryUnavailable, cause });
   const list = (projectId: ProjectId) =>
     sql<ResearchMemoryEntry>`
       SELECT id, text FROM research_memory WHERE project_id = ${projectId} ORDER BY id
@@ -36,11 +37,11 @@ export function subjectMemory(sql: SqlClient.SqlClient) {
           const current = yield* list(projectId);
           if (id !== undefined && !current.some((entry) => entry.id === id))
             return yield* new SubjectMemoryError({
-              message: "This memory entry no longer exists.",
+              message: ResearchErrorText.memoryEntryGone,
             });
           if (text === "") {
             if (id === undefined)
-              return yield* new SubjectMemoryError({ message: "Write the entry before saving." });
+              return yield* new SubjectMemoryError({ message: ResearchErrorText.memoryEntryEmpty });
             yield* sql`DELETE FROM research_memory WHERE id = ${id} AND project_id = ${projectId}`;
             return current.filter((entry) => entry.id !== id);
           }
@@ -51,7 +52,7 @@ export function subjectMemory(sql: SqlClient.SqlClient) {
               : current.map((entry) => (entry.id === id ? { id, text } : entry));
           if (memoryParts(next).length > MEMORY_MAX_PARTS)
             return yield* new SubjectMemoryError({
-              message: "Long-term memory is full. Shorten or delete an entry first.",
+              message: ResearchErrorText.memoryFull,
             });
           if (id === undefined)
             yield* sql`INSERT INTO research_memory (project_id, text) VALUES (${projectId}, ${text})`;

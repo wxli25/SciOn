@@ -2186,8 +2186,9 @@ it("groups a truncated preview's byte count in the app language, not the browser
     });
   };
   try {
+    using _browser = germanBrowser();
     startI18n();
-    await setLanguage("de");
+    await setLanguage("zh");
     state.file = {
       relativePath: "flow.mmd",
       contents: "graph TD\n  A --> B\n",
@@ -2195,8 +2196,8 @@ it("groups a truncated preview's byte count in the app language, not the browser
       truncated: true,
     };
     await using screen = await render(<I18nProvider>{filePreview("flow.mmd")}</I18nProvider>);
-    const byteCount = () => /einer (\S+) Byte/.exec(screen.container.textContent ?? "")?.[1];
-    await vi.waitFor(() => expect(byteCount()).toBe("2.345.678"));
+    const byteCount = () => /此 (\S+) 字节/.exec(screen.container.textContent ?? "")?.[1];
+    await vi.waitFor(() => expect(byteCount()).toBe("2,345,678"));
   } finally {
     await setLanguage("en");
     __resetClientSettingsPersistenceForTests();
@@ -2320,3 +2321,61 @@ it("selects only notebook content on Cmd/Ctrl+A", async () => {
   await userEvent.keyboard(selectAllKey);
   expectNotebookOnlySelection();
 });
+
+/**
+ * Makes the browser German until disposed: `navigator.languages` and every Intl default become
+ * de-DE, which groups 1234 as "1.234" and dates as "25.11.2026". Chinese and English group as
+ * "1,234", so text in the browser's format cannot pass for the app language's.
+ */
+function germanBrowser(): Disposable {
+  const browserLocale = "de-DE";
+  const restores: Array<() => void> = [];
+  const replace = (target: object, key: string, value: unknown) => {
+    const original = Object.getOwnPropertyDescriptor(target, key);
+    Object.defineProperty(target, key, { value, configurable: true, writable: true });
+    restores.push(() => {
+      if (original) Object.defineProperty(target, key, original);
+      else Reflect.deleteProperty(target, key);
+    });
+  };
+  replace(navigator, "languages", Object.freeze([browserLocale]));
+  replace(navigator, "language", browserLocale);
+  for (const key of ["NumberFormat", "DateTimeFormat"] as const) {
+    type Options = Intl.NumberFormatOptions & Intl.DateTimeFormatOptions;
+    const Format: new (locales?: Intl.LocalesArgument, options?: Options) => object = Intl[key];
+    const create = (locales: Intl.LocalesArgument | undefined, options: Options | undefined) =>
+      new Format(locales ?? browserLocale, options);
+    replace(
+      Intl,
+      key,
+      new Proxy(Format, {
+        apply: (_target, _this, args) => create(args[0], args[1]),
+        construct: (_target, args) => create(args[0], args[1]),
+      }),
+    );
+  }
+  for (const [prototype, key] of [
+    [Number.prototype, "toLocaleString"],
+    [Date.prototype, "toLocaleString"],
+    [Date.prototype, "toLocaleDateString"],
+    [Date.prototype, "toLocaleTimeString"],
+  ] as const) {
+    const format = Reflect.get(prototype, key) as (
+      this: unknown,
+      locales?: Intl.LocalesArgument,
+      options?: object,
+    ) => string;
+    replace(
+      prototype,
+      key,
+      function (this: unknown, locales?: Intl.LocalesArgument, options?: object) {
+        return format.call(this, locales ?? browserLocale, options);
+      },
+    );
+  }
+  return {
+    [Symbol.dispose]() {
+      for (const restore of restores.reverse()) restore();
+    },
+  };
+}

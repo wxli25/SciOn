@@ -110,3 +110,37 @@ export const ResearchMemoryInput = Schema.Struct({
   id: Schema.optional(PositiveInt),
   text: Schema.String.check(Schema.isMaxLength(RESEARCH_MEMORY_MAX_LENGTH)),
 });
+
+/**
+ * What the research services say when a request from the window fails. The window shows each in
+ * its own language by this English text, so a service throws exactly these strings.
+ */
+export const ResearchErrorText = {
+  subjectNotFound: "Subject not found.",
+  materialsUnavailable: "Could not access subject materials.",
+  invalidPath: "Invalid research material path.",
+  descriptionFileTooLong: "subject.md is too long to edit here. Edit the file itself.",
+  descriptionChanged: "subject.md has changed since it was opened here. Save again to replace it.",
+  descriptionTooLong: "The subject description is too long to save here.",
+  unknownIndexVersion: "Unknown paper index version.",
+  paperNotLinked: "Paper is not linked to this subject.",
+  pdfChanged: "Original PDF has changed. Import the same PDF to restore it.",
+  pdfMissing: "Original PDF is missing. Import the same PDF to restore it.",
+  pageOutside: "Page is outside this PDF.",
+  passageMismatch: "The selected passage does not match the original PDF page.",
+  offsetOutside: "Offset is outside this PDF page.",
+  pdfTooLarge: "Select a PDF of 32 MiB or less.",
+  notPdf: "This file is not a PDF.",
+  answerSelectionEmpty: "Select text in the answer before saving.",
+  pdfUnreadable:
+    "Cannot read this PDF or page. Check for a damaged or password-protected document.",
+  invalidPdf: "Invalid PDF.",
+  passageOtherSubject: "The selected passage belongs to a different subject.",
+  memoryUnavailable: "Could not access long-term memory.",
+  memoryEntryGone: "This memory entry no longer exists.",
+  memoryEntryEmpty: "Write the entry before saving.",
+  memoryFull: "Long-term memory is full. Shorten or delete an entry first.",
+  conversationUnreadable: "Could not read the conversation.",
+  answerGone: "This answer is no longer in the subject's conversation.",
+} as const;
+export type ResearchErrorKey = keyof typeof ResearchErrorText;

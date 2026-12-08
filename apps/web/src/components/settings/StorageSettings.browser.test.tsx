@@ -178,9 +178,10 @@ const withSavedAge = (days: number) => {
 
 it.each([
   { locale: "en", one: "day", other: "days" },
-  { locale: "de", one: "Tag", other: "Tage" },
+  // Chinese has no plural forms, so every age takes the same unit.
+  { locale: "zh", one: "天", other: "天" },
 ])(
-  "labels retention ages of 1 and 8 as $one and $other in $locale",
+  "labels a retention age of 1 as $one and of 8 as $other in $locale",
   async ({ locale, one, other }) => {
     setup();
     setRetentionValues([1], [8]);

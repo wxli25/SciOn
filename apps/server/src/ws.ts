@@ -1,8 +1,10 @@
 import type { ProjectId } from "@t3tools/contracts";
+import { ResearchErrorText } from "@t3tools/contracts";
 import { answerSource } from "./research/AnswerSource.ts";
 import { subjectMemory } from "./research/MemoryService.ts";
 import {
   paperLibrary,
+  paperLibraryDirectory,
   readSubjectDescription,
   writeSubjectDescription,
 } from "./research/PaperLibrary.ts";
@@ -1629,7 +1631,7 @@ export const layerWsRpc = (
       const answerWriter = answerSource(sql, providerInstances);
       const materialError = (cause: unknown) =>
         new OrchestrationDispatchCommandError({
-          message: cause instanceof Error ? cause.message : "Could not access subject materials.",
+          message: cause instanceof Error ? cause.message : ResearchErrorText.materialsUnavailable,
           cause,
         });
       const researchOperation = <A>(projectId: ProjectId, perform: (root: string) => Promise<A>) =>
@@ -1638,7 +1640,9 @@ export const layerWsRpc = (
           Effect.flatMap((project) =>
             Option.isNone(project)
               ? Effect.fail(
-                  new OrchestrationDispatchCommandError({ message: "Subject not found." }),
+                  new OrchestrationDispatchCommandError({
+                    message: ResearchErrorText.subjectNotFound,
+                  }),
                 )
               : Effect.tryPromise({
                   try: () => perform(project.value.workspaceRoot),
@@ -2058,6 +2062,10 @@ export const layerWsRpc = (
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
           newProjectsRoot: managedFolders.namedProjectsRoot,
+          researchFolders: {
+            paperLibrary: paperLibraryDirectory(config.stateDir),
+            appData: config.stateDir,
+          },
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
         };

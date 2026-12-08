@@ -9,6 +9,7 @@ import {
   ResearchNote,
   type AnswerExcerpt,
   type PaperPassage,
+  ResearchErrorText,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { extractPdf } from "./PdfTextExtract.ts";
@@ -35,7 +36,7 @@ export async function safeEntry(file: string, directory = false) {
   try {
     const info = await NodeFSP.lstat(file);
     if (!(directory ? info.isDirectory() : info.isFile()))
-      throw new Error("Invalid research material path.");
+      throw new Error(ResearchErrorText.invalidPath);
   } catch (error) {
     if (!isMissing(error)) throw error;
   }
@@ -83,12 +84,12 @@ export function writeSubjectDescription(root: string, description: string, previ
       throw error;
     });
     if (info && info.size > DESCRIPTION_BYTES)
-      throw new Error("subject.md is too long to edit here. Edit the file itself.");
+      throw new Error(ResearchErrorText.descriptionFileTooLong);
     if ((await readSubjectDescription(root)) !== previous.trim())
-      throw new Error("subject.md has changed since it was opened here. Save again to replace it.");
+      throw new Error(ResearchErrorText.descriptionChanged);
     const text = description.trim();
     if (Buffer.byteLength(text) >= DESCRIPTION_BYTES)
-      throw new Error("The subject description is too long to save here.");
+      throw new Error(ResearchErrorText.descriptionTooLong);
     await atomicWrite(file, text ? text + "\n" : "");
     return text;
   });
@@ -110,7 +111,7 @@ async function links(root: string) {
   const raw = await readOptional(NodePath.join(directory, "papers.json"));
   if (raw === null) return [];
   const doc = JSON.parse(raw);
-  if (doc.version !== 1) throw new Error("Unknown paper index version.");
+  if (doc.version !== 1) throw new Error(ResearchErrorText.unknownIndexVersion);
   return decodePapers(doc.papers);
 }
 
@@ -138,12 +139,15 @@ async function notes(root: string) {
   return result;
 }
 
+/** The shared library that keeps one copy of each imported PDF for every subject. */
+export const paperLibraryDirectory = (stateDir: string) => NodePath.join(stateDir, "papers");
+
 export function paperLibrary(stateDir: string) {
-  const library = NodePath.join(stateDir, "papers");
+  const library = paperLibraryDirectory(stateDir);
   const original = (id: string) => NodePath.join(library, id + ".pdf");
   async function linkedPaper(root: string, id: string) {
     const found = (await links(root)).find((paper) => paper.id === id);
-    if (!found) throw new Error("Paper is not linked to this subject.");
+    if (!found) throw new Error(ResearchErrorText.paperNotLinked);
     return found;
   }
   async function readOriginal(id: string) {
@@ -151,12 +155,11 @@ export function paperLibrary(stateDir: string) {
       await safeEntry(library, true);
       await safeEntry(original(id));
       const bytes = await NodeFSP.readFile(original(id));
-      if (digest(bytes) !== id)
-        throw new Error("Original PDF has changed. Import the same PDF to restore it.");
+      if (digest(bytes) !== id) throw new Error(ResearchErrorText.pdfChanged);
       return bytes;
     } catch (error) {
       if (isMissing(error))
-        throw new Error("Original PDF is missing. Import the same PDF to restore it.", {
+        throw new Error(ResearchErrorText.pdfMissing, {
           cause: error,
         });
       throw error;
@@ -166,16 +169,16 @@ export function paperLibrary(stateDir: string) {
   async function pageText(root: string, paperId: string, page: number) {
     const paper = await linkedPaper(root, paperId);
     if (!Number.isSafeInteger(page) || page < 1 || page > paper.pages)
-      throw new Error("Page is outside this PDF.");
+      throw new Error(ResearchErrorText.pageOutside);
     const { text } = await extractPdf(await readOriginal(paperId), page);
     return { paper, text };
   }
   async function readPage(root: string, paperId: string, page: number, start = 0, quote?: string) {
     const { paper, text } = await pageText(root, paperId, page);
     if (quote !== undefined && (!quote.trim() || text.slice(start, start + quote.length) !== quote))
-      throw new Error("The selected passage does not match the original PDF page.");
+      throw new Error(ResearchErrorText.passageMismatch);
     if (!Number.isSafeInteger(start) || start < 0 || start > text.length)
-      throw new Error("Offset is outside this PDF page.");
+      throw new Error(ResearchErrorText.offsetOutside);
     // Include surrounding evidence for a selection. Ordinary page reads paginate from their requested offset.
     const offset = quote === undefined ? start : Math.max(0, start - 2000);
     const end = Math.min(text.length, offset + 12000);
@@ -210,8 +213,8 @@ export function paperLibrary(stateDir: string) {
     },
     async import(root: string, title: string, data: string) {
       const bytes = Buffer.from(data, "base64");
-      if (bytes.length > PAPER_MAX_BYTES || !bytes.subarray(0, 1024).includes("%PDF-"))
-        throw new Error("Select a PDF of 32 MiB or less.");
+      if (bytes.length > PAPER_MAX_BYTES) throw new Error(ResearchErrorText.pdfTooLarge);
+      if (!bytes.subarray(0, 1024).includes("%PDF-")) throw new Error(ResearchErrorText.notPdf);
       const id = digest(bytes);
       const { pages } = await extractPdf(bytes);
       await safeEntry(library, true);
@@ -277,7 +280,7 @@ export function paperLibrary(stateDir: string) {
       comment: string,
     ) {
       if (!answer.text.trim() || answer.end <= answer.start)
-        throw new Error("Select text in the answer before saving.");
+        throw new Error(ResearchErrorText.answerSelectionEmpty);
       const evidence: Array<{ passage: PaperPassage; title: string }> = [];
       for (const { paperId, page, start, text } of cited) {
         if (

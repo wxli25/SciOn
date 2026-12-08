@@ -12,16 +12,16 @@ test(
 
     await t3.open("/settings/general");
     await screen.getByLabel("Language", { exact: true }).tap();
-    await screen.getByText("日本語", { exact: true }).tap();
-    await screen.getByLabel("言語", { exact: true }).waitFor();
+    await screen.getByText("中文（简体）", { exact: true }).tap();
+    await screen.getByLabel("语言", { exact: true }).waitFor();
 
     await t3.open(thread);
-    const drawerToggle = screen.getByRole("button", "ターミナルドロワーの切り替え");
+    const drawerToggle = screen.getByRole("button", "切换终端抽屉");
     await drawerToggle.tap();
-    const input = browser.locator('[aria-label="ターミナルの入力"][data-workspace-focus-default]');
+    const input = browser.locator('[aria-label="终端输入"][data-workspace-focus-default]');
     await input.waitFor();
-    await screen.getByRole("button", /^新しいターミナル(?: \(|$)/).tap();
-    const secondTerminal = screen.getByRole("button", /^(?:Terminal 2|ターミナル 2)$/);
+    await screen.getByRole("button", /^新建终端(?:（|$)/).tap();
+    const secondTerminal = screen.getByRole("button", /^(?:Terminal 2|终端 2)$/);
     await secondTerminal.waitFor();
     await screen.getByRole("button", "Other work", { exact: false }).tap();
     await screen.getByRole("button", "Terminal work", { exact: false }).tap();
@@ -37,6 +37,6 @@ test(
     await secondTerminal.waitFor({ timeout: 40_000 });
 
     await app.screenshot("idle-terminal-after-switch");
-    await expect(secondTerminal).toHaveText("ターミナル 2");
+    await expect(secondTerminal).toHaveText("终端 2");
   },
 );

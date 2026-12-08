@@ -45,9 +45,9 @@ it("announces the account only while its name is revealed", async () => {
 });
 
 it("names the Git availability switch in the UI language", async () => {
-  const translations = await getTranslationsSnapshot("de");
+  const translations = await getTranslationsSnapshot("zh");
   await using screen = await render(
-    <GTProvider locale="de" translations={translations}>
+    <GTProvider locale="zh" translations={translations}>
       <DiscoveryItemRow
         item={{
           kind: "git",
@@ -61,5 +61,5 @@ it("names the Git availability switch in the UI language", async () => {
       />
     </GTProvider>,
   );
-  await expect.element(screen.getByRole("switch")).toHaveAccessibleName("Verfügbarkeit von Git");
+  await expect.element(screen.getByRole("switch")).toHaveAccessibleName("Git 可用性");
 });

@@ -34,7 +34,7 @@ describe("startI18n", () => {
 
   // A fixed language keeps its catalog, but its formatting locale still follows the browser.
   it.each([
-    ["system", "fr", undefined],
+    ["system", "zh", undefined],
     ["en", "en", "en"],
   ])(
     "with language %s, browser languagechange selects %s",
@@ -45,7 +45,7 @@ describe("startI18n", () => {
       await whenLocaleReady();
       expect(getI18nSnapshot()).toMatchObject({ locale: "en", formattingLocale: undefined });
 
-      languages = ["fr-CA", "en-US"];
+      languages = ["zh-CN", "en-US"];
       window.dispatchEvent(new Event("languagechange"));
       await whenLocaleReady();
 

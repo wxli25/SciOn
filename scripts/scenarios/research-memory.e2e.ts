@@ -69,7 +69,9 @@ for (const language of ["en", "zh"] as const)
       await NodeFSP.writeFile(NodePath.join(root, "subject.md"), "# Edited elsewhere\n");
       await description.fill("# Mine");
       await save.click();
-      await expect(screen.getByText(/has changed since it was opened here/)).toBeVisible();
+      await expect(
+        screen.getByText(chinese ? /在你打开后被改动过/ : /has changed since it was opened here/),
+      ).toBeVisible();
       await expect(description).toHaveValue("# Mine");
       expect((await background()).description).toBe("# Edited elsewhere");
       await save.click();

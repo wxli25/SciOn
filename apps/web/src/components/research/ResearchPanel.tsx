@@ -11,7 +11,8 @@ import { Link } from "@tanstack/react-router";
 import { withAssistantCitationComment } from "@t3tools/shared/assistantCitations";
 import { useRef, useState } from "react";
 import { useGT } from "gt-react";
-import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
+import { useEnvironmentQuery } from "../../state/query";
+import { formatResearchError, researchErrorText } from "./researchErrors";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { projectEnvironment } from "../../state/projects";
 import { useCitationSourceLinkProps } from "../chat/AssistantCitationChip";
@@ -107,7 +108,7 @@ function MaterialsPanel({
       if (result._tag === "Success") {
         materials.refresh();
         if (input.current) showPaper(threadRef, projectId, result.value.id);
-      } else setError(formatEnvironmentQueryError(result.cause));
+      } else setError(formatResearchError(result.cause));
     } catch {
       setError(gt("Could not read the selected file."));
     } finally {
@@ -177,7 +178,7 @@ function MaterialsPanel({
       )}
       {(error || materials.error) && (
         <p role="alert" className="p-3 text-sm">
-          {error || materials.error}
+          {error || researchErrorText(materials.error ?? "")}
         </p>
       )}
       {materials.data && (kind === "papers" ? papers.length === 0 : notes.length === 0) && (

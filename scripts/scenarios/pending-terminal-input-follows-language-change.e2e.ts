@@ -33,21 +33,21 @@ test(
 
     await screen.getByRole("button", "Settings", { exact: true }).tap();
     await screen.getByLabel("Language", { exact: true }).tap();
-    await screen.getByText("日本語", { exact: true }).tap();
-    await screen.getByLabel("言語", { exact: true }).waitFor();
+    await screen.getByText("中文（简体）", { exact: true }).tap();
+    await screen.getByLabel("语言", { exact: true }).waitFor();
 
     const originalInput = browser.locator(
       ".t3-ghostty-input[data-original-terminal]:not([data-workspace-focus-default])",
     );
     await app.screenshot("pending-terminal-input-after-language-change");
-    await expect(originalInput).toHaveAttribute("aria-label", "ターミナルの入力");
+    await expect(originalInput).toHaveAttribute("aria-label", "终端输入");
     await browser.evaluate(() => window.dispatchEvent(new Event("release-terminal-font")));
 
     const readyInput = browser.locator(
       ".t3-ghostty-input[data-original-terminal][data-workspace-focus-default]",
     );
-    await expect(readyInput).toHaveAttribute("aria-label", "ターミナルの入力");
-    await screen.getByLabel("言語", { exact: true }).tap();
+    await expect(readyInput).toHaveAttribute("aria-label", "终端输入");
+    await screen.getByLabel("语言", { exact: true }).tap();
     await screen.getByText("English", { exact: true }).tap();
     await screen.getByLabel("Language", { exact: true }).waitFor();
     await browser.keyboard.press("Escape");

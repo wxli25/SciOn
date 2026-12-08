@@ -1,4 +1,4 @@
-import { type PaperCitation, type ProjectId } from "@t3tools/contracts";
+import { type PaperCitation, type ProjectId, ResearchErrorText } from "@t3tools/contracts";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import { paperLibrary, readSubjectDescription } from "./PaperLibrary.ts";
 
@@ -8,7 +8,7 @@ export async function paperExplanationContext(
   citation: PaperCitation,
 ) {
   if (subject.id !== citation.paper.projectId)
-    throw new Error("The selected passage belongs to a different subject.");
+    throw new Error(ResearchErrorText.passageOtherSubject);
   const { explainIn, ...source } = citation;
   const page = await paperLibrary(stateDir).readPage(
     subject.workspaceRoot,

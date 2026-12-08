@@ -13,6 +13,7 @@ import { readLocalApi } from "../../localApi";
 import { useEnvironmentQuery } from "../../state/query";
 import { projectEnvironment } from "../../state/projects";
 import { useSavePaperNote } from "./useSavePaperNote";
+import { researchErrorText } from "./researchErrors";
 import { locatePassage, selectedPassage } from "./pdfSelection";
 import { showPaperList } from "./paperNavigation";
 import type { PdfViewState } from "../files/PdfViewer";
@@ -168,7 +169,7 @@ export function PaperReader(props: ReaderProps) {
       </div>
       {content.error && (
         <p role="alert" className="p-3 text-sm">
-          {content.error}
+          {researchErrorText(content.error)}
         </p>
       )}
       {content.data && <PaperDocument {...props} data={content.data} />}

@@ -258,6 +258,33 @@ async function readSettingsList(main: Page) {
   return pages.map(([, label]) => label);
 }
 
+/**
+ * Reads the Research settings page in Chinese: its rows, and the folders it shows, which must lie
+ * in the check's own home. Then returns to the conversation.
+ */
+async function readResearchSettings(main: Page) {
+  await main.evaluate(() => {
+    window.location.hash = "#/settings/research";
+  });
+  await main.getByText("论文库", { exact: true }).waitFor({ timeout: STEP_TIMEOUT_MS });
+  const nav = await main.locator('[data-settings-section="/settings/research"]').innerText();
+  expect(nav.trim() === "科研", `The settings list names the Research page "${nav}".`);
+  const page = await main.locator("body").innerText();
+  for (const row of ["新课题文件夹", "论文库", "对话与记忆", "科研输出语言", "跟随界面语言"])
+    expect(page.includes(row), `The Research page lacks "${row}".`);
+  const folders = await main.locator("[data-research-folder]").allInnerTexts();
+  expect(folders.length === 3, `The Research page shows ${folders.length} folders.`);
+  for (const folder of folders)
+    expect(
+      NodePath.resolve(folder).startsWith(NodePath.resolve(home)),
+      `The Research page shows ${folder}, outside the check's home ${home}.`,
+    );
+  await main.screenshot({ path: NodePath.join(artifactsDir, "research-settings-zh.png") });
+  await main.evaluate(() => window.history.back());
+  await main.getByRole("button", { name: CHINESE.togglePanel }).waitFor();
+  return { nav, folders };
+}
+
 /** The address of a conversation that has been saved, as against a draft's or a settings page's. */
 const SAVED_CONVERSATION = /#\/(?!draft\/|settings\/)[^/]+\/[^/]+/;
 
@@ -555,6 +582,8 @@ try {
   expect(!chineseWindow.includes("项目"), `The Chinese window says 项目: ${chineseWindow}`);
   step = "reading how a new conversation asks what to do in Chinese";
   record.chineseHeading = await readHeading(main, CHINESE);
+  step = "reading the Research settings page in Chinese";
+  record.researchSettings = await readResearchSettings(main);
 
   if (values.send) {
     step = "reading the sent pick after reopening";
