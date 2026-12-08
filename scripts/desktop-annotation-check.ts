@@ -291,6 +291,30 @@ async function chipDetails(main: Page, words: Words, label: string, last = false
   return details;
 }
 
+/**
+ * The agent's last message once its turn is over: nothing is left to stop and the text has stopped
+ * changing. A short answer shows no "Worked for" line, so that line cannot mark the end.
+ */
+async function finishedAnswer(main: Page) {
+  const answer = main.locator('[data-message-role="assistant"]').last();
+  await answer.waitFor({ timeout: TURN_TIMEOUT_MS });
+  const running = main.getByRole("button", { name: /^(Stop generation|Stopping)$/ });
+  let seen = "";
+  for (let waited = 0; waited < TURN_TIMEOUT_MS; waited += 1_000) {
+    const text = await answer.innerText();
+    if (text !== "" && text === seen && (await running.count()) === 0) {
+      // An agent may write the address out, or make it the target of a link named after the page.
+      const targets = await answer
+        .locator("a")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+      return { text, targets };
+    }
+    seen = text;
+    await NodeTimersPromises.setTimeout(1_000);
+  }
+  throw new Error("The agent's turn did not end.");
+}
+
 const record: Record<string, unknown> = { executable, pageUrl, send: values.send };
 let step = "launching the app";
 let desk: Desk | undefined;
@@ -327,18 +351,16 @@ try {
       .first()
       .getAttribute("aria-label");
     await main.getByRole("button", { name: "Submit message" }).click();
-    const answer = main.locator('[data-message-role="assistant"]').last();
-    await answer.waitFor({ timeout: TURN_TIMEOUT_MS });
-    await main.getByText(/^Worked for /).waitFor({ timeout: TURN_TIMEOUT_MS });
-    record.answer = await answer.innerText();
+    const answer = await finishedAnswer(main);
+    record.answer = answer;
     await main.screenshot({ path: NodePath.join(artifactsDir, "sent.png") });
     expect(
-      String(record.answer).includes(SENTENCE),
-      `The agent's answer does not quote the picked sentence: ${String(record.answer)}`,
+      answer.text.includes(SENTENCE),
+      `The agent's answer does not quote the picked sentence: ${answer.text}`,
     );
     expect(
-      String(record.answer).includes(pageUrl),
-      `The agent's answer does not give the page address: ${String(record.answer)}`,
+      answer.text.includes(pageUrl) || answer.targets.includes(pageUrl),
+      `The agent's answer does not give the page address: ${answer.text}`,
     );
 
     step = "reading the sent pick";
