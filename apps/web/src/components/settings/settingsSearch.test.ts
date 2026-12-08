@@ -282,6 +282,7 @@ describe("searchSettings", () => {
     const items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS;
     const upstream = items.filter((item) => item.upstreamOnly === true);
     expect(upstream.map((item) => item.id)).toEqual([
+      "update-track",
       "cli-command",
       "mobile-app",
       "welcome-page",

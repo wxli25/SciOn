@@ -146,3 +146,20 @@ describe("banner dismissal", () => {
     ).toBe(false);
   });
 });
+
+describe("missing command", () => {
+  it("says the command is missing instead of repeating the server's English", () => {
+    const { compatibilityAdvisory: _advisory, ...healthy } = provider;
+    const message = getProviderStatusMessage({
+      ...healthy,
+      displayName: "Codex",
+      installed: false,
+      version: null,
+      status: "error",
+      auth: { status: "unknown" },
+      message: "Could not start Codex CLI (`/missing/codex`). Check Settings → Providers.",
+    });
+    expect(message).toContain("Can't find the Codex command");
+    expect(message).not.toContain("Could not start");
+  });
+});

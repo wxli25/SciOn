@@ -2570,7 +2570,8 @@ export function AboutSettingsPanel() {
             }
           />
         ) : null}
-        {isElectron || HOSTED_APP_CHANNEL ? (
+        {/* Updates come from T3's release feed, which SciOn does not publish to. */}
+        {(isElectron || HOSTED_APP_CHANNEL) && researchWorkbench.upstreamServices ? (
           <AboutVersionSection />
         ) : (
           <>

@@ -1064,6 +1064,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/about",
     searchTerms: [msg("release channel stable latest nightly prerelease")],
     releaseChannelOnly: true,
+    upstreamOnly: true,
   },
   {
     id: "cli-command",

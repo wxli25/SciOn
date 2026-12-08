@@ -74,6 +74,7 @@ const pageUrl = `http://127.0.0.1:${address.port}/notes.html`;
 
 const Z = {
   addSubject: "添加课题",
+  openSubjectFailed: "打开课题失败",
   newSubject: "新建课题",
   subjectName: "课题名称",
   togglePanel: /^切换右侧面板/,
@@ -524,6 +525,9 @@ try {
     const about = await bodyText();
     fact("about", about.slice(0, 600));
     fact("englishOnAbout", englishLines(about));
+    // SciOn publishes no release feed, so the page offers no update check.
+    for (const absent of ["检查更新", "更新通道", "update feed"])
+      expect(!about.includes(absent), `关于页出现了「${absent}」。`);
     await shot(window, "about");
     const pages = await window
       .locator("[data-settings-section]")
@@ -851,31 +855,43 @@ try {
 
   await section("15-no-agent", "断开 agent 后重开：已保存的材料照样能看", async () => {
     await quit(desk!);
-    // Without the folders that hold the agents' commands, neither agent can start.
-    const path = (process.env.PATH ?? process.env.Path ?? "")
-      .split(NodePath.delimiter)
-      .filter(
-        (folder) =>
-          !["claude", "claude.cmd", "claude.exe", "codex", "codex.cmd", "codex.exe"].some((name) =>
-            NodeFS.existsSync(NodePath.join(folder, name)),
-          ),
-      )
-      .join(NodePath.delimiter);
-    desk = await scratch.launch({ PATH: path, Path: undefined });
+    // The server reads PATH again from the Windows account, so only a command path that does not
+    // exist keeps the agents from starting.
+    const serverSettings = NodePath.join(home, "userdata/settings.json");
+    const saved = NodeFS.existsSync(serverSettings)
+      ? JSON.parse(NodeFS.readFileSync(serverSettings, "utf8"))
+      : {};
+    const missing = NodePath.join(home, "no-agent");
+    NodeFS.writeFileSync(
+      serverSettings,
+      JSON.stringify({
+        ...saved,
+        providerInstances: {
+          ...saved.providerInstances,
+          claudeAgent: {
+            driver: "claudeAgent",
+            config: { binaryPath: NodePath.join(missing, "claude.exe") },
+          },
+          codex: { driver: "codex", config: { binaryPath: NodePath.join(missing, "codex.exe") } },
+        },
+      }),
+    );
+    desk = await scratch.launch();
     main = await mainWindow(desk);
     await openSubject(SUBJECT);
     const window = page();
-    await shot(window, "no-agent");
-    fact(
-      "composerArea",
-      (
-        await window
-          .locator("form, [data-chat-composer]")
-          .last()
-          .innerText()
-          .catch(() => "")
-      ).slice(0, 500),
+    expect(
+      !(await window.getByText(Z.openSubjectFailed).isVisible()),
+      "重开时弹出了打开课题失败。",
     );
+    const notice = window.getByRole("alert").filter({ hasText: /Claude|Codex/ });
+    await notice.first().waitFor({ timeout: STEP_TIMEOUT_MS });
+    fact("agentNotice", await notice.first().innerText());
+    expect(
+      /找不到 (Claude|Codex) 的命令/.test(await notice.first().innerText()),
+      "agent 不可用的提示不是中文。",
+    );
+    await shot(window, "no-agent");
     await openPaper(TREATED);
     await selectInPdf(2, TREATED_SENTENCE);
     await openTab(Z.notes);

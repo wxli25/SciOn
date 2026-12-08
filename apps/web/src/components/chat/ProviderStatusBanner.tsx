@@ -112,8 +112,17 @@ export function getProviderStatusMessage(
   ) {
     return status.compatibilityAdvisory.message;
   }
-  if (status.message) return status.message;
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
+  // The server words a missing command in English and points at its own settings path.
+  if (!status.installed && status.status === "error") {
+    return resolve(
+      msg(
+        "Can't find the {provider} command, so it can't chat for now. Check that it is installed, or change its command path in Settings → Providers.",
+        { provider: providerName },
+      ),
+    );
+  }
+  if (status.message) return status.message;
   if (!status.installed && hasProviderSetup(status)) {
     return resolve(
       msg("Open provider setup to install {provider} on this environment.", {
