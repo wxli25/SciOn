@@ -1341,9 +1341,48 @@ export const DesktopPreviewAnnotationVoiceStateSchema = Schema.Struct({
 export type DesktopPreviewAnnotationVoiceState =
   typeof DesktopPreviewAnnotationVoiceStateSchema.Type;
 
+/**
+ * The words the annotation overlay shows. It is drawn inside the page being annotated, which has
+ * no translations of its own, so the window sends them with each pick.
+ */
+export const DesktopPreviewAnnotationCopySchema = Schema.Struct({
+  select: Schema.String,
+  selectHint: Schema.String,
+  region: Schema.String,
+  regionHint: Schema.String,
+  draw: Schema.String,
+  drawHint: Schema.String,
+  erase: Schema.String,
+  eraseHint: Schema.String,
+  commentPlaceholder: Schema.String,
+  attach: Schema.String,
+  attachHint: Schema.String,
+  attachOrSendHint: Schema.String,
+  capturing: Schema.String,
+  dragEditor: Schema.String,
+  voiceInput: Schema.String,
+  startVoice: Schema.String,
+  openVoiceSettings: Schema.String,
+  cancelVoice: Schema.String,
+  dismissVoiceError: Schema.String,
+  finishVoice: Schema.String,
+  voiceBusy: Schema.String,
+  skipCleanup: Schema.String,
+  skipCleanupHint: Schema.String,
+});
+export type DesktopPreviewAnnotationCopy = typeof DesktopPreviewAnnotationCopySchema.Type;
+
+export const DesktopPreviewAnnotationOptionsSchema = Schema.Struct({
+  copy: Schema.optional(DesktopPreviewAnnotationCopySchema),
+  /** False leaves out the panel that restyles a picked element, a tool for changing a page's code. */
+  styleEditor: Schema.optional(Schema.Boolean),
+});
+export type DesktopPreviewAnnotationOptions = typeof DesktopPreviewAnnotationOptionsSchema.Type;
+
 export const DesktopPreviewPickElementInputSchema = Schema.Struct({
   tabId: DesktopPreviewTabIdSchema,
   voice: Schema.optional(DesktopPreviewAnnotationVoiceConfigSchema),
+  options: Schema.optional(DesktopPreviewAnnotationOptionsSchema),
 });
 
 export interface DesktopPreviewBridge {
@@ -1412,6 +1451,7 @@ export interface DesktopPreviewBridge {
   pickElement: (
     tabId: string,
     voice?: DesktopPreviewAnnotationVoiceConfig,
+    options?: DesktopPreviewAnnotationOptions,
   ) => Promise<PreviewAnnotationSubmissionResult | null>;
   cancelPickElement: (tabId: string) => Promise<void>;
   captureScreenshot: (

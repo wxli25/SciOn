@@ -77,8 +77,8 @@ test(
     await screen.getByText("Start", { exact: true }).waitFor({ timeout: 30_000 });
     const palette = screen.getByRole("dialog", "Command palette");
     await browser.keyboard.press("Control+k");
-    await palette.getByRole("combobox").fill("> Add project");
-    await palette.getByText("Add project", { exact: true }).tap();
+    await palette.getByRole("combobox").fill("> Add subject");
+    await palette.getByText("Add subject", { exact: true }).tap();
     await palette.getByText("Local folder", { exact: true }).tap();
     await palette.getByRole("combobox").fill(`${project}/next`);
     await browser.keyboard.press("Enter");

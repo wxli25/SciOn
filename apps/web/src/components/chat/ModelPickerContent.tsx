@@ -1248,7 +1248,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 selectedInstanceId === "favorites" && !isSearching
                   ? gt("No favorites yet")
                   : workspaceModelsScanning
-                    ? gt("Searching project models...")
+                    ? gt("Searching subject models...")
                     : gt("No models found")
               }
               onRequestClose={onRequestClose}

@@ -79,7 +79,7 @@ export function buildDraftActionMenuItems(
       ? [
           {
             id: "project-settings" as const,
-            label: resolve(msg("Project settings")),
+            label: resolve(msg("Subject settings")),
             icon: "settings",
           },
         ]
@@ -268,7 +268,7 @@ export function buildThreadActionMenuItems(
           {
             id: "filter-by-project" as const,
             label: state.projectFilter.isActive
-              ? resolve(msg("Show all projects"))
+              ? resolve(msg("Show all subjects"))
               : resolve(msg("Filter by {project}", { project: state.projectFilter.label })),
             icon: "folder-tree",
           },
@@ -278,7 +278,7 @@ export function buildThreadActionMenuItems(
       ? [
           {
             id: "turn-into-project" as const,
-            label: resolve(msg("Turn into project")),
+            label: resolve(msg("Turn into subject")),
             icon: "folder-plus",
             disabled: state.isRunning,
           },
@@ -333,7 +333,7 @@ export function buildThreadActionMenuItems(
         { id: "copy-thread-id", label: resolve(msg("Thread ID")), icon: "hash" },
       ],
     },
-    { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
+    { id: "project-settings", label: resolve(msg("Subject settings")), icon: "settings" },
     {
       id: "archive",
       label: resolve(msg("Archive thread")),

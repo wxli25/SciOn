@@ -308,14 +308,14 @@ export function EasDeviceHostEditor(props: {
                   <SelectValue>
                     {(value: string) =>
                       value === FROM_THREAD_PROJECT
-                        ? gt("From the thread's project")
+                        ? gt("From the thread's subject")
                         : (apps.find((app) => app.id === value)?.fullName ?? value)
                     }
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
                   <SelectItem value={FROM_THREAD_PROJECT}>
-                    <T>From the thread's project</T>
+                    <T>From the thread's subject</T>
                   </SelectItem>
                   {draft.appId && !apps.some((app) => app.id === draft.appId) ? (
                     <SelectItem value={draft.appId}>{draft.appId}</SelectItem>
@@ -329,8 +329,8 @@ export function EasDeviceHostEditor(props: {
               </Select>
               <p className="text-xs text-muted-foreground">
                 <T>
-                  Sessions bill the project's Expo account. "From the thread's project" reads
-                  extra.eas.projectId from the project's app config.
+                  Sessions bill the subject's Expo account. "From the thread's subject" reads
+                  extra.eas.projectId from the subject's app config.
                 </T>
               </p>
             </div>

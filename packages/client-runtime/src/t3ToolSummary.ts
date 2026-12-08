@@ -498,13 +498,13 @@ export function summarizeT3ToolCalls(
       const count = countEntities(projectIds);
       label = done
         ? resolve(
-            msg("{count, plural, one {Read {count} project} other {Read {count} projects}}", {
+            msg("{count, plural, one {Read {count} subject} other {Read {count} subjects}}", {
               count,
             }),
           )
         : resolve(
             msg(
-              "{count, plural, one {Tried to read {count} project} other {Tried to read {count} projects}}",
+              "{count, plural, one {Tried to read {count} subject} other {Tried to read {count} subjects}}",
               { count },
             ),
           );
@@ -515,13 +515,13 @@ export function summarizeT3ToolCalls(
       label = done
         ? resolve(
             msg(
-              "{count, plural, one {Registered {count} project} other {Registered {count} projects}}",
+              "{count, plural, one {Registered {count} subject} other {Registered {count} subjects}}",
               { count },
             ),
           )
         : resolve(
             msg(
-              "{count, plural, one {Tried to register {count} project} other {Tried to register {count} projects}}",
+              "{count, plural, one {Tried to register {count} subject} other {Tried to register {count} subjects}}",
               { count },
             ),
           );
@@ -531,13 +531,13 @@ export function summarizeT3ToolCalls(
       const count = countEntities(projectIds);
       label = done
         ? resolve(
-            msg("{count, plural, one {Updated {count} project} other {Updated {count} projects}}", {
+            msg("{count, plural, one {Updated {count} subject} other {Updated {count} subjects}}", {
               count,
             }),
           )
         : resolve(
             msg(
-              "{count, plural, one {Tried to update {count} project} other {Tried to update {count} projects}}",
+              "{count, plural, one {Tried to update {count} subject} other {Tried to update {count} subjects}}",
               { count },
             ),
           );
@@ -547,13 +547,13 @@ export function summarizeT3ToolCalls(
       const count = countEntities(projectIds);
       label = done
         ? resolve(
-            msg("{count, plural, one {Deleted {count} project} other {Deleted {count} projects}}", {
+            msg("{count, plural, one {Deleted {count} subject} other {Deleted {count} subjects}}", {
               count,
             }),
           )
         : resolve(
             msg(
-              "{count, plural, one {Tried to delete {count} project} other {Tried to delete {count} projects}}",
+              "{count, plural, one {Tried to delete {count} subject} other {Tried to delete {count} subjects}}",
               { count },
             ),
           );
@@ -1107,13 +1107,13 @@ export function summarizeT3ToolCalls(
       label = done
         ? resolve(
             msg(
-              "{count, plural, one {Listed projects {count} time} other {Listed projects {count} times}}",
+              "{count, plural, one {Listed subjects {count} time} other {Listed subjects {count} times}}",
               { count },
             ),
           )
         : resolve(
             msg(
-              "{count, plural, one {Tried to list projects {count} time} other {Tried to list projects {count} times}}",
+              "{count, plural, one {Tried to list subjects {count} time} other {Tried to list subjects {count} times}}",
               { count },
             ),
           );

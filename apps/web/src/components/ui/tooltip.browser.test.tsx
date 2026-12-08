@@ -77,7 +77,7 @@ it("closes a hovered tooltip when the combobox list scrolls under a stationary p
     <Combobox>
       <ComboboxTrigger>Projects</ComboboxTrigger>
       <ComboboxPopup render={<TooltipScrollDismissArea holdPositionOnExit />}>
-        <ComboboxSearchInput aria-label="Search projects" />
+        <ComboboxSearchInput aria-label="Search subjects" />
         <ComboboxList>
           <ComboboxItem value="project">
             <Tooltip>

@@ -413,8 +413,8 @@ const SKILL_SOURCE_LABEL_BY_KIND: Record<
     skillLabel: msg("Repo Skill"),
   },
   project: {
-    label: msg("Project", { $context: "skill source badge" }),
-    skillLabel: msg("Project Skill"),
+    label: msg("Subject", { $context: "skill source badge" }),
+    skillLabel: msg("Subject Skill"),
   },
   personal: {
     label: msg("Personal", { $context: "skill source badge" }),

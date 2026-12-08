@@ -44,10 +44,7 @@ export function PreviewEmptyState({
           <T>No preview yet</T>
         </EmptyTitle>
         <EmptyDescription>
-          <T>
-            Type a URL above, or run a dev script. Local servers this thread starts will show up
-            here automatically.
-          </T>
+          <T>Type a URL above. Local servers this thread starts will show up here automatically.</T>
         </EmptyDescription>
       </Empty>
     );

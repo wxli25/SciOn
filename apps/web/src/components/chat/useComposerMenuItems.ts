@@ -443,13 +443,13 @@ export function useComposerMenuItems({
     }
     if (composerTriggerKind === "pull-request") {
       if (pullRequestProjectId === null || pullRequestRepository === null) {
-        return gt("Pull requests are not available for this project.");
+        return gt("Pull requests are not available for this subject.");
       }
       if (
         pullRequestLookup.error !== null ||
         pullRequestLookup.data?.errors.some((error) => error.projectId === pullRequestProjectId)
       ) {
-        return gt("Pull requests could not be read for this project.");
+        return gt("Pull requests could not be read for this subject.");
       }
       return composerTrigger?.query
         ? gt("No pull request matches {query}.", { query: composerTrigger.query })

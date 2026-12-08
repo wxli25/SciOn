@@ -145,10 +145,10 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       title={gt("Model")}
       description={
         isProjectScope
-          ? gt("Model for new threads in this project.")
+          ? gt("Model for new threads in this subject.")
           : !unavailable && modelSource !== "project" && automaticModel
-            ? gt("Default model for new threads, selected automatically. Projects can override it.")
-            : gt("Default model for new threads. Projects can override it.")
+            ? gt("Default model for new threads, selected automatically. Subjects can override it.")
+            : gt("Default model for new threads. Subjects can override it.")
       }
       status={
         mixedModel
@@ -230,8 +230,8 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       title={gt("Workspace")}
       description={
         isProjectScope
-          ? gt("Where new threads in this project start.")
-          : gt("Where new threads start. Projects and their t3.json can override it.")
+          ? gt("Where new threads in this subject start.")
+          : gt("Where new threads start. Subjects and their t3.json can override it.")
       }
       resetAction={
         !isProjectScope && settings.defaultThreadEnvMode !== null ? (
@@ -372,8 +372,8 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             {...searchableSetting("default-permissions")}
             description={
               isProjectScope
-                ? gt("Permissions for new threads in this project.")
-                : gt("Default permissions for new threads. Projects can override them.")
+                ? gt("Permissions for new threads in this subject.")
+                : gt("Default permissions for new threads. Subjects can override them.")
             }
             resetAction={
               settings.defaultRuntimeMode !== DEFAULT_SERVER_SETTINGS.defaultRuntimeMode ? (
@@ -450,10 +450,10 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             description={
               isProjectScope
                 ? gt(
-                    "Keeps this project's default branch current when the checkout has no local changes or commits.",
+                    "Keeps this subject's default branch current when the checkout has no local changes or commits.",
                   )
                 : gt(
-                    "Keeps the default branch current when the checkout has no local changes or commits. Projects can override it.",
+                    "Keeps the default branch current when the checkout has no local changes or commits. Subjects can override it.",
                   )
             }
             resetAction={
@@ -509,7 +509,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             {...searchableSetting("pull-request-merge-method")}
             description={
               isProjectScope
-                ? gt("Pull requests in this project start with this method.")
+                ? gt("Pull requests in this subject start with this method.")
                 : gt(
                     "Pull requests start with this method. Last selected reuses whatever you chose most recently on this device.",
                   )
@@ -586,9 +586,9 @@ export function WorktreeSubmodulesRow() {
       {...searchableSetting("worktree-submodules")}
       description={
         isProjectScope
-          ? gt("How new worktrees in this project populate git submodules.")
+          ? gt("How new worktrees in this subject populate git submodules.")
           : gt(
-              "How new worktrees populate git submodules. Projects and their t3.json can override it.",
+              "How new worktrees populate git submodules. Subjects and their t3.json can override it.",
             )
       }
       resetAction={

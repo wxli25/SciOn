@@ -74,7 +74,7 @@ export function useOpenLocalWorkspace() {
           const error = squashAtomCommandFailure(result);
           throw error instanceof Error
             ? error
-            : new Error(m(msg("SciOn could not add the project.")));
+            : new Error(m(msg("SciOn could not add the subject.")));
         }
         return projectId;
       },
@@ -92,7 +92,7 @@ export function useOpenLocalWorkspace() {
           void updateProject({
             environmentId: projectRef.environmentId,
             input: { projectId: projectRef.projectId, archived: false },
-          }).then((result) => reportProjectFailure(m(msg("Failed to unarchive project")), result));
+          }).then((result) => reportProjectFailure(m(msg("Failed to unarchive subject")), result));
         }
         return openThread(projectRef);
       },

@@ -17,7 +17,7 @@ export function cloudSpeechDisclosure(
       )
     : resolve(
         msg(
-          "After you stop, {environment} sends your recording and vocabulary hints, including project names, to {provider}.",
+          "After you stop, {environment} sends your recording and vocabulary hints, including subject names, to {provider}.",
           { environment, provider: CLOUD_SPEECH_PROVIDER_NAMES[provider] },
         ),
       );

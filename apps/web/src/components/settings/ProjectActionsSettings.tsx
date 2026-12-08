@@ -123,7 +123,7 @@ export function ProjectActionsSettings() {
         mixed={mixed}
         title={gt("Actions")}
         description={gt(
-          "Commands that run in this project's checkout or its worktree, with optional shortcuts.",
+          "Commands that run in this subject's checkout or its worktree, with optional shortcuts.",
         )}
         onResetOverride={() => void persist(() => null)}
         control={

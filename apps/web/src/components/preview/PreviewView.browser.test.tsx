@@ -511,6 +511,11 @@ describe("PreviewView", () => {
 
     const sent = { ...picked, screenshot: null };
     await vi.waitFor(() => expect(onSendAnnotation).toHaveBeenCalledWith(sent, null));
+    // The overlay is drawn inside the page, so the pick carries its words and leaves out restyling.
+    expect(mocks.pickElement).toHaveBeenLastCalledWith(TEST_RUNTIME_TAB_ID, expect.anything(), {
+      copy: expect.objectContaining({ attach: "Attach", region: "Region" }),
+      styleEditor: false,
+    });
     expect(mocks.addPreviewAnnotation).toHaveBeenCalledWith(TEST_THREAD_REF, sent);
     expect(mocks.addImage).not.toHaveBeenCalled();
   });

@@ -1075,7 +1075,7 @@ function ConnectionsSettingsContent({
         <SettingsRow
           {...searchableSetting("wsl-backend")}
           description={gt(
-            "Run the selected WSL distro alongside Windows. Projects remain on their current filesystem.",
+            "Run the selected WSL distro alongside Windows. Subjects remain on their current filesystem.",
           )}
           status={
             desktopWslError ? (
@@ -1599,10 +1599,10 @@ function ConnectionsSettingsContent({
                   {pendingWslChange?.kind === "disable"
                     ? pendingWslChange.wasWslOnly
                       ? gt(
-                          "SciOn will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.",
+                          "SciOn will restart on the Windows backend. Threads and subjects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.",
                         )
                       : gt(
-                          "The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in SciOn until you re-enable WSL.",
+                          "The WSL backend will stop. Threads and subjects opened against WSL stay safe inside the distro, but they'll be unavailable in SciOn until you re-enable WSL.",
                         )
                     : pendingWslChange?.kind === "distro"
                       ? gt(
@@ -1614,7 +1614,7 @@ function ConnectionsSettingsContent({
                           )
                         : pendingWslChange?.nextValue
                           ? gt(
-                              "SciOn will restart and start only the WSL backend. Your Windows-side projects won't be accessible until you turn this off again.",
+                              "SciOn will restart and start only the WSL backend. Your Windows-side subjects won't be accessible until you turn this off again.",
                             )
                           : gt(
                               "SciOn will restart and bring the Windows backend back up alongside WSL.",

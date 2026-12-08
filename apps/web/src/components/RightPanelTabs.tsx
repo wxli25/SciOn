@@ -214,8 +214,8 @@ function shouldOpenDefaultBrowserProfileFromMenuClick(pointerType: string | unde
 
 const SURFACE_DISABLED_REASONS = {
   browser: msg("Browser previews are only available in the SciOn desktop app."),
-  terminal: msg("Terminal surfaces are only available from a project thread."),
-  files: msg("Files are only available when a project is open."),
+  terminal: msg("Terminal surfaces are only available from a subject thread."),
+  files: msg("Files are only available when a subject is open."),
   diff: msg("Diff is only available for server threads in Git repositories."),
   pullRequest: msg("This thread's branch has no pull request yet."),
   pullRequests: msg("This thread has no linked items."),
@@ -240,8 +240,8 @@ const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
 
 const SURFACE_UNAVAILABLE_HINTS = {
   browser: msg("Only available in the desktop app."),
-  terminal: msg("Available when a project is open."),
-  files: msg("Available when a project is open."),
+  terminal: msg("Available when a subject is open."),
+  files: msg("Available when a subject is open."),
   diff: msg("Available for Git repositories."),
   pullRequest: msg("No pull request on this branch yet."),
   pullRequests: msg("No linked items available."),

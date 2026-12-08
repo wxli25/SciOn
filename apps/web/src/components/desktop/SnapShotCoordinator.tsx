@@ -376,8 +376,8 @@ export function SnapShotCoordinator() {
               "missing-project",
               stackedThreadToast({
                 type: "error",
-                title: m(msg("Snapshot taken, but no project is available")),
-                description: m(msg("Add a project, then capture the window again.")),
+                title: m(msg("Snapshot taken, but no subject is available")),
+                description: m(msg("Add a subject, then capture the window again.")),
               }),
             );
             continue;

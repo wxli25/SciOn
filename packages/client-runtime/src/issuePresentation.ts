@@ -63,7 +63,7 @@ export function issueWriteAccess(
   const blocked = !canWrite
     ? resolve(msg("Writing to this tracker needs the source-control write scope."))
     : !detail.writable
-      ? resolve(msg("This issue is outside every project's own scope, so it is read-only here."))
+      ? resolve(msg("This issue is outside every subject's own scope, so it is read-only here."))
       : null;
   const may = (capability: boolean, permission: boolean) =>
     blocked === null && capability && permission;

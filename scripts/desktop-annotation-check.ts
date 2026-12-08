@@ -229,9 +229,33 @@ async function readBrand(main: Page) {
   );
   for (const row of UPSTREAM_ROWS)
     expect(!about.includes(row), `The About page still has the "${row}" row.`);
+  return { title, about };
+}
+
+/** Settings pages for writing code, or for reaching this computer from another one. */
+const UNLISTED_PAGES = [
+  "/settings/diffs",
+  "/settings/projects",
+  "/settings/source-control",
+  "/settings/worktrees",
+  "/settings/devices",
+  "/settings/connections",
+  "/settings/access",
+];
+
+/** Reads the list of settings pages beside the open one, then returns to the workbench. */
+async function readSettingsList(main: Page) {
+  const pages = await main
+    .locator("[data-settings-section]")
+    .evaluateAll((items) =>
+      items.map((item) => [item.getAttribute("data-settings-section"), item.textContent] as const),
+    );
+  expect(pages.length > 0, "Settings lists no page.");
+  for (const [path, label] of pages)
+    expect(!UNLISTED_PAGES.includes(path ?? ""), `Settings lists the "${label}" page.`);
   await main.evaluate(() => window.history.back());
   await main.getByRole("button", { name: "Add subject", exact: true }).first().waitFor();
-  return { title, about };
+  return pages.map(([, label]) => label);
 }
 
 /**
@@ -264,6 +288,10 @@ interface Words {
   readonly annotate: string;
   readonly chip: (label: string) => RegExp;
   readonly oneElement: string;
+  /** What the overlay drawn on the page says: its tools, its comment box, its button. */
+  readonly overlay: ReadonlyArray<string>;
+  /** How a subject's empty conversation asks what to do. */
+  readonly heading: RegExp;
 }
 const ENGLISH: Words = {
   togglePanel: /^Toggle right panel/,
@@ -273,6 +301,8 @@ const ENGLISH: Words = {
   annotate: "Annotate page",
   chip: (label) => new RegExp(`^Web annotation, ${label}`),
   oneElement: "1 element",
+  overlay: ["Select", "Region", "Draw", "Erase", "Ask about this, or add a note…", "Attach"],
+  heading: /^What should we work on/,
 };
 const CHINESE: Words = {
   togglePanel: /^切换右侧面板/,
@@ -282,7 +312,11 @@ const CHINESE: Words = {
   // The draft joins kind and label with an ASCII comma, a sent message with the catalog's.
   chip: (label) => new RegExp(`^网页标注(，|, )${label}`),
   oneElement: "1 个元素",
+  overlay: ["选取", "框选", "绘制", "擦除", "就这段内容提问，或写点备注…", "加入"],
+  heading: /做些什么？/,
 };
+/** The overlay's button for restyling the picked element, a tool for changing a page's code. */
+const RESTYLE = "Expand annotation editor";
 
 /** Opens the fixed page in the built-in browser and returns the page inside it. */
 async function openPage(desk: Desk, main: Page, words: Words): Promise<Page> {
@@ -301,12 +335,59 @@ async function openPage(desk: Desk, main: Page, words: Words): Promise<Page> {
   return guest;
 }
 
+interface DomNode {
+  readonly nodeType: number;
+  readonly nodeValue: string;
+  readonly attributes?: ReadonlyArray<string>;
+  readonly children?: ReadonlyArray<DomNode>;
+  readonly shadowRoots?: ReadonlyArray<DomNode>;
+  readonly shadowRootType?: string;
+}
+
+/**
+ * Every word the overlay shows or names a control by. Its shadow root is closed to the page and to
+ * locators, so the tree is read through DevTools, which sees inside.
+ */
+async function overlayWords(guest: Page): Promise<ReadonlyArray<string>> {
+  const session = await guest.context().newCDPSession(guest);
+  try {
+    const { root } = await session.send("DOM.getDocument", { depth: -1, pierce: true });
+    const words: string[] = [];
+    const visit = (node: DomNode, inOverlay: boolean) => {
+      const within = inOverlay || node.shadowRootType === "closed";
+      if (within) {
+        if (node.nodeType === 3 && node.nodeValue.trim() !== "") words.push(node.nodeValue.trim());
+        const attributes = node.attributes ?? [];
+        for (let index = 0; index + 1 < attributes.length; index += 2) {
+          const value = attributes[index + 1];
+          if (value && ["placeholder", "title", "aria-label"].includes(attributes[index] ?? ""))
+            words.push(value);
+        }
+      }
+      for (const child of [...(node.children ?? []), ...(node.shadowRoots ?? [])])
+        visit(child, within);
+    };
+    visit(root, false);
+    return words;
+  } finally {
+    await session.detach().catch(() => {});
+  }
+}
+
 /**
  * Picks the element `selector` on the page and adds it to the draft with `comment`. The overlay is
  * the app's own, drawn in a closed shadow root, so it is driven the way a user drives it: one
- * click on the element, the comment typed into the box that takes focus, Enter to attach.
+ * click on the element, the comment typed into the box that takes focus, Enter to attach. Returns
+ * the overlay's words as they stood with the comment box open; `shot` names a picture of it.
  */
-async function pick(main: Page, guest: Page, words: Words, selector: string, comment: string) {
+async function pick(
+  main: Page,
+  guest: Page,
+  words: Words,
+  selector: string,
+  comment: string,
+  shot: string,
+) {
   await main.getByRole("button", { name: words.annotate, exact: true }).click();
   const box = await guest.locator(selector).boundingBox();
   expect(box, `${selector} is not on the page.`);
@@ -315,6 +396,11 @@ async function pick(main: Page, guest: Page, words: Words, selector: string, com
   await guest.mouse.move(box.x + 30, box.y + box.height / 2);
   await guest.mouse.click(box.x + 30, box.y + box.height / 2);
   await NodeTimersPromises.setTimeout(800);
+  const overlay = await overlayWords(guest);
+  await guest.screenshot({ path: NodePath.join(artifactsDir, shot) });
+  for (const word of words.overlay)
+    expect(overlay.includes(word), `The overlay does not say "${word}": ${overlay.join(" | ")}`);
+  expect(!overlay.includes(RESTYLE), "The overlay offers to restyle the picked element.");
   await guest.keyboard.type(comment);
   await guest.keyboard.press("Enter");
   await main
@@ -323,6 +409,7 @@ async function pick(main: Page, guest: Page, words: Words, selector: string, com
     .waitFor({
       timeout: STEP_TIMEOUT_MS,
     });
+  return overlay;
 }
 
 /** The text of the details a chip opens, with whether they show the picked element's picture. */
@@ -375,6 +462,8 @@ try {
 
   step = "reading the window for the name of the app SciOn is built on";
   record.brand = await readBrand(main);
+  step = "reading the list of settings pages";
+  record.settingsPages = await readSettingsList(main);
 
   step = "creating a subject";
   // With no subject yet the empty home offers the same button; the sidebar's comes first.
@@ -384,11 +473,17 @@ try {
   await main.getByRole("button", { name: /^Create \(/ }).click();
   await main.getByRole("button", { name: ENGLISH.togglePanel }).waitFor();
 
+  step = "reading how the subject's empty conversation asks what to do";
+  const heading = main.getByRole("heading", { level: 1 }).first();
+  await heading.waitFor({ timeout: STEP_TIMEOUT_MS });
+  record.heading = (await heading.innerText()).trim();
+  expect(ENGLISH.heading.test(String(record.heading)), `The heading reads "${record.heading}".`);
+
   step = "opening the page in the built-in browser";
   let guest = await openPage(desk, main, ENGLISH);
 
   step = "picking the sentence and adding it to the draft";
-  await pick(main, guest, ENGLISH, "#finding", QUESTION);
+  record.overlay = await pick(main, guest, ENGLISH, "#finding", QUESTION, "overlay.png");
   await main.screenshot({ path: NodePath.join(artifactsDir, "draft.png") });
   step = "reading the draft's details";
   const draft = await chipDetails(main, ENGLISH, QUESTION);
@@ -435,10 +530,20 @@ try {
   main = await mainWindow(desk);
   await openSubject(main, /^Drift study/);
   await main.getByRole("button", { name: CHINESE.togglePanel }).waitFor();
-  expect(
-    !(await main.locator("body").innerText()).includes(UPSTREAM),
-    `The Chinese window names ${UPSTREAM}.`,
-  );
+  const chineseWindow = await main.locator("body").innerText();
+  expect(!chineseWindow.includes(UPSTREAM), `The Chinese window names ${UPSTREAM}.`);
+  // 项目 is T3's word for what SciOn calls a subject, 课题.
+  expect(!chineseWindow.includes("项目"), `The Chinese window says 项目: ${chineseWindow}`);
+  if (!values.send) {
+    // Nothing was sent, so the conversation is still empty and asks what to do.
+    record.chineseHeading = (
+      await main.getByRole("heading", { level: 1 }).first().innerText()
+    ).trim();
+    expect(
+      CHINESE.heading.test(String(record.chineseHeading)),
+      `The Chinese heading reads "${record.chineseHeading}".`,
+    );
+  }
 
   if (values.send) {
     step = "reading the sent pick after reopening";
@@ -459,7 +564,7 @@ try {
   step = "picking a Chinese sentence in the Chinese interface";
   guest = await openPage(desk, main, CHINESE);
   const comment = "这句话和上一句矛盾吗";
-  await pick(main, guest, CHINESE, "#control", comment);
+  record.chineseOverlay = await pick(main, guest, CHINESE, "#control", comment, "overlay-zh.png");
   await main.screenshot({ path: NodePath.join(artifactsDir, "draft-zh.png") });
   const chinese = await chipDetails(main, CHINESE, comment, true);
   record.chinese = chinese;

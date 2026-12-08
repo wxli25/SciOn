@@ -6,7 +6,7 @@ import type { SearchMatchHintField } from "./paletteSearch.ts";
 const MATCH_HINT_LABELS: Readonly<Record<SearchMatchHintField, string>> = {
   "pull-request": msg("PR", { $context: "abbreviation of pull request" }),
   branch: msg("Branch"),
-  project: msg("Project"),
+  project: msg("Subject"),
   environment: msg("Environment"),
   reference: msg("ID or link"),
 };

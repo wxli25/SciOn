@@ -194,7 +194,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     if (project === null) {
       setState({
         status: "failed",
-        message: gt("None of your machines can start a thread without a project right now."),
+        message: gt("None of your machines can start a thread without a subject right now."),
       });
       return;
     }
@@ -266,7 +266,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     if (project === null) {
       setState({
         status: "failed",
-        message: gt("The clone started, but its project did not appear."),
+        message: gt("The clone started, but its subject did not appear."),
       });
       return;
     }
@@ -391,13 +391,13 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       return (
         <LinkPage
           title={gt("You don't have {repository}", { repository: name })}
-          description={gt("Clone it to work on it here, or start without a project.")}
+          description={gt("Clone it to work on it here, or start without a subject.")}
         >
           <Button size="sm" onClick={() => void cloneRepository(state.repository)}>
             {gt("Clone {repository}", { repository: name })}
           </Button>
           <Button size="sm" variant="outline" onClick={openWithoutProject}>
-            <T>Use without project</T>
+            <T>Use without subject</T>
           </Button>
         </LinkPage>
       );
@@ -438,7 +438,7 @@ function PullRequestLinkCheckout({
     <LinkPage
       title={gt("Check out {pullRequest}?", { pullRequest: `${owner}/${name}#${number}` })}
       description={gt(
-        "This puts the pull request's code in a new worktree and runs your project's setup script on it.",
+        "This puts the pull request's code in a new worktree and runs your subject's setup script on it.",
       )}
     >
       <Button

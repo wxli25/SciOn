@@ -64,13 +64,13 @@ function BoringSidebarRow() {
       {...searchableSetting("boring-sidebar")}
       devicePreference
       description={gt(
-        "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
+        "Group sidebar threads into subject folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
       )}
       control={
         <Switch
           checked={settings.boringSidebarEnabled}
           onCheckedChange={(checked) => updateSettings({ boringSidebarEnabled: Boolean(checked) })}
-          aria-label={gt("Boring sidebar (group by project)")}
+          aria-label={gt("Boring sidebar (group by subject)")}
         />
       }
     >

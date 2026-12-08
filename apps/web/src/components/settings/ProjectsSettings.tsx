@@ -10,6 +10,7 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { SettingsPageContainer, SettingsRow } from "./settingsLayout";
 import { ALL_ENVIRONMENTS_VALUE, selectEnvironmentAxis } from "./settingsScopeAxis";
+import { researchWorkbench } from "~/researchWorkbench";
 
 export function ProjectsSettings() {
   const gt = useGT();
@@ -40,10 +41,11 @@ export function ProjectsSettings() {
       (scope.reason === "project-missing" || scope.reason === "checkout-missing"));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {environment ? (
+      {/* The import runs on T3's setup page, which SciOn does not open. */}
+      {environment && researchWorkbench.upstreamServices ? (
         <div className="shrink-0 border-b border-border/60 px-6 py-3">
           <SettingsRow
-            title={gt("Import projects and their threads")}
+            title={gt("Import subjects and their threads")}
             description={environment.label}
             control={
               <Button
@@ -70,7 +72,7 @@ export function ProjectsSettings() {
         <SettingsPageContainer className="gap-6">
           <ProjectActionsSettings />
           <SettingsScopeNotice inline target="project">
-            {gt("Choose a project to manage its name, icon, checkouts and actions.")}
+            {gt("Choose a subject to manage its name, icon, checkouts and actions.")}
           </SettingsScopeNotice>
         </SettingsPageContainer>
       )}

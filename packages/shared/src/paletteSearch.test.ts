@@ -655,7 +655,7 @@ describe("rankSearchGroups", () => {
 
 describe("rankSearchGroups with keywords and picks", () => {
   it("matches inside a word only in thread titles", () => {
-    expect(scoreSearchTerms("arch", ["Search project contents"])).toBeNull();
+    expect(scoreSearchTerms("arch", ["Search subject contents"])).toBeNull();
     expect(
       scoreThreadSearch("arch", thread("Notes", { branch: "research-extension-system" }), NOW),
     ).toBeNull();

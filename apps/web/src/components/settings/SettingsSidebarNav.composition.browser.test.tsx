@@ -15,6 +15,13 @@ vi.mock("./useAvailableSettingsSearchItems", () => ({
   useHasSecretProvidersEnvironment: () => false,
 }));
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
+// These cases cover every settings page; settingsSearch.research.test.ts covers the ones SciOn leaves out.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return {
+    researchWorkbench: { ...researchWorkbench, sourceControl: true, remoteConnections: true },
+  };
+});
 
 it("ignores composing keys in the search", async () => {
   await using screen = await render(

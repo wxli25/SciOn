@@ -114,7 +114,7 @@ function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
             <T>Couldn’t start a new thread</T>
           </EmptyTitle>
           <EmptyDescription>
-            <T>The project is still available. Try opening the draft again.</T>
+            <T>The subject is still available. Try opening the draft again.</T>
           </EmptyDescription>
           <div className="mt-5 flex justify-center">
             <Button size="sm" onClick={onRetry}>

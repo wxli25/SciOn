@@ -99,10 +99,10 @@ export function IssueFiltersMenu(props: {
           <MenuSub>
             <MenuSubTrigger>
               <FolderGit2Icon aria-hidden className="size-3.5" />
-              <span className="flex-1">{gt("Projects")}</span>
+              <span className="flex-1">{gt("Subjects")}</span>
               <span className="min-w-0 max-w-32 truncate text-xs text-muted-foreground">
                 {props.hiddenProjects.size === 0
-                  ? gt("All projects")
+                  ? gt("All subjects")
                   : gt("{hidden} hidden", { hidden: props.hiddenProjects.size })}
               </span>
             </MenuSubTrigger>
@@ -180,8 +180,8 @@ function ProjectChoices(props: {
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
-          placeholder={gt("Search projects")}
-          aria-label={gt("Search projects")}
+          placeholder={gt("Search subjects")}
+          aria-label={gt("Search subjects")}
         />
       ) : null}
       <MenuCheckboxItem
@@ -198,7 +198,7 @@ function ProjectChoices(props: {
         </span>
       </MenuCheckboxItem>
       <MenuSeparator />
-      {visible.length === 0 ? <MenuItem disabled>{gt("No matching projects.")}</MenuItem> : null}
+      {visible.length === 0 ? <MenuItem disabled>{gt("No matching subjects.")}</MenuItem> : null}
       {visible.map((project) => {
         const key = pullRequestProjectKey(project);
         return (

@@ -113,7 +113,7 @@ export function useProjectCloneBanner(activeProjectRef: ScopedProjectRef | null)
             variant="ghost"
             onClick={() => void removeClonedProject({ environmentId, projectId })}
           >
-            <T>Remove project</T>
+            <T>Remove subject</T>
           </Button>
           <Button
             size="xs"

@@ -810,7 +810,9 @@ export function useComposerSend(input: ComposerSendInput) {
           type: "warning",
           title: m(msg("Choose models and a base branch")),
           description: m(
-            msg("Multiple models need a new thread in a Git project. Each gets its own worktree."),
+            msg(
+              "Multiple models need a new thread in a subject kept in Git. Each gets its own worktree.",
+            ),
           ),
         }),
       );
@@ -1001,8 +1003,8 @@ export function useComposerSend(input: ComposerSendInput) {
       toastManager.add(
         stackedThreadToast({
           type: "warning",
-          title: m(msg("Choose a project first")),
-          description: m(msg("This draft no longer points to an available project.")),
+          title: m(msg("Choose a subject first")),
+          description: m(msg("This draft no longer points to an available subject.")),
         }),
       );
       return;

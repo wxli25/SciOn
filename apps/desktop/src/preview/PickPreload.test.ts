@@ -1,4 +1,8 @@
-import type { PreviewAnnotationPayload } from "@t3tools/contracts";
+import type {
+  DesktopPreviewAnnotationCopy,
+  DesktopPreviewAnnotationOptions,
+  PreviewAnnotationPayload,
+} from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { ELEMENT_PICKED_CHANNEL, START_PICK_CHANNEL } from "./GuestProtocol.ts";
@@ -23,7 +27,7 @@ vi.mock("electron", () => ({
 
 vi.mock("./PageWorldBridge.ts", () => ({ pageWorld: { elementContext: pageElementContext } }));
 
-const startAnnotation = (): ShadowRoot => {
+const startAnnotation = (options?: DesktopPreviewAnnotationOptions): ShadowRoot => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -41,7 +45,8 @@ const startAnnotation = (): ShadowRoot => {
     }
   }
   using attachShadow = vi.spyOn(Element.prototype, "attachShadow");
-  for (const listener of ipcListeners.get(START_PICK_CHANNEL) ?? []) listener({}, undefined, false);
+  for (const listener of ipcListeners.get(START_PICK_CHANNEL) ?? [])
+    listener({}, undefined, false, undefined, options);
   const shadowRoot = attachShadow.mock.results[0]?.value;
   if (!(shadowRoot instanceof ShadowRoot)) throw new Error("annotation overlay did not start");
   return shadowRoot;
@@ -91,6 +96,59 @@ it("switches tools from the keyboard after a toolbar button is clicked", () => {
     document.documentElement.getAttribute("data-t3code-annotation-tool"),
     "V should switch to Select while focus is on a toolbar button",
   ).toBe("select");
+});
+
+const CHINESE_COPY: DesktopPreviewAnnotationCopy = {
+  select: "选取",
+  selectHint: "点选页面上的内容 (V)",
+  region: "框选",
+  regionHint: "画一个区域，或框选其中的内容 (R)",
+  draw: "手绘",
+  drawHint: "手绘标记 (D)",
+  erase: "擦除",
+  eraseHint: "去掉一处标注 (E)",
+  commentPlaceholder: "就这段内容提问，或写点备注…",
+  attach: "加入",
+  attachHint: "把标注和截图加入消息 (Enter)",
+  attachOrSendHint: "把标注和截图加入消息 (Enter)。按 Ctrl+Enter 或 Cmd+Enter 直接发送。",
+  capturing: "正在截图…",
+  dragEditor: "拖动标注框",
+  voiceInput: "语音输入",
+  startVoice: "开始语音输入",
+  openVoiceSettings: "打开语音设置",
+  cancelVoice: "取消语音输入",
+  dismissVoiceError: "关闭语音输入的报错",
+  finishVoice: "结束语音输入",
+  voiceBusy: "语音输入正忙",
+  skipCleanup: "跳过",
+  skipCleanupHint: "跳过文字整理",
+};
+
+it("writes the overlay in the words the window sends", () => {
+  const shadowRoot = startAnnotation({ copy: CHINESE_COPY });
+  const buttons = Array.from(shadowRoot.querySelectorAll("button"));
+
+  expect(buttons.map((button) => button.textContent).filter(Boolean)).toEqual([
+    "选取",
+    "框选",
+    "手绘",
+    "擦除",
+    "⠿",
+    "加入",
+    "跳过",
+  ]);
+  expect(buttons.find((button) => button.textContent === "框选")?.title).toBe(
+    "画一个区域，或框选其中的内容 (R)",
+  );
+  expect(shadowRoot.querySelector("textarea")?.placeholder).toBe("就这段内容提问，或写点备注…");
+  expect(shadowRoot.querySelector('button[aria-label="开始语音输入"]')).not.toBeNull();
+});
+
+it("offers the restyle panel unless the window leaves it out", () => {
+  const restyle = 'button[aria-label="Expand annotation editor"]';
+
+  expect(startAnnotation().querySelector(restyle)).not.toBeNull();
+  expect(startAnnotation({ styleEditor: false }).querySelector(restyle)).toBeNull();
 });
 
 it("keeps the tool while typing a tool key in the comment", () => {

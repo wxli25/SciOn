@@ -345,14 +345,14 @@ export function DiscoveryItemRow({
                     checked={offered.checked}
                     disabled={offered.disabled}
                     onCheckedChange={offered.onChange}
-                    aria-label={gt("Offer {label} when adding or publishing a project", {
+                    aria-label={gt("Offer {label} when adding or publishing a subject", {
                       label: item.label,
                     })}
                   />
                 }
                 label={
                   <>
-                    <T>Offer when adding or publishing a project</T>
+                    <T>Offer when adding or publishing a subject</T>
                   </>
                 }
               />

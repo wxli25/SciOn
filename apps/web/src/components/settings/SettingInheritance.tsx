@@ -133,7 +133,7 @@ export function settingInheritanceLayers(
   if (target.projectId !== null && isProjectScopedSettingKey(key)) {
     layers.push({
       key: "project",
-      label: resolve(msg("Project")),
+      label: resolve(msg("Subject")),
       value:
         source === "project"
           ? formatValue(key, target.settings[key], resolve)
@@ -222,7 +222,7 @@ export function SettingInheritance({
   const overrideSummary =
     overridingProjects.length > 0
       ? gt(
-          "{summary} · {count, plural, one {{count} project override} other {{count} project overrides}}",
+          "{summary} · {count, plural, one {{count} subject override} other {{count} subject overrides}}",
           { summary, count: overridingProjects.length },
         )
       : summary;

@@ -10,7 +10,7 @@ test(
     await t3.open();
 
     await screen.getByRole("combobox", "Projects").tap();
-    await screen.getByRole("option", "Add project").tap();
+    await screen.getByRole("option", "Add subject").tap();
     await screen.getByText("Git URL").tap();
     await screen.getByRole("combobox").fill("https://github.com/pingdotgg/t3code.git");
     const submit = screen.getByRole("button", "Continue (Enter)");

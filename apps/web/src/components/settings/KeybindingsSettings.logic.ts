@@ -155,7 +155,7 @@ export function parseWhenExpressionDraft(
 
 export const KEYBINDING_SOURCE_LABELS = {
   Custom: msg("Custom", { $context: "keybinding source badge" }),
-  Project: msg("Project", { $context: "keybinding source badge" }),
+  Project: msg("Subject", { $context: "keybinding source badge" }),
 };
 
 function sourceForBinding(binding: ResolvedKeybindingRule): KeybindingSource {
@@ -282,7 +282,7 @@ const KEYBINDING_GROUPS = [
     title: msg("Appearance"),
     prefixes: ["theme", "appearance", "themeEditor"],
   },
-  { id: "scripts", title: msg("Project scripts"), prefixes: ["script"] },
+  { id: "scripts", title: msg("Subject scripts"), prefixes: ["script"] },
 ] as const;
 const OTHER_KEYBINDING_GROUP = {
   id: "other",
@@ -505,7 +505,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "preview.resetZoom": msg("Preview: Reset Zoom"),
   "commandPalette.toggle": msg("Command Palette: Toggle"),
   "filePicker.toggle": msg("File Picker: Toggle"),
-  "projectSearch.toggle": msg("Project Search: Toggle"),
+  "projectSearch.toggle": msg("Subject Search: Toggle"),
   "usage.open": msg("Usage: Toggle"),
   "theme.select": msg("Theme: Select"),
   "appearance.cycle": msg("Appearance: Cycle"),
@@ -522,7 +522,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "composer.branch": msg("Composer: Branch"),
   "chat.new": msg("Chat: New"),
   "chat.newLocal": msg("Chat: New Local"),
-  "chat.newWithoutProject": msg("Chat: New Without Project"),
+  "chat.newWithoutProject": msg("Chat: New Without Subject"),
   "chat.find": msg("Chat: Find"),
   "editor.openFavorite": msg("Editor: Open Favorite"),
   "modelPicker.toggle": msg("Model Picker: Toggle"),

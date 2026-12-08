@@ -173,7 +173,7 @@ const NEW_THREAD_DESTINATION = " new-thread";
 
 const WORKSPACE_MODE_LABELS: Record<WorkspaceMode, string> = {
   worktree: msg("Create a new worktree"),
-  root: msg("Use the project checkout"),
+  root: msg("Use the subject checkout"),
   existing_worktree: msg("Use a specific checkout"),
 };
 
@@ -639,7 +639,7 @@ function ScheduledTaskEnvironmentList({
         <SettingsRow
           title={gt("Task unavailable")}
           description={gt(
-            "This task was deleted or belongs to a different project. Check your project filter.",
+            "This task was deleted or belongs to a different subject. Check your subject filter.",
           )}
           role="status"
         />
@@ -648,7 +648,7 @@ function ScheduledTaskEnvironmentList({
       {populated.length === 0 && loaded.length > 0 && !loading ? (
         <SettingsRow
           title={gt("No scheduled tasks")}
-          description={gt("No tasks match this environment and project selection.")}
+          description={gt("No tasks match this environment and subject selection.")}
         />
       ) : null}
       {Object.entries(summaries).map(([label, entries]) => {
@@ -747,7 +747,7 @@ function ScheduledTaskEnvironmentSection({
             <SettingsRow
               title={gt("Task unavailable")}
               description={gt(
-                "This task was deleted or belongs to a different project. Check your project filter.",
+                "This task was deleted or belongs to a different subject. Check your subject filter.",
               )}
               role="status"
             />
@@ -755,7 +755,7 @@ function ScheduledTaskEnvironmentSection({
           {tasks.length === 0 ? (
             <SettingsRow
               title={gt("No scheduled tasks")}
-              description={gt("No tasks match this environment and project selection.")}
+              description={gt("No tasks match this environment and subject selection.")}
             />
           ) : (
             tasks.map((task) => (
@@ -1649,7 +1649,7 @@ function ScheduledTaskEditorForm({
     ) {
       reportFailure(
         gt("Scheduled task is incomplete"),
-        gt("Add a title, prompt, project, and model."),
+        gt("Add a title, prompt, subject, and model."),
       );
       return;
     }
@@ -1867,7 +1867,7 @@ function ScheduledTaskEditorForm({
           />
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={gt("Project")} htmlFor="scheduled-task-project">
+            <Field label={gt("Subject")} htmlFor="scheduled-task-project">
               <Select
                 value={selectedProjectId}
                 onValueChange={(projectId) =>
@@ -1875,7 +1875,7 @@ function ScheduledTaskEditorForm({
                 }
               >
                 <SelectTrigger size="sm" id="scheduled-task-project">
-                  <SelectValue placeholder={gt("Select a project")}>
+                  <SelectValue placeholder={gt("Select a subject")}>
                     {selectedProject?.title}
                   </SelectValue>
                 </SelectTrigger>
@@ -1914,7 +1914,7 @@ function ScheduledTaskEditorForm({
                     <T>Create a new worktree</T>
                   </SelectItem>
                   <SelectItem value="root">
-                    <T>Use the project checkout</T>
+                    <T>Use the subject checkout</T>
                   </SelectItem>
                   <SelectItem value="existing_worktree">
                     <T>Use a specific checkout</T>

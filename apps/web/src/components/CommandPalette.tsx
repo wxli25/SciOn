@@ -316,7 +316,7 @@ function openIntentView(
     case "new-thread-in":
       return {
         addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
-        groups: [{ value: NEW_THREAD_IN_GROUP, label: resolve(msg("Projects")), items: [] }],
+        groups: [{ value: NEW_THREAD_IN_GROUP, label: resolve(msg("Subjects")), items: [] }],
       };
     case "change-theme":
       return {
@@ -394,7 +394,7 @@ function CommandPaletteDialog(props: {
         props.mode === "files"
           ? gt("File picker")
           : props.mode === "content"
-            ? gt("Search project contents")
+            ? gt("Search subject contents")
             : gt("Command palette")
       }
       className={cn("overflow-hidden", props.mode === "content" && "h-105")}
@@ -977,7 +977,7 @@ function OpenCommandPaletteDialog(props: {
           kind: "action" as const,
           value: NEW_THREAD_NO_PROJECT_VALUE,
           searchTerms: ["no project", "without project", "none"],
-          title: gt("No project"),
+          title: gt("No subject"),
           icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
           shortcutCommand: "chat.newWithoutProject" as const,
           run: () => startScratchThread(scratchTargetEnvironmentId),
@@ -1339,7 +1339,7 @@ function OpenCommandPaletteDialog(props: {
                 value: "action:add-project:connect-environment",
                 searchTerms: ["connect", "environment", "connection", "settings"],
                 title: gt("Connect an environment"),
-                description: gt("No connected environment can add a project"),
+                description: gt("No connected environment can add a subject"),
                 icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
                 keepOpen: true,
                 run: async () => {
@@ -1411,7 +1411,7 @@ function OpenCommandPaletteDialog(props: {
       title: gt("New thread in..."),
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
-      groups: [{ value: NEW_THREAD_IN_GROUP, label: gt("Projects"), items: projectThreadItems }],
+      groups: [{ value: NEW_THREAD_IN_GROUP, label: gt("Subjects"), items: projectThreadItems }],
     });
   }
 
@@ -1420,7 +1420,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "action:new-thread-without-project",
       searchTerms: ["new thread", "no project", "without project", "none", "chat"],
-      title: gt("New thread without a project"),
+      title: gt("New thread without a subject"),
       icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.newWithoutProject",
       run: () => startScratchThread(scratchTargetEnvironmentId),
@@ -1645,7 +1645,7 @@ function OpenCommandPaletteDialog(props: {
     kind: "action",
     value: "action:search-project-contents",
     searchTerms: ["search project", "find in files", "grep", "content search", "text search"],
-    title: gt("Search project contents"),
+    title: gt("Search subject contents"),
     icon: <TextSearchIcon className={ITEM_ICON_CLASS} />,
     keepOpen: true,
     shortcutCommand: "projectSearch.toggle",
@@ -1849,7 +1849,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "action:project-pin",
       searchTerms: ["pin", "unpin", "project", "favorite"],
-      title: currentProjectGroup.pinned ? gt("Unpin project") : gt("Pin project"),
+      title: currentProjectGroup.pinned ? gt("Unpin subject") : gt("Pin subject"),
       description: currentProjectGroup.displayName,
       icon: currentProjectGroup.pinned ? (
         <PinOffIcon className={ITEM_ICON_CLASS} />
@@ -1877,7 +1877,7 @@ function OpenCommandPaletteDialog(props: {
         "remove",
         "t3.json",
       ],
-      title: gt("Project settings"),
+      title: gt("Subject settings"),
       description: contextualProjectGroup.displayName,
       icon: <FolderIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
@@ -1906,7 +1906,7 @@ function OpenCommandPaletteDialog(props: {
           ? [
               {
                 value: NEW_THREAD_IN_GROUP,
-                label: gt("Projects"),
+                label: gt("Subjects"),
                 // Every project archived and no "No project" home leaves only adding one.
                 items: projectThreadItems.length > 0 ? projectThreadItems : [addProjectAction],
               },
@@ -2021,7 +2021,7 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to add project"),
+          title: gt("Failed to add subject"),
           description: gt("Windows-style paths are only supported on Windows."),
         }),
       );
@@ -2032,8 +2032,8 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to add project"),
-          description: gt("Relative paths require an active project."),
+          title: gt("Failed to add subject"),
+          description: gt("Relative paths require an active subject."),
         }),
       );
       return;
@@ -2052,7 +2052,7 @@ function OpenCommandPaletteDialog(props: {
         void updateProject({
           environmentId: existing.environmentId,
           input: { projectId: existing.id, archived: false },
-        }).then((result) => reportProjectFailure(gt("Failed to unarchive project"), result));
+        }).then((result) => reportProjectFailure(gt("Failed to unarchive subject"), result));
       }
       if (await moveDraftToAddedProject(existing, router.latestLocation.pathname)) {
         closeProjectView();
@@ -2067,8 +2067,8 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Cannot add project"),
-          description: gt("This connection cannot add projects."),
+          title: gt("Cannot add subject"),
+          description: gt("This connection cannot add subjects."),
         }),
       );
       return;
@@ -2091,7 +2091,7 @@ function OpenCommandPaletteDialog(props: {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Failed to add project"),
+            title: gt("Failed to add subject"),
             description: thrownErrorMessage(error, m) ?? gt("An error occurred."),
           }),
         );
@@ -2107,7 +2107,7 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to add project"),
+          title: gt("Failed to add subject"),
           description: thrownErrorMessage(error, m) ?? gt("An error occurred."),
         }),
       );
@@ -2301,7 +2301,7 @@ function OpenCommandPaletteDialog(props: {
           type: "error",
           title: gt("Clone unavailable"),
           description: gt(
-            "This connection needs permission to write source control and add projects.",
+            "This connection needs permission to write source control and add subjects.",
           ),
         }),
       );
@@ -2325,7 +2325,7 @@ function OpenCommandPaletteDialog(props: {
         stackedThreadToast({
           type: "error",
           title: gt("Clone failed"),
-          description: gt("Relative paths require an active project."),
+          description: gt("Relative paths require an active subject."),
         }),
       );
       return;
@@ -2398,7 +2398,7 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to open project"),
+          title: gt("Failed to open subject"),
           description: thrownErrorMessage(error, m) ?? gt("An error occurred."),
         }),
       );
@@ -3012,7 +3012,7 @@ function OpenCommandPaletteDialog(props: {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not add WSL project"),
+            title: gt("Could not add WSL subject"),
             description: gt("Start the matching WSL backend, then choose the folder again."),
           }),
         );
@@ -3065,10 +3065,10 @@ function OpenCommandPaletteDialog(props: {
   const submitButtonId = useId();
   const browseSubmitLabel =
     isCloneDestinationStep && !canCloneProject
-      ? gt("This connection needs permission to write source control and add projects.")
+      ? gt("This connection needs permission to write source control and add subjects.")
       : canCreateProject
         ? `${submitActionLabel} (${addShortcutLabel})`
-        : gt("This connection cannot add projects.");
+        : gt("This connection cannot add subjects.");
   const inputAccessory =
     newProjectFlow !== null ? (
       <CommandPaletteSubmitButton
@@ -3254,11 +3254,11 @@ function OpenCommandPaletteDialog(props: {
             : addProjectCloneFlow?.step === "confirm"
               ? { emptyStateMessage: gt("Choose a destination path and press Enter to clone.") }
               : relativePathNeedsActiveProject
-                ? { emptyStateMessage: gt("Relative paths require an active project.") }
+                ? { emptyStateMessage: gt("Relative paths require an active subject.") }
                 : willCreateProjectPath
                   ? {
                       emptyStateMessage: gt(
-                        "Press Enter to create this folder and add it as a project.",
+                        "Press Enter to create this folder and add it as a subject.",
                       ),
                     }
                   : isThreadSearchPending

@@ -5,4 +5,6 @@ export const researchWorkbench = {
   remoteConnections: false,
   /** T3's setup page, phone app, `t3` command, privacy policy and requests for its own project. */
   upstreamServices: false,
+  /** The annotation overlay's panel that restyles a picked element, for asking for a change to a page's code. */
+  pageRestyling: false,
 };

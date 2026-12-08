@@ -410,15 +410,15 @@ function ProjectScopeMenu({ value, groups, environments, onChange }: SettingsSco
   }));
   return (
     <ScopeMenu
-      ariaLabel={gt("Project scope")}
+      ariaLabel={gt("Subject scope")}
       icon={selected ? <ProjectFavicon project={selected} className="size-3.5 shrink-0" /> : null}
       label={
-        selected?.displayName ?? (value.project ? gt("Unavailable project") : gt("All projects"))
+        selected?.displayName ?? (value.project ? gt("Unavailable subject") : gt("All subjects"))
       }
       value={projectAxisValue(value)}
       onChange={(next) => onChange(selectProjectAxis(value, next))}
-      searchLabel={gt("Search projects")}
-      allOption={{ value: ALL_PROJECTS_VALUE, label: gt("All projects") }}
+      searchLabel={gt("Search subjects")}
+      allOption={{ value: ALL_PROJECTS_VALUE, label: gt("All subjects") }}
       options={projects.map(({ group, machines }) => {
         const sameName = projects.filter(
           (other) =>

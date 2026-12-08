@@ -89,7 +89,7 @@ export function useNewProject() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not create the project")),
+            title: m(msg("Could not create the subject")),
             description: errorMessage(squashAtomCommandFailure(result)),
           }),
         );
@@ -110,7 +110,7 @@ export function useNewProject() {
               type: "warning",
               title: m(msg("Created {name} without a first commit", { name: input.name })),
               description: m(
-                msg("{error} The project is in {path}.", {
+                msg("{error} The subject is in {path}.", {
                   error: commitError,
                   path: workspaceRoot,
                 }),
@@ -132,7 +132,7 @@ export function useNewProject() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Failed to open project")),
+          title: m(msg("Failed to open subject")),
           description: m(
             msg("{error} It will appear in the sidebar once this client catches up.", {
               error: errorMessage(error),
@@ -147,7 +147,7 @@ export function useNewProject() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Failed to open project")),
+          title: m(msg("Failed to open subject")),
           description: errorMessage(error),
         }),
       );

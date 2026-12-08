@@ -238,15 +238,15 @@ export function ProjectSettingsPanel({
     return (
       <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
         {groups.length === 0
-          ? gt("Add a project from the sidebar to configure it here.")
-          : gt("This project is no longer available.")}
+          ? gt("Add a subject from the sidebar to configure it here.")
+          : gt("This subject is no longer available.")}
       </div>
     );
   }
   if (members.length === 0)
     return (
       <p className="p-8 text-sm text-muted-foreground">
-        <T>This checkout is no longer available in the selected project and environment.</T>
+        <T>This checkout is no longer available in the selected subject and environment.</T>
       </p>
     );
   const scopedGroup = scopeProjectSettingsGroup(selected, members);
@@ -322,11 +322,11 @@ function ProjectDetail({
     const title = input.value.trim();
     if (!title) {
       input.value = group.displayName;
-      toastManager.add({ type: "warning", title: gt("Project title cannot be empty") });
+      toastManager.add({ type: "warning", title: gt("Subject title cannot be empty") });
       return;
     }
     if (!projectGroupTitleNeedsUpdate(group.memberProjects, title, wasEdited)) return;
-    await updateAllMembers({ title }, gt("Failed to rename project"));
+    await updateAllMembers({ title }, gt("Failed to rename subject"));
   };
 
   const [faviconPickerOpen, setFaviconPickerOpen] = useComposerMenuState(!canEditGroup);
@@ -337,7 +337,7 @@ function ProjectDetail({
     if (savingFaviconRef.current) return;
     savingFaviconRef.current = true;
     setIsSavingFavicon(true);
-    await updateAllMembers(input, gt("Failed to update project icon"));
+    await updateAllMembers(input, gt("Failed to update subject icon"));
     for (const member of group.memberProjects) {
       const update = typeof input === "function" ? input(member) : input;
       if (update.faviconPath === undefined || update.projectIcon) continue;
@@ -357,7 +357,7 @@ function ProjectDetail({
     group.memberProjects.some((member) => member.title !== SCRATCH_PROJECT_TITLE);
 
   const removeMembers = async (members: ReadonlyArray<SidebarProjectGroupMember>) => {
-    if (checkProjectAccess(members, gt("Failed to remove project"))) return;
+    if (checkProjectAccess(members, gt("Failed to remove subject"))) return;
     const api = readLocalApi();
     if (!api) return;
 
@@ -376,7 +376,7 @@ function ProjectDetail({
       api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
     );
     if (confirmed._tag === "Failure" || !confirmed.value) return;
-    if (checkProjectAccess(members, gt("Failed to remove project"))) return;
+    if (checkProjectAccess(members, gt("Failed to remove subject"))) return;
 
     const draftStore = useComposerDraftStore.getState();
     const remainingMember = allMembers.find(
@@ -387,7 +387,7 @@ function ProjectDetail({
         ),
     );
     for (const member of members) {
-      if (checkProjectAccess([member], gt("Failed to remove project"))) return;
+      if (checkProjectAccess([member], gt("Failed to remove subject"))) return;
       const memberThreads = projectThreads.filter(
         (thread) => thread.environmentId === member.environmentId && thread.projectId === member.id,
       );
@@ -463,8 +463,8 @@ function ProjectDetail({
     <SettingsSection title={gt("Checkouts")}>
       <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
         <T>
-          Grouping rule decides how each checkout joins project groups in the sidebar. Changing it
-          can move a checkout to a different project.
+          Grouping rule decides how each checkout joins subject groups in the sidebar. Changing it
+          can move a checkout to a different subject.
         </T>
       </p>
       {Array.from(checkoutsByEnvironment, ([environmentId, members]) => {
@@ -541,33 +541,33 @@ function ProjectDetail({
           <InfoIcon aria-hidden />
           <AlertDescription>
             <T>
-              Can't find a setting? Keep this project picked above and hop to any other settings
+              Can't find a setting? Keep this subject picked above and hop to any other settings
               page.
             </T>
           </AlertDescription>
         </Alert>
-        <SettingsSection id="project-overview" title={gt("Project")} hideTitle>
+        <SettingsSection id="project-overview" title={gt("Subject")} hideTitle>
           {!canEditGroup ? (
             <p className="px-3 py-2 text-sm text-muted-foreground sm:px-4">
               {group.memberProjects.length > 1
                 ? gt("Shared settings require permission to change every checkout in this group.")
-                : gt("This connection cannot change this project.")}
+                : gt("This connection cannot change this subject.")}
             </p>
           ) : null}
           <SettingsRow
             title={gt("Name")}
             description={gt(
-              "The shared name for this project group in the sidebar and thread lists.",
+              "The shared name for this subject group in the sidebar and thread lists.",
             )}
             resetAction={
               canResetScratchTitle ? (
                 <SettingResetButton
-                  ariaLabel={gt("Reset project name to default")}
+                  ariaLabel={gt("Reset subject name to default")}
                   disabled={!canEditGroup}
                   onClick={() =>
                     void updateAllMembers(
                       { title: SCRATCH_PROJECT_TITLE },
-                      gt("Failed to rename project"),
+                      gt("Failed to rename subject"),
                     )
                   }
                 />
@@ -578,7 +578,7 @@ function ProjectDetail({
                 key={`${group.projectKey}:${group.displayName}`}
                 size="sm"
                 className="w-full sm:w-64"
-                aria-label={gt("Project name")}
+                aria-label={gt("Subject name")}
                 disabled={!canEditGroup}
                 defaultValue={group.displayName}
                 onChange={() => {
@@ -597,7 +597,7 @@ function ProjectDetail({
             }
           />
           <SettingsRow
-            title={gt("Project icon")}
+            title={gt("Subject icon")}
             description={
               projectIcon?.kind === "lucide"
                 ? `${projectIcon.name} · ${projectIcon.color}`
@@ -610,7 +610,7 @@ function ProjectDetail({
             resetAction={
               group.memberProjects.some((member) => !hasDefaultProjectIcon(member)) ? (
                 <SettingResetButton
-                  ariaLabel={gt("Reset project icon to default")}
+                  ariaLabel={gt("Reset subject icon to default")}
                   disabled={isSavingFavicon || !canEditGroup}
                   onClick={() => void setProjectIcon(defaultProjectIcon)}
                 />
@@ -623,7 +623,7 @@ function ProjectDetail({
                   size="sm"
                   variant="outline"
                   type="button"
-                  aria-label={gt("Choose a project icon")}
+                  aria-label={gt("Choose a subject icon")}
                   disabled={isSavingFavicon || !canEditGroup}
                   onClick={() => setIconPickerOpen(true)}
                 >
@@ -633,7 +633,7 @@ function ProjectDetail({
                   size="sm"
                   variant="outline"
                   type="button"
-                  aria-label={gt("Choose a project icon file")}
+                  aria-label={gt("Choose a subject icon file")}
                   disabled={isSavingFavicon || !canEditGroup}
                   onClick={() => setFaviconPickerOpen(true)}
                 >
@@ -646,7 +646,7 @@ function ProjectDetail({
             <>
               <SettingsRow
                 title={gt("Pin")}
-                description={gt("Pinned projects come first in project pickers.")}
+                description={gt("Pinned subjects come first in subject pickers.")}
                 control={
                   <Switch
                     checked={group.pinned}
@@ -654,10 +654,10 @@ function ProjectDetail({
                     onCheckedChange={(checked) =>
                       void organize(
                         { pinned: Boolean(checked) },
-                        checked ? gt("Failed to pin project") : gt("Failed to unpin project"),
+                        checked ? gt("Failed to pin subject") : gt("Failed to unpin subject"),
                       )
                     }
-                    aria-label={gt("Pin project")}
+                    aria-label={gt("Pin subject")}
                   />
                 }
               />
@@ -665,8 +665,8 @@ function ProjectDetail({
                 title={gt("Archive")}
                 description={
                   group.archived
-                    ? gt("Hidden from project pickers. Threads and files are kept.")
-                    : gt("Hides the project from project pickers. Threads and files are kept.")
+                    ? gt("Hidden from subject pickers. Threads and files are kept.")
+                    : gt("Hides the subject from subject pickers. Threads and files are kept.")
                 }
                 control={
                   <Button
@@ -677,8 +677,8 @@ function ProjectDetail({
                       void organize(
                         { archived: !group.archived },
                         group.archived
-                          ? gt("Failed to unarchive project")
-                          : gt("Failed to archive project"),
+                          ? gt("Failed to unarchive subject")
+                          : gt("Failed to archive subject"),
                       )
                     }
                   >
@@ -702,8 +702,8 @@ function ProjectDetail({
               hasOtherMembers
                 ? gt("Remove checkout")
                 : group.memberProjects.length > 1
-                  ? gt("Remove this project everywhere")
-                  : gt("Remove project")
+                  ? gt("Remove this subject everywhere")
+                  : gt("Remove subject")
             }
             description={
               hasOtherMembers
@@ -715,7 +715,7 @@ function ProjectDetail({
                       "{count, plural, other {Deletes all {count} checkout entries and their threads on every machine. Files on disk are not touched.}}",
                       { count: group.memberProjects.length },
                     )
-                  : gt("Deletes the project entry and its threads. Files on disk are not touched.")
+                  : gt("Deletes the subject entry and its threads. Files on disk are not touched.")
             }
             control={
               <Button
@@ -729,7 +729,7 @@ function ProjectDetail({
                   ? gt("Remove checkout")
                   : group.memberProjects.length > 1
                     ? gt("Remove all entries")
-                    : gt("Remove project")}
+                    : gt("Remove subject")}
               </Button>
             }
           />

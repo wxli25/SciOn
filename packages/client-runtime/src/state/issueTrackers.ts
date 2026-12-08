@@ -141,11 +141,11 @@ export function issueTrackerSummary(
         `Connected as ${tracker.account} · no projects linked yet. Link one to a ${tracker.displayName} ${tracker.scopeNoun} to list its issues.`,
         [
           msg(
-            "Connected as {account} · no projects linked yet. Link one to a Linear team to list its issues.",
+            "Connected as {account} · no subjects linked yet. Link one to a Linear team to list its issues.",
             { account: tracker.account },
           ),
           msg(
-            "Connected as {account} · no projects linked yet. Link one to a Jira project to list its issues.",
+            "Connected as {account} · no subjects linked yet. Link one to a Jira project to list its issues.",
             { account: tracker.account },
           ),
         ],
@@ -153,7 +153,7 @@ export function issueTrackerSummary(
       )
     : resolve(
         msg(
-          "{count, plural, one {Connected as {account} · {count} project linked} other {Connected as {account} · {count} projects linked}}",
+          "{count, plural, one {Connected as {account} · {count} subject linked} other {Connected as {account} · {count} subjects linked}}",
           { account: tracker.account, count: linked },
         ),
       );

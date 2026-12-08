@@ -259,14 +259,14 @@ it.each([
     source: "Open local folder",
     keys: "",
     deniedScope: AuthOrchestrationOperateScope,
-    description: "This connection cannot add projects.",
+    description: "This connection cannot add subjects.",
   },
   {
     step: "permission-blocked destination",
     source: "Git URL",
     keys: "https://example.com/team/project.git{Enter}",
     deniedScope: AuthSourceControlWriteScope,
-    description: "This connection needs permission to write source control and add projects.",
+    description: "This connection needs permission to write source control and add subjects.",
   },
 ])(
   "tells screen readers how to submit the $step step",

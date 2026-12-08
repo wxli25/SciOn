@@ -81,7 +81,7 @@ export function LocalEnvironmentSetting() {
             <AlertDialogDescription>
               {enabled
                 ? gt(
-                    "SciOn will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
+                    "SciOn will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your subjects, history, and remote environments are unaffected.",
                   )
                 : gt("SciOn will restart and start running a server on this computer again.")}
             </AlertDialogDescription>

@@ -22,7 +22,7 @@ function LongPalette() {
   return (
     <CommandDialog open>
       <CommandDialogPopup aria-label="Command palette">
-        <CommandPaletteContent items={items} inputProps={{ placeholder: "Search projects" }}>
+        <CommandPaletteContent items={items} inputProps={{ placeholder: "Search subjects" }}>
           <CommandList>
             {(item: string) => <CommandItem value={item}>{item}</CommandItem>}
           </CommandList>
@@ -44,7 +44,7 @@ function SubmenuPalette() {
           <CommandPaletteContent
             items={["Project A"]}
             inputProps={{
-              placeholder: "Search projects",
+              placeholder: "Search subjects",
               startAddon: (
                 <button type="button" aria-label="Back">
                   Back
@@ -224,7 +224,7 @@ describe("CommandPaletteContent", () => {
 
     await userEvent.click(page.getByRole("button", { name: "Open" }));
 
-    await expect.element(page.getByPlaceholder("Search projects")).toHaveFocus();
+    await expect.element(page.getByPlaceholder("Search subjects")).toHaveFocus();
   });
 
   it("focuses the dialog popup when its search input is disabled", async () => {

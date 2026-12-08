@@ -74,8 +74,8 @@ export function useHandoffProject(
             if (projectId && targetId) setPicked({ environmentId: targetId, projectId });
           }}
         >
-          <SelectTrigger size="sm" aria-label={gt("Choose a project")}>
-            <SelectValue>{project?.title ?? gt("Choose a project")}</SelectValue>
+          <SelectTrigger size="sm" aria-label={gt("Choose a subject")}>
+            <SelectValue>{project?.title ?? gt("Choose a subject")}</SelectValue>
           </SelectTrigger>
           <SelectPopup alignItemWithTrigger={false}>
             {candidates.map((candidate) => (

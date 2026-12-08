@@ -361,9 +361,9 @@ function ProjectBindings({
   return (
     <>
       <SettingsRow
-        title={gt("Projects")}
+        title={gt("Subjects")}
         description={gt(
-          "Pick one or more {tracker} {scope}s for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.",
+          "Pick one or more {tracker} {scope}s for each subject. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.",
           { tracker: tracker.displayName, scope: tracker.scopeNoun },
         )}
       />

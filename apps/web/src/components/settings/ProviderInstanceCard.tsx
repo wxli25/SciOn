@@ -673,7 +673,7 @@ function ProjectOverrideInheritance({
   const layers = [
     {
       key: "project",
-      label: gt("Project", { $context: "settings layer" }),
+      label: gt("Subject", { $context: "settings layer" }),
       enabled: projectEnabled,
       effective: true,
     },
@@ -693,14 +693,14 @@ function ProjectOverrideInheritance({
               <Button
                 size="icon-micro"
                 variant="ghost-muted"
-                aria-label={gt("Overridden for this project. Show where this value comes from")}
+                aria-label={gt("Overridden for this subject. Show where this value comes from")}
               />
             }
           />
         }
         label={
           <>
-            <T>Overridden for this project</T>
+            <T>Overridden for this subject</T>
           </>
         }
       >

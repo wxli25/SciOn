@@ -46,13 +46,13 @@ export function planProjectRemoval<
           )
         : resolve(
             msg(
-              '{count, plural, one {Remove project "{label}" and delete its {count} thread?} other {Remove project "{label}" and delete its {count} threads?}}',
+              '{count, plural, one {Remove subject "{label}" and delete its {count} thread?} other {Remove subject "{label}" and delete its {count} threads?}}',
               { count: threadCount, label: targetLabel },
             ),
           )
       : targetKind === "checkout"
         ? resolve(msg('Remove checkout "{label}"?', { label: targetLabel }))
-        : resolve(msg('Remove project "{label}"?', { label: targetLabel })),
+        : resolve(msg('Remove subject "{label}"?', { label: targetLabel })),
     ...(singleMember
       ? [
           resolve(msg("Path: {path}", { path: singleMember.workspaceRoot })),
@@ -66,7 +66,7 @@ export function planProjectRemoval<
               ]
             : []),
         ]
-      : [resolve(msg("This removes {count} grouped project entries.", { count: members.length }))]),
+      : [resolve(msg("This removes {count} grouped subject entries.", { count: members.length }))]),
     ...(threadCount > 0
       ? [
           resolve(
@@ -77,8 +77,8 @@ export function planProjectRemoval<
         ]
       : [resolve(msg("Any archived threads are deleted from SciOn. Provider sessions are kept."))]),
     isWholeGroup && !hasOtherMembers
-      ? resolve(msg("This removes only the project entries, not the files on disk."))
-      : resolve(msg("Other entries in this grouped project are unaffected.")),
+      ? resolve(msg("This removes only the subject entries, not the files on disk."))
+      : resolve(msg("Other entries in this grouped subject are unaffected.")),
     resolve(msg("This action cannot be undone.")),
   ].join("\n");
 

@@ -781,7 +781,7 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Launch\nLaunching\nLaunched\na project thread",
     {
       detail: msg(
-        "{status, select, inProgress {Launching a project thread} completed {Launched a project thread} failed {Failed to launch a project thread} declined {Declined to launch a project thread} stopped {Stopped launching a project thread} other {Launching a project thread}}",
+        "{status, select, inProgress {Launching a subject thread} completed {Launched a subject thread} failed {Failed to launch a subject thread} declined {Declined to launch a subject thread} stopped {Stopped launching a subject thread} other {Launching a subject thread}}",
       ),
     },
   ],
@@ -789,7 +789,7 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "List\nListing\nListed\nprojects",
     {
       detail: msg(
-        "{status, select, inProgress {Listing projects} completed {Listed projects} failed {Failed to list projects} declined {Declined to list projects} stopped {Stopped listing projects} other {Listing projects}}",
+        "{status, select, inProgress {Listing subjects} completed {Listed subjects} failed {Failed to list subjects} declined {Declined to list subjects} stopped {Stopped listing subjects} other {Listing subjects}}",
       ),
     },
   ],
@@ -797,7 +797,7 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Read\nReading\nRead\na project",
     {
       detail: msg(
-        "{status, select, inProgress {Reading a project} completed {Read a project} failed {Failed to read a project} declined {Declined to read a project} stopped {Stopped reading a project} other {Reading a project}}",
+        "{status, select, inProgress {Reading a subject} completed {Read a subject} failed {Failed to read a subject} declined {Declined to read a subject} stopped {Stopped reading a subject} other {Reading a subject}}",
       ),
     },
   ],
@@ -805,7 +805,7 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Register\nRegistering\nRegistered\na project",
     {
       detail: msg(
-        "{status, select, inProgress {Registering a project} completed {Registered a project} failed {Failed to register a project} declined {Declined to register a project} stopped {Stopped registering a project} other {Registering a project}}",
+        "{status, select, inProgress {Registering a subject} completed {Registered a subject} failed {Failed to register a subject} declined {Declined to register a subject} stopped {Stopped registering a subject} other {Registering a subject}}",
       ),
     },
   ],
@@ -813,7 +813,7 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Update\nUpdating\nUpdated\na project",
     {
       detail: msg(
-        "{status, select, inProgress {Updating a project} completed {Updated a project} failed {Failed to update a project} declined {Declined to update a project} stopped {Stopped updating a project} other {Updating a project}}",
+        "{status, select, inProgress {Updating a subject} completed {Updated a subject} failed {Failed to update a subject} declined {Declined to update a subject} stopped {Stopped updating a subject} other {Updating a subject}}",
       ),
     },
   ],
@@ -821,7 +821,7 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Delete\nDeleting\nDeleted\na project",
     {
       detail: msg(
-        "{status, select, inProgress {Deleting a project} completed {Deleted a project} failed {Failed to delete a project} declined {Declined to delete a project} stopped {Stopped deleting a project} other {Deleting a project}}",
+        "{status, select, inProgress {Deleting a subject} completed {Deleted a subject} failed {Failed to delete a subject} declined {Declined to delete a subject} stopped {Stopped deleting a subject} other {Deleting a subject}}",
       ),
     },
   ],

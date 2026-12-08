@@ -101,7 +101,7 @@ export interface SettingsSearchAvailability {
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/diagnostics": msg("Diagnostics"),
-  "/settings/projects": msg("Projects"),
+  "/settings/projects": msg("Subjects"),
   "/settings/general": msg("General"),
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
@@ -180,16 +180,44 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
 ];
 
-const SETTINGS_NAV_GROUPS_WITHOUT_SECRETS = ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-  ...group,
-  paths: group.paths.filter((path) => path !== "/settings/secrets"),
-}));
+/** Pages for writing code, hidden along with source control. */
+const CODE_SETTINGS_PAGES: ReadonlySet<SettingsPath> = new Set([
+  "/settings/diffs",
+  "/settings/projects",
+  "/settings/source-control",
+  "/settings/worktrees",
+  "/settings/devices",
+]);
+/** Pages for reaching this computer from another one, hidden along with remote connections. */
+const REMOTE_SETTINGS_PAGES: ReadonlySet<SettingsPath> = new Set([
+  "/settings/connections",
+  "/settings/access",
+]);
+
+/** Whether the sidebar and search offer a page. A page they leave out still opens from a link. */
+export function isSettingsPageListed(path: SettingsPath): boolean {
+  return (
+    (researchWorkbench.sourceControl || !CODE_SETTINGS_PAGES.has(path)) &&
+    (researchWorkbench.remoteConnections || !REMOTE_SETTINGS_PAGES.has(path))
+  );
+}
+
+const listedNavGroups = (groups: ReadonlyArray<SettingsNavGroup>) =>
+  groups
+    .map((group) => ({ ...group, paths: group.paths.filter(isSettingsPageListed) }))
+    .filter((group) => group.paths.length > 0);
+
+const SETTINGS_NAV_GROUPS = listedNavGroups(ALL_SETTINGS_NAV_GROUPS);
+const SETTINGS_NAV_GROUPS_WITHOUT_SECRETS = listedNavGroups(
+  ALL_SETTINGS_NAV_GROUPS.map((group) => ({
+    ...group,
+    paths: group.paths.filter((path) => path !== "/settings/secrets"),
+  })),
+);
 
 /** Sidebar groups; Secrets shows only when some environment's server enables secret providers. */
 export function settingsNavGroups(hasSecretProvidersEnvironment: boolean) {
-  return hasSecretProvidersEnvironment
-    ? ALL_SETTINGS_NAV_GROUPS
-    : SETTINGS_NAV_GROUPS_WITHOUT_SECRETS;
+  return hasSecretProvidersEnvironment ? SETTINGS_NAV_GROUPS : SETTINGS_NAV_GROUPS_WITHOUT_SECRETS;
 }
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
@@ -283,7 +311,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       msg("Delete worktrees with deleted threads"),
       msg(
-        "disk storage automatic delete deleted archived threads old inactive merged settled unchanged worktrees retention days project inherit off custom",
+        "disk storage automatic delete deleted archived threads old inactive merged settled unchanged worktrees retention days subject inherit off custom",
       ),
     ],
   },
@@ -307,18 +335,18 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "project-defaults",
-    title: msg("Project defaults and overrides"),
+    title: msg("Subject defaults and overrides"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("model workspace environments projects inheritance checkout")],
+    searchTerms: [msg("model workspace environments subjects inheritance checkout")],
   },
   {
     id: "project-overview",
-    title: msg("Project overview"),
+    title: msg("Subject overview"),
     to: "/settings/projects",
     searchTerms: [
       msg("Pin"),
-      msg("Pinned projects come first in project pickers."),
+      msg("Pinned subjects come first in subject pickers."),
       msg("name icon emoji image checkout remove delete"),
     ],
   },
@@ -327,7 +355,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Default model"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("new thread project provider reasoning effort")],
+    searchTerms: [msg("new thread subject provider reasoning effort")],
   },
   {
     id: "fallback-model",
@@ -410,7 +438,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
     searchTerms: [
       msg(
-        "customize layout sidebar thread row card line branch worktree environment machine project pull request issues terminals agents hide move",
+        "customize layout sidebar thread row card line branch worktree environment machine subject pull request issues terminals agents hide move",
       ),
     ],
   },
@@ -488,15 +516,15 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "project-grouping",
-    title: msg("Project grouping"),
+    title: msg("Subject grouping"),
     to: "/settings/general",
     searchTerms: [msg("combine matching repositories environments sidebar")],
   },
   {
     id: "project-order",
-    title: msg("Project order"),
+    title: msg("Subject order"),
     to: "/settings/general",
-    searchTerms: [msg("sort projects sidebar manual created recent")],
+    searchTerms: [msg("sort subjects sidebar manual created recent")],
   },
   {
     id: "snooze-options",
@@ -526,9 +554,9 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "boring-sidebar",
-    title: msg("Boring sidebar (group by project)"),
+    title: msg("Boring sidebar (group by subject)"),
     to: "/settings/labs",
-    searchTerms: [msg("beta folders project tree classic sidebar")],
+    searchTerms: [msg("beta folders subject tree classic sidebar")],
   },
   {
     id: "boring-sidebar-multiline",
@@ -662,7 +690,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "speech-project-dictionary",
-    title: msg("Project dictionary"),
+    title: msg("Subject dictionary"),
     to: "/settings/voice",
     scope: "project-defaults",
     searchTerms: [
@@ -940,7 +968,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "add-project-starts-in",
-    title: msg("Add project starts in"),
+    title: msg("Add subject starts in"),
     to: "/settings/threads",
     scope: "environment-defaults",
     searchTerms: [msg("base directory folder browser path home")],
@@ -1031,7 +1059,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/about",
     primaryEnvironmentOnly: true,
     upstreamOnly: true,
-    searchTerms: [msg("onboarding setup first run getting started agents import projects")],
+    searchTerms: [msg("onboarding setup first run getting started agents import subjects")],
   },
   {
     id: "privacy-policy",
@@ -1177,7 +1205,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Agent browser access"),
     to: "/settings/browser",
     scope: "project-defaults",
-    searchTerms: [msg("allow disable enable open drive preview tools sessions project override")],
+    searchTerms: [msg("allow disable enable open drive preview tools sessions subject override")],
   },
   {
     id: "device-sources",
@@ -1311,7 +1339,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Issue trackers"),
     to: "/settings/source-control",
     scope: "environment-defaults",
-    searchTerms: [msg("linear jira issues tracker team api key connect bind project")],
+    searchTerms: [msg("linear jira issues tracker team api key connect bind subject")],
   },
   {
     id: "source-control",
@@ -1448,7 +1476,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/access",
     searchTerms: [
       msg(
-        "windows subsystem linux distro second server projects stop windows backend restart wsl only",
+        "windows subsystem linux distro second server subjects stop windows backend restart wsl only",
       ),
     ],
     desktopOnly: true,
@@ -1543,7 +1571,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/connections",
     searchTerms: [
       msg(
-        "automatic machine environment resources cpu memory capacity preference weight shared projects",
+        "automatic machine environment resources cpu memory capacity preference weight shared subjects",
       ),
     ],
   },
@@ -1574,7 +1602,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "archive",
     title: msg("Archived threads"),
     to: "/settings/archived",
-    searchTerms: [msg("restore reopen deleted history projects")],
+    searchTerms: [msg("restore reopen deleted history subjects")],
   },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
 
@@ -1757,6 +1785,7 @@ export function settingsForThisPlatform(
     (item) =>
       (isElectron || item.desktopOnly !== true) &&
       (researchWorkbench.upstreamServices || item.upstreamOnly !== true) &&
+      isSettingsPageListed(item.to) &&
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.macOnly || isMacPlatform(platform)) &&
       (!item.windowsOnly || isWindowsPlatform(platform)),

@@ -67,12 +67,12 @@ test(
     }, project);
 
     await t3.open("/settings/labs");
-    await screen.getByLabel("Boring sidebar (group by project)", { exact: true }).tap();
+    await screen.getByLabel("Boring sidebar (group by subject)", { exact: true }).tap();
     await screen.getByLabel("Two-line folder rows", { exact: true }).waitFor();
 
     await t3.open("/settings/general");
     const openFolder = screen.getByTestId("sidebar-project-folder");
-    await expect(openFolder).toContainText("No project", { timeout: 60_000 });
+    await expect(openFolder).toContainText("No subject", { timeout: 60_000 });
     await screen.getByLabel("Language", { exact: true }).tap();
     await screen.getByText("日本語", { exact: true }).tap();
     await screen.getByLabel("言語", { exact: true }).waitFor();
@@ -81,7 +81,7 @@ test(
 
     await t3.open(thread);
     const folder = screen.getByTestId("sidebar-project-folder");
-    await folder.getByText(/^(?:No project|プロジェクトなし)$/, { exact: true }).waitFor({
+    await folder.getByText(/^(?:No subject|プロジェクトなし)$/, { exact: true }).waitFor({
       timeout: 60_000,
     });
     await app.screenshot("scratch-folder-in-japanese");

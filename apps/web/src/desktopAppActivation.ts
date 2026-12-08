@@ -85,7 +85,7 @@ export async function handleDesktopAppActivationRequest(
       return failure(
         request.requestId,
         "project-create-failed",
-        errorMessage(error, "SciOn could not add the project."),
+        errorMessage(error, "SciOn could not add the subject."),
       );
     }
   }

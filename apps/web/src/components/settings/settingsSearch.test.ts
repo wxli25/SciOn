@@ -26,6 +26,14 @@ import {
   type SettingsSearchItem,
 } from "./settingsSearch";
 
+// These cases cover every settings page; settingsSearch.research.test.ts covers the ones SciOn leaves out.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return {
+    researchWorkbench: { ...researchWorkbench, sourceControl: true, remoteConnections: true },
+  };
+});
+
 const ITEMS: ReadonlyArray<SettingsSearchItem> = [
   {
     id: "word-wrap",
@@ -347,7 +355,7 @@ describe("searchSettings", () => {
   });
 
   it("finds the project page for its Pin switch", () => {
-    for (const query of ["pin", "pin project", "pinned projects"]) {
+    for (const query of ["pin", "pin subject", "pinned subjects"]) {
       expect(
         searchSettings(query).map((item) => item.id),
         query,

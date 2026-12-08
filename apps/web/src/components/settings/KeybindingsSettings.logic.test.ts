@@ -53,7 +53,7 @@ describe("KeybindingsSettings.logic", () => {
       ]),
       "Linux x86_64",
     );
-    const german = { Custom: "Benutzerdefiniert", Project: "Projekt" };
+    const german = { Custom: "Benutzerdefiniert", Subject: "Projekt" };
     const resolve = ((message: string) => {
       const source = decodeOptions(message)?.$_source ?? message;
       return german[source as keyof typeof german] ?? source;

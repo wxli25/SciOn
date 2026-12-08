@@ -48,7 +48,7 @@ export function useOpenSubject() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Failed to open project"),
+            title: gt("Failed to open subject"),
             description:
               thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt("An error occurred."),
           }),

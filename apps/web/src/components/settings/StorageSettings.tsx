@@ -322,7 +322,7 @@ function CleanupResults({
                   {entry.projectPath && (
                     <>
                       <span>
-                        <T>Project</T>
+                        <T>Subject</T>
                       </span>
                       <code className="text-foreground/80">{entry.projectPath}</code>
                     </>
@@ -643,7 +643,7 @@ export function WorktreeCleanupSection() {
     return (
       <SettingsSection id="storage-worktrees" title={gt("Cleanup")} variant="plain">
         <SettingsScopeNotice inline target="all">
-          {gt("Update the selected machines to configure project worktree cleanup.")}
+          {gt("Update the selected machines to configure subject worktree cleanup.")}
         </SettingsScopeNotice>
       </SettingsSection>
     );
@@ -664,9 +664,9 @@ export function WorktreeCleanupSection() {
             title={gt("Automatic worktree cleanup")}
             description={
               mode === "off"
-                ? gt("Keep this project's worktrees until you delete them manually.")
+                ? gt("Keep this subject's worktrees until you delete them manually.")
                 : mode === "custom"
-                  ? gt("Use these rules for this project.")
+                  ? gt("Use these rules for this subject.")
                   : gt("Use each machine's worktree cleanup settings.")
             }
             serverScoped

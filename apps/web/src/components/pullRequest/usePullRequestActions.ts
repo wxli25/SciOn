@@ -434,7 +434,7 @@ export function usePullRequestHandoffs({
       toastManager.add({
         type: "error",
         title: m(msg("Could not open a thread")),
-        description: m(msg("Try again from the project, or open a thread first.")),
+        description: m(msg("Try again from the subject, or open a thread first.")),
       });
       return;
     }
@@ -492,7 +492,7 @@ export function usePullRequestHandoffs({
       toastManager.update(toastId, {
         type: "error",
         title: m(msg("Could not open a thread for the checkout")),
-        description: m(msg("Try again from the project, or open a thread first.")),
+        description: m(msg("Try again from the subject, or open a thread first.")),
       });
       return;
     }

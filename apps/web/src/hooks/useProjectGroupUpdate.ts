@@ -131,7 +131,7 @@ export function useProjectPin() {
     void updateProjectGroup(
       group.memberProjects,
       { pinned },
-      pinned ? m(msg("Failed to pin project")) : m(msg("Failed to unpin project")),
+      pinned ? m(msg("Failed to pin subject")) : m(msg("Failed to unpin subject")),
     );
   };
   return {
@@ -153,9 +153,9 @@ export function checkProjectAccess(
     ? failWith(
         failureTitle,
         denied.environmentLabel == null
-          ? m(msg("This connection cannot change projects in this environment."))
+          ? m(msg("This connection cannot change subjects in this environment."))
           : m(
-              msg("This connection cannot change projects in {environment}.", {
+              msg("This connection cannot change subjects in {environment}.", {
                 environment: denied.environmentLabel,
               }),
             ),

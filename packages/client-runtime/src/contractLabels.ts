@@ -154,7 +154,7 @@ export function providerRuntimeModeLimitMessage(
     case "user-settings":
       return resolve(msg("Your Claude settings turn auto mode off."));
     case "project-settings":
-      return resolve(msg("This project's Claude settings turn auto mode off."));
+      return resolve(msg("This subject's Claude settings turn auto mode off."));
     case "settings":
       return resolve(msg("Claude's settings turn auto mode off."));
   }
@@ -201,7 +201,7 @@ function managedCapabilityDeniedMessage(
       );
     case "worktreeLayoutCommands":
       return resolve(
-        msg("{organization}'s policy does not allow project worktree layout commands.", {
+        msg("{organization}'s policy does not allow subject worktree layout commands.", {
           organization,
         }),
       );

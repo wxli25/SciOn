@@ -157,7 +157,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
       {folders.length === 0 ? (
         <p className="px-3 py-2 text-base text-muted-foreground sm:px-4 sm:text-sm">
           <T>
-            Repositories inside this folder are part of the project as soon as they are there. Add a
+            Repositories inside this folder are part of the subject as soon as they are there. Add a
             folder to bring in one from somewhere else.
           </T>
         </p>
@@ -188,7 +188,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
                   size="xs"
                   variant="ghost"
                   disabled={disabled}
-                  aria-label={gt("Remove {name} from the project", { name: folder.name })}
+                  aria-label={gt("Remove {name} from the subject", { name: folder.name })}
                   onClick={() => void save({ untrack: folder.path }, gt("Failed to remove folder"))}
                 >
                   <T>Remove</T>
@@ -220,7 +220,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
               size="xs"
               variant="ghost"
               disabled={disabled}
-              aria-label={gt("Add {name} to the project", { name: folder.name })}
+              aria-label={gt("Add {name} to the subject", { name: folder.name })}
               onClick={() => void save({ track: folder }, gt("Failed to add folder"))}
             >
               <T>Add</T>
@@ -309,7 +309,7 @@ function AddTrackedFolderDialog(props: {
               <T>Add folder</T>
             </DialogTitle>
             <DialogDescription>
-              <T>Track a repository or folder anywhere on this project's machine.</T>
+              <T>Track a repository or folder anywhere on this subject's machine.</T>
             </DialogDescription>
             <div className="flex flex-col gap-2 pt-1">
               <Label htmlFor={inputId}>
