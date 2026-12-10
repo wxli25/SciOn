@@ -980,6 +980,9 @@ interface StagePackageJson {
 
 export const STAGE_INSTALL_ARGS = ["install", "--prod"] as const;
 export const DESKTOP_ELECTRON_LANGUAGES = ["en-US"] as const;
+// Files no part of SciOn reads: debug symbols of native modules, and the 3D phone and tablet
+// models of the device simulator, which no SciOn screen opens.
+const SCION_UNUSED_PAYLOAD_GLOBS = ["**/*.pdb", "**/dist/client/assets/*.glb"] as const;
 export const DESKTOP_FILE_EXCLUSIONS = [
   // Cursor walks from argv[1] to platform assets; helpers and native addons need real paths outside ASAR.
   "!**/node_modules/@cursor/sdk-*/**/*",
@@ -1001,6 +1004,15 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/wsl-runtime.tar.gz.sha256",
   "!apps/desktop/gnome-extension",
   "!apps/desktop/gnome-extension/**/*",
+  // The staged install needs the patches; the running app does not.
+  "!patches",
+  "!patches/**/*",
+  // The app runs the copy in extraResources.
+  "!apps/desktop/resources/resource-monitor",
+  "!apps/desktop/resources/resource-monitor/**/*",
+  "!apps/desktop/prod-resources/resource-monitor",
+  "!apps/desktop/prod-resources/resource-monitor/**/*",
+  ...SCION_UNUSED_PAYLOAD_GLOBS.map((glob) => `!${glob}` as const),
 ] as const;
 // Windows terminal helpers cannot run on macOS and slow signing and notarization.
 export const MAC_FILE_EXCLUSIONS = [
@@ -1044,6 +1056,10 @@ export const WINDOWS_SERVER_ASAR_IGNORE_GLOBS = [
   "**/node_modules/.bin",
   "**/node_modules/.bin/**",
   "**/*.map",
+  // The sidecar install needs the patches; the running server does not.
+  "patches",
+  "patches/**",
+  ...SCION_UNUSED_PAYLOAD_GLOBS,
 ] as const;
 
 export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type) {

@@ -798,6 +798,33 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it("packs no file the running app never reads", () => {
+    const excluded = (packagedPath: string) =>
+      DESKTOP_FILE_EXCLUSIONS.some((glob) => NodePath.matchesGlob(packagedPath, glob.slice(1)));
+    for (const packagedPath of [
+      "patches/effect@4.1.6.patch",
+      "node_modules/node-pty/prebuilds/win32-x64/conpty.pdb",
+      "apps/server/dist/client/assets/iphone-duo-Cu4Xx1NH.glb",
+    ]) {
+      assert.isTrue(excluded(packagedPath), packagedPath);
+      assert.isTrue(
+        WINDOWS_SERVER_ASAR_IGNORE_GLOBS.some((glob) => NodePath.matchesGlob(packagedPath, glob)),
+        packagedPath,
+      );
+    }
+    // The archive holds no second copy of what extraResources already ships.
+    for (const directory of ["resources", "prod-resources"])
+      assert.isTrue(excluded(`apps/desktop/${directory}/resource-monitor/t3-resource-monitor.exe`));
+    // What the app does read stays.
+    for (const packagedPath of [
+      "apps/server/dist/client/assets/index-B1x2y3z4.js",
+      "apps/server/dist/client/assets/inter-latin.woff2",
+      "node_modules/node-pty/prebuilds/win32-x64/conpty.node",
+      "apps/desktop/resources/icon.ico",
+    ])
+      assert.isFalse(excluded(packagedPath), packagedPath);
+  });
+
   it("drops the other architecture's Darwin prebuilds from single-architecture Mac builds", () => {
     const excludes = (arch: "arm64" | "x64" | "universal", file: string) =>
       resolveMacFileExclusions(arch).some((glob) => NodePath.matchesGlob(file, glob.slice(1)));
