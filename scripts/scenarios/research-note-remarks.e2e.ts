@@ -3,8 +3,8 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
-import { ProviderInstanceId } from "@t3tools/contracts";
 import { T3_HOME } from "../e2e.config.ts";
+import { callTool, replayModelListed, TOOL_CALL } from "./research-papers.ts";
 import { rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 type Client = Effect.Success<ReturnType<typeof rpcClient>>;
@@ -26,6 +26,7 @@ for (const language of ["en", "zh"] as const)
         });
       const call = <A, E>(use: (client: Client) => Effect.Effect<A, E>) =>
         runPromise(rpcClient(T3_HOME, app.baseUrl!).pipe(Effect.flatMap(use), Effect.scoped));
+      await call((client) => replayModelListed(client, TOOL_CALL.model));
       const { projectId } = await call((client) =>
         client["projects.createNew"]({ name: "Note remarks " + language, plainFolder: true }),
       );
@@ -33,7 +34,7 @@ for (const language of ["en", "zh"] as const)
       const thread = await call((client) =>
         client["projects.openSubject"]({
           projectId,
-          preferredModel: { instanceId: ProviderInstanceId.make("devReplay"), model: "default" },
+          preferredModel: TOOL_CALL,
         }),
       );
       const data = await NodeFSP.readFile(
@@ -135,6 +136,40 @@ for (const language of ["en", "zh"] as const)
       await browser.reload();
       await openNotes();
       await expect(note.getByText("Mine again.", { exact: true })).toBeVisible();
+
+      // Conditions an agent adds stay apart from the researcher's and name the agent.
+      await call((client) =>
+        callTool(client, thread.threadId, "research_note_conditions", {
+          noteId: saved.id,
+          conditions: "Recalibrated sensor, page 2",
+        }),
+      );
+      const added = label(
+        "Conditions (added by devReplay): Recalibrated sensor, page 2",
+        "成立条件（devReplay 补充）：Recalibrated sensor, page 2",
+      );
+      await expect
+        .poll(async () => (await stored())[0])
+        .toMatchObject({
+          conditions: "Bench A, three runs",
+          agentConditions: { text: "Recalibrated sensor, page 2", agent: "devReplay" },
+        });
+      await browser.reload();
+      await openNotes();
+      await expect(note.getByText(added, { exact: true })).toBeVisible();
+      await expect(
+        note.getByText(label("Conditions: Bench A, three runs", "成立条件：Bench A, three runs"), {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await app.screenshot(`research-note-agent-conditions-${language}`);
+      // The researcher can take them off again; their own conditions stay.
+      await edit.click();
+      await note.getByRole("button", { name: label("Remove", "移除"), exact: true }).click();
+      await save.click();
+      await expect(note.getByText(added, { exact: true })).toHaveCount(0);
+      expect((await stored())[0]).not.toHaveProperty("agentConditions");
+      expect((await stored())[0]).toMatchObject({ conditions: "Bench A, three runs" });
 
       // Deleting asks once more on the same button.
       await edit.click();

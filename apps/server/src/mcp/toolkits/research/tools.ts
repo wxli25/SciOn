@@ -1,6 +1,7 @@
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   NonNegativeInt,
+  NOTE_CONDITIONS_MAX_LENGTH,
   NoteId,
   PositiveInt,
   PaperId,
@@ -52,7 +53,7 @@ export const ResearchToolkit = Toolkit.make(
   Tool.make("research_list_notes", {
     ...shared,
     description:
-      "List the notes the user saved in the calling thread's subject, oldest first. A note from a paper has the exact excerpt, its PDF page and position, and the user's remark. A note with answerBy is a sentence that agent wrote in this subject's conversation: it is the agent's statement, not a paper's words, and its evidence lists the paper passages the answer cited beside it, each checked against its PDF. A remark is the user's own judgement, not a claim of the paper. Quote excerpts verbatim and cite a note or a piece of evidence by copying its sourceLink into your answer. One call returns one batch: when nextOffset is not null, tell the user how many notes remain and ask before reading on.",
+      "List the notes the user saved in the calling thread's subject, oldest first. A note from a paper has the exact excerpt, its PDF page and position, and the user's remark. A note with answerBy is a sentence that agent wrote in this subject's conversation: it is the agent's statement, not a paper's words, and its evidence lists the paper passages the answer cited beside it, each checked against its PDF. A remark is the user's own judgement, not a claim of the paper. conditions is what the user says the excerpt holds under; conditionsAddedByAgent is what the agent named in conditionsAgent read from the paper, not the user's words. standing is set when the authors only suppose the excerpt: keep that wording when you restate it. checkedByResearcher means the user checked that the paper says this, not that it is true. Quote excerpts verbatim and cite a note or a piece of evidence by copying its sourceLink into your answer. One call returns one batch: when nextOffset is not null, tell the user how many notes remain and ask before reading on.",
     parameters: Schema.Struct({ offset: Schema.optional(NonNegativeInt) }),
     success: Schema.Struct({
       total: NonNegativeInt,
@@ -65,6 +66,11 @@ export const ResearchToolkit = Toolkit.make(
           page: Schema.optionalKey(PositiveInt),
           start: Schema.optionalKey(NonNegativeInt),
           remark: Schema.String,
+          conditions: Schema.optionalKey(Schema.String),
+          conditionsAddedByAgent: Schema.optionalKey(Schema.String),
+          conditionsAgent: Schema.optionalKey(Schema.String),
+          standing: Schema.optionalKey(Schema.String),
+          checkedByResearcher: Schema.optionalKey(Schema.Boolean),
           answerBy: Schema.optionalKey(Schema.String),
           evidence: Schema.optionalKey(Schema.Array(Schema.Struct(excerpt))),
         }),
@@ -101,6 +107,19 @@ export const ResearchToolkit = Toolkit.make(
   })
     .annotate(Tool.Readonly, true)
     .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("research_note_conditions", {
+    ...shared,
+    description:
+      "Add the conditions a saved paper excerpt holds under, for a note of the calling thread's subject: the dataset, the metric, the setup, the edition, or who is speaking. Read them from the paper with research_read_page first and write only what the paper states. They are kept apart from the user's own conditions and shown as added by you. Calling again for the same note replaces what an agent added before; empty conditions removes it. Not for a note saved from an answer.",
+    parameters: Schema.Struct({
+      noteId: NoteId,
+      conditions: Schema.String.check(Schema.isMaxLength(NOTE_CONDITIONS_MAX_LENGTH)),
+    }),
+    success: Schema.Struct({ noteId: NoteId, saved: Schema.Boolean }),
+  })
+    .annotate(Tool.Readonly, false)
+    .annotate(Tool.Destructive, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("research_remember", {
     ...shared,

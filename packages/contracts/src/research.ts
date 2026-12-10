@@ -59,11 +59,24 @@ const NoteRemarks = {
   /** The researcher checked that the paper says this; it does not mean the claim is true. */
   checked: Schema.optional(Schema.Boolean),
 };
+/** Conditions an agent read from the paper. They stay apart from the researcher's own and name the agent. */
+export const NoteAgentConditions = Schema.Struct({
+  text: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(NOTE_CONDITIONS_MAX_LENGTH)),
+  agent: Schema.String.check(Schema.isMaxLength(ANSWER_WRITER_MAX_LENGTH)),
+  model: Schema.String.check(Schema.isMaxLength(ANSWER_WRITER_MAX_LENGTH)),
+});
+export type NoteAgentConditions = typeof NoteAgentConditions.Type;
 /** Changes with every edit of the note, also one made in notes.md by hand. */
 const NoteRevision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
 /** A note keeps an excerpt of a paper, or a sentence an agent wrote with the paper passages it cited. */
 export const ResearchNote = Schema.Union([
-  Schema.Struct({ id: NoteId, passage: PaperPassage, ...NoteRemarks, revision: NoteRevision }),
+  Schema.Struct({
+    id: NoteId,
+    passage: PaperPassage,
+    ...NoteRemarks,
+    agentConditions: Schema.optional(NoteAgentConditions),
+    revision: NoteRevision,
+  }),
   Schema.Struct({
     id: NoteId,
     answer: AnswerExcerpt,
@@ -102,6 +115,8 @@ export const ResearchUpdateNoteInput = Schema.Struct({
   noteId: NoteId,
   revision: NoteRevision,
   ...NoteRemarks,
+  /** Removes the conditions an agent added; the researcher's own are in `conditions`. */
+  dropAgentConditions: Schema.optional(Schema.Boolean),
 });
 export const ResearchDeleteNoteInput = Schema.Struct({
   projectId: ProjectId,
@@ -177,6 +192,7 @@ export const ResearchErrorText = {
   conversationUnreadable: "Could not read the conversation.",
   answerGone: "This answer is no longer in the subject's conversation.",
   noteGone: "This note is no longer in the subject's notes.",
+  noteNotExcerpt: "Conditions belong to a note that quotes a paper, not to a saved answer.",
   noteChanged: "This note has changed since it was opened here. Review it, then save again.",
 } as const;
 export type ResearchErrorKey = keyof typeof ResearchErrorText;

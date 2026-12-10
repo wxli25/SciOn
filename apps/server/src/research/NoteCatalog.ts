@@ -44,6 +44,13 @@ export function noteCatalog(
         ...excerpt(note.passage, note.id),
         remark: note.comment,
         ...(note.conditions ? { conditions: note.conditions } : {}),
+        // Kept apart: these are an agent's reading of the paper, not the user's words.
+        ...(note.agentConditions
+          ? {
+              conditionsAddedByAgent: note.agentConditions.text,
+              conditionsAgent: note.agentConditions.agent || "assistant",
+            }
+          : {}),
         // Said only when it changes how the excerpt may be used.
         ...(note.standing === "speculated"
           ? { standing: "supposed by the authors, not reported as a finding" }
@@ -68,6 +75,7 @@ export function noteCatalog(
     const cost =
       entry.remark.length +
       ("conditions" in entry ? (entry.conditions?.length ?? 0) : 0) +
+      ("conditionsAddedByAgent" in entry ? (entry.conditionsAddedByAgent?.length ?? 0) : 0) +
       size(entry) +
       (entry.evidence ?? []).reduce((sum, source) => sum + size(source), 0);
     if (notes.length > 0 && used + cost > BATCH_CHARS) break;

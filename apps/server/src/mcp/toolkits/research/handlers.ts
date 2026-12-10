@@ -1,4 +1,8 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import {
+  ANSWER_WRITER_MAX_LENGTH,
+  OrchestratorMcpFailure,
+  PROVIDER_DISPLAY_NAMES,
+} from "@t3tools/contracts";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -32,6 +36,14 @@ const callerSubject = Effect.gen(function* () {
   return {
     library: paperLibrary(stateDir),
     root: project.value.workspaceRoot,
+    // What the conversation's agent adds to a note carries its name and model.
+    writer: {
+      agent: (
+        (PROVIDER_DISPLAY_NAMES as Record<string, string | undefined>)[caller.providerInstanceId] ??
+        caller.providerInstanceId
+      ).slice(0, ANSWER_WRITER_MAX_LENGTH),
+      model: caller.modelSelection.model.slice(0, ANSWER_WRITER_MAX_LENGTH),
+    },
     // Sources open beside the main conversation, also when a side chat cites them.
     source: {
       version: 1 as const,
@@ -108,6 +120,16 @@ export const layer = Access.toLayer(ResearchToolkit, {
           suffix: "",
         }),
       };
+    }),
+  ),
+  research_note_conditions: Access.actsAsCaller(({ noteId, conditions }) =>
+    Effect.gen(function* () {
+      const { library, root, writer } = yield* callerSubject;
+      const note = yield* reading(
+        () => library.annotate(root, noteId, { text: conditions, ...writer }),
+        "Could not save the conditions.",
+      );
+      return { noteId: note.id, saved: "agentConditions" in note && !!note.agentConditions };
     }),
   ),
   research_remember: Access.actsAsCaller(({ text, id }) =>

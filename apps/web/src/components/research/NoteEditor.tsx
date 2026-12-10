@@ -2,6 +2,7 @@ import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime"
 import {
   NOTE_CONDITIONS_MAX_LENGTH,
   type EnvironmentId,
+  type NoteAgentConditions,
   type ProjectId,
   type ResearchNote,
 } from "@t3tools/contracts";
@@ -17,6 +18,17 @@ import { formatResearchError } from "./researchErrors";
 
 const NOTE_COMMENT_MAX_LENGTH = 8000;
 
+/** Conditions an agent read from the paper, worded so they are not taken for the researcher's. */
+function AgentConditions({ added }: { added: NoteAgentConditions }) {
+  const gt = useGT();
+  return added.agent
+    ? gt("Conditions (added by {agent}): {conditions}", {
+        agent: added.agent,
+        conditions: added.text,
+      })
+    : gt("Conditions (added by the assistant): {conditions}", { conditions: added.text });
+}
+
 /** What the researcher added to an excerpt, shown under it in the Notes panel. */
 export function NoteRemarks({ note }: { note: ResearchNote }) {
   const gt = useGT();
@@ -25,12 +37,17 @@ export function NoteRemarks({ note }: { note: ResearchNote }) {
     note.standing === "speculated" ? gt("Supposed by the authors") : "",
     note.checked ? gt("Checked against the paper") : "",
   ].filter((mark) => mark !== "");
-  if (!note.conditions && marks.length === 0) return null;
+  if (!note.conditions && !note.agentConditions && marks.length === 0) return null;
   return (
     <div className="space-y-1 text-muted-foreground">
       {note.conditions && (
         <p className="whitespace-pre-wrap wrap-anywhere">
           {gt("Conditions: {conditions}", { conditions: note.conditions })}
+        </p>
+      )}
+      {note.agentConditions && (
+        <p className="whitespace-pre-wrap wrap-anywhere">
+          <AgentConditions added={note.agentConditions} />
         </p>
       )}
       {marks.length > 0 && <p>{marks.join(" · ")}</p>}
@@ -61,6 +78,7 @@ export function NoteEditor({
   const [conditions, setConditions] = useState(excerpt?.conditions ?? "");
   const [speculated, setSpeculated] = useState(excerpt?.standing === "speculated");
   const [checked, setChecked] = useState(excerpt?.checked === true);
+  const [dropAdded, setDropAdded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
@@ -78,7 +96,12 @@ export function NoteEditor({
               ...target,
               comment,
               ...(excerpt
-                ? { conditions, standing: speculated ? "speculated" : "reported", checked }
+                ? {
+                    conditions,
+                    standing: speculated ? "speculated" : "reported",
+                    checked,
+                    dropAgentConditions: dropAdded,
+                  }
                 : {}),
             },
           });
@@ -108,6 +131,21 @@ export function NoteEditor({
             value={conditions}
             onChange={(event) => setConditions(event.target.value)}
           />
+          {excerpt.agentConditions && (
+            <div className="flex items-baseline justify-between gap-3 text-muted-foreground">
+              <p className={dropAdded ? "line-through" : "whitespace-pre-wrap wrap-anywhere"}>
+                <AgentConditions added={excerpt.agentConditions} />
+              </p>
+              <button
+                type="button"
+                className="shrink-0 hover:text-foreground"
+                disabled={busy}
+                onClick={() => setDropAdded(!dropAdded)}
+              >
+                {dropAdded ? gt("Keep") : gt("Remove")}
+              </button>
+            </div>
+          )}
           <label className="flex items-center gap-2">
             <Checkbox
               checked={speculated}

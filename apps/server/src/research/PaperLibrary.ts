@@ -8,6 +8,7 @@ import {
   ResearchPaper,
   ResearchNote,
   type AnswerExcerpt,
+  type NoteAgentConditions,
   type PaperPassage,
   ResearchErrorText,
 } from "@t3tools/contracts";
@@ -119,10 +120,10 @@ async function links(root: string) {
 const shield = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<!--", "&lt;!--");
 const unshield = (text: string) => text.replaceAll("&lt;!--", "<!--").replaceAll("&amp;", "&");
 
-type NoteRemarks = Pick<
-  Extract<ResearchNote, { passage: unknown }>,
-  "comment" | "conditions" | "standing" | "checked"
->;
+type ExcerptNote = Extract<ResearchNote, { passage: unknown }>;
+type NoteRemarks = Pick<ExcerptNote, "comment" | "conditions" | "standing" | "checked"> & {
+  readonly dropAgentConditions?: boolean | undefined;
+};
 
 /**
  * A note as notes.md keeps it, without its heading: the block SciOn reads back. The remark is
@@ -133,10 +134,13 @@ function noteBody(
   source: { readonly id: string; readonly [field: string]: unknown },
   quote: string,
   comment: string,
+  /** Lines for readers of the file that are worded from the marker's fields. */
+  shown: { readonly added?: string | undefined } = {},
 ) {
   const metadata = Buffer.from(JSON.stringify(source)).toString("base64");
   const details = [
     typeof source.conditions === "string" ? "Conditions: " + source.conditions : "",
+    shown.added ?? "",
     source.standing === "speculated" ? "Supposed by the authors, not reported as a finding." : "",
     source.checked ? "Checked against the paper." : "",
   ].filter((line) => line !== "");
@@ -146,6 +150,18 @@ function noteBody(
       ? `\n<!-- scion-note-details -->\n${details.map(shield).join("\n\n")}\n<!-- /scion-note-details -->`
       : "")
   );
+}
+/** An excerpt's block. What an agent added is spelled out with its name for readers of the file. */
+function excerptBody(note: Omit<ExcerptNote, "comment" | "revision">, comment: string) {
+  const by = note.agentConditions
+    ? note.agentConditions.agent +
+      (note.agentConditions.model ? ` (${note.agentConditions.model})` : "")
+    : "";
+  return noteBody(note, note.passage.text, comment, {
+    added: note.agentConditions
+      ? `Conditions (added by ${by || "the assistant"}): ${note.agentConditions.text}`
+      : undefined,
+  });
 }
 const noteBlock = (
   heading: string,
@@ -324,15 +340,17 @@ export function paperLibrary(stateDir: string) {
         const conditions = remarks.conditions?.trim();
         const body =
           "passage" in note
-            ? noteBody(
+            ? excerptBody(
                 {
                   id,
                   passage: note.passage,
                   ...(conditions ? { conditions } : {}),
                   ...(remarks.standing === "speculated" ? { standing: remarks.standing } : {}),
                   ...(remarks.checked ? { checked: true } : {}),
+                  ...(note.agentConditions && !remarks.dropAgentConditions
+                    ? { agentConditions: note.agentConditions }
+                    : {}),
                 },
-                note.passage.text,
                 remarks.comment,
               )
             : noteBody(
@@ -344,6 +362,31 @@ export function paperLibrary(stateDir: string) {
         await atomicWrite(
           NodePath.join(root, "notes.md"),
           raw.slice(0, block.start) + body + raw.slice(block.end),
+        );
+        return storedNote(root, id);
+      });
+    },
+    /**
+     * Keeps the conditions an agent read for an excerpt, beside what the researcher wrote. A
+     * later call replaces the agent's earlier text; empty text removes it.
+     */
+    async annotate(root: string, id: string, added: NoteAgentConditions) {
+      return serialize(root, async () => {
+        const { raw, blocks } = await noteBlocks(root);
+        const block = blocks.find(({ note }) => note.id === id);
+        if (!block) throw new Error(ResearchErrorText.noteGone);
+        const { note } = block;
+        if (!("passage" in note)) throw new Error(ResearchErrorText.noteNotExcerpt);
+        const { revision: _revision, comment, agentConditions: _earlier, ...kept } = note;
+        const text = added.text.trim();
+        await atomicWrite(
+          NodePath.join(root, "notes.md"),
+          raw.slice(0, block.start) +
+            excerptBody(
+              { ...kept, ...(text ? { agentConditions: { ...added, text } } : {}) },
+              comment,
+            ) +
+            raw.slice(block.end),
         );
         return storedNote(root, id);
       });
