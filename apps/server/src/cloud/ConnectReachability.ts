@@ -26,6 +26,7 @@ import { ChildProcessSpawner } from "effect/process";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { CLOUD_ENDPOINT_RUNTIME_CONFIG } from "./config.ts";
 import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
+import { scionBackground } from "../scionBackground.ts";
 
 // cloudflared finds the edge through the SRV record `_v2-origintunneld._tcp.argotunnel.com`,
 // which names these two hosts on port 7844. QUIC and HTTP/2 both use that port.
@@ -517,16 +518,18 @@ const make = Effect.gen(function* () {
     return result;
   }).pipe(Effect.withSpan("ConnectReachability.check"));
 
-  yield* runtime.readinessChanged.pipe(
-    Stream.debounce(READINESS_CHANGE_DEBOUNCE),
-    Stream.runForEach(() => check),
-    Effect.forkScoped,
-  );
-  yield* Effect.sleep(RECHECK_INTERVAL).pipe(
-    Effect.andThen(check),
-    Effect.forever,
-    Effect.forkScoped,
-  );
+  if (scionBackground.cloudLink) {
+    yield* runtime.readinessChanged.pipe(
+      Stream.debounce(READINESS_CHANGE_DEBOUNCE),
+      Stream.runForEach(() => check),
+      Effect.forkScoped,
+    );
+    yield* Effect.sleep(RECHECK_INTERVAL).pipe(
+      Effect.andThen(check),
+      Effect.forever,
+      Effect.forkScoped,
+    );
+  }
 
   return ConnectReachability.of({
     check,

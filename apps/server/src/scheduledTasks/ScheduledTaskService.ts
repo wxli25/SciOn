@@ -81,6 +81,7 @@ import { describeFailedWebhookFilter, findFailedWebhookFilter } from "./webhookF
 import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerification.ts";
 import { withLocalTracing } from "@t3tools/shared/relayTracing";
 import { routineSpan } from "@t3tools/shared/observability";
+import { scionBackground } from "../scionBackground.ts";
 
 export const WEBHOOK_ROUTE_PREFIX = "/api/hooks";
 
@@ -1433,7 +1434,9 @@ export const layer = Layer.effect(
       ),
     );
 
-    yield* scheduler.register("scheduled-tasks", runDueTasks());
+    if (scionBackground.scheduledTasks) {
+      yield* scheduler.register("scheduled-tasks", runDueTasks());
+    }
 
     const list: ScheduledTaskService["Service"]["list"] = () =>
       listRows().pipe(
@@ -2707,7 +2710,9 @@ export const layer = Layer.effect(
         { discard: true },
       );
     });
-    yield* scheduler.register("webhook-coalescing", dispatchPending());
+    if (scionBackground.scheduledTasks) {
+      yield* scheduler.register("webhook-coalescing", dispatchPending());
+    }
 
     return ScheduledTaskService.of({
       list,

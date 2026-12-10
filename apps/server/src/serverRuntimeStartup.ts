@@ -54,6 +54,7 @@ import { getServerOwners } from "./telemetry/Identify.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { headlessServeOutput, resolveLocalOrigin } from "./startupAccess.ts";
+import { scionBackground } from "./scionBackground.ts";
 
 export class ServerRuntimeStartupError extends Schema.TaggedError<ServerRuntimeStartupError>()(
   "ServerRuntimeStartupError",
@@ -588,10 +589,12 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
         yield* autoPullEnabledProjects;
       }
     }).pipe(Effect.forever);
-    yield* runStartupPhase("projects.auto-pull", autoPullEnabledProjects).pipe(
-      Effect.andThen(autoPullOnFetchInterval),
-      forkParked,
-    );
+    if (scionBackground.autoPull) {
+      yield* runStartupPhase("projects.auto-pull", autoPullEnabledProjects).pipe(
+        Effect.andThen(autoPullOnFetchInterval),
+        forkParked,
+      );
+    }
 
     const importPendingTranscripts = legacyV1ThreadImporter.importPendingTranscripts.pipe(
       Effect.tap((summary) =>

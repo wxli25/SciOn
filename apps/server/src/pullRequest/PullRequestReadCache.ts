@@ -24,6 +24,7 @@ import * as Persistence from "effect/persistence/Persistence";
 import * as ServerConfig from "../config.ts";
 import { detachStackFrame } from "../git/detachStackFrame.ts";
 import { forkParked } from "../serverActivation.ts";
+import { scionBackground } from "../scionBackground.ts";
 
 const CONCURRENT_READS = 512;
 /** Invalidation excludes only reads whose scopes share its stripe, not every PR read. */
@@ -244,7 +245,7 @@ export const layer = Layer.unwrap(
         // Memoize cleanup acquisition with the store; Layer.tap runs per consumer.
         Layer.effectDiscard(
           forkParked(
-            pruneExpiredEntryFiles(directory).pipe(
+            (scionBackground.pullRequests ? pruneExpiredEntryFiles(directory) : Effect.void).pipe(
               Effect.catch((cause) =>
                 Effect.logWarning("Failed to prune PR cache files", { cause }),
               ),
