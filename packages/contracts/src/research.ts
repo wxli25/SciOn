@@ -68,6 +68,11 @@ export const NoteAgentConditions = Schema.Struct({
 export type NoteAgentConditions = typeof NoteAgentConditions.Type;
 /** Changes with every edit of the note, also one made in notes.md by hand. */
 const NoteRevision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
+/** Set on a note put into this subject from another one: that subject's name and the note's revision there. */
+const NoteOrigin = Schema.Struct({
+  subject: Schema.String.check(Schema.isMaxLength(255)),
+  revision: NoteRevision,
+});
 /** A note keeps an excerpt of a paper, or a sentence an agent wrote with the paper passages it cited. */
 export const ResearchNote = Schema.Union([
   Schema.Struct({
@@ -75,6 +80,7 @@ export const ResearchNote = Schema.Union([
     passage: PaperPassage,
     ...NoteRemarks,
     agentConditions: Schema.optional(NoteAgentConditions),
+    origin: Schema.optional(NoteOrigin),
     revision: NoteRevision,
   }),
   Schema.Struct({
@@ -83,6 +89,7 @@ export const ResearchNote = Schema.Union([
     /** Passages the answer linked next to the sentence, each checked against its PDF when saved. */
     evidence: Schema.Array(PaperPassage),
     comment: NoteComment,
+    origin: Schema.optional(NoteOrigin),
     revision: NoteRevision,
   }),
 ]);
@@ -118,6 +125,17 @@ export const ResearchUpdateNoteInput = Schema.Struct({
   /** Removes the conditions an agent added; the researcher's own are in `conditions`. */
   dropAgentConditions: Schema.optional(Schema.Boolean),
 });
+/** Puts a note of `projectId` into the subject `toProjectId` as well. */
+export const ResearchLinkNoteInput = Schema.Struct({
+  projectId: ProjectId,
+  noteId: NoteId,
+  toProjectId: ProjectId,
+});
+/** For each note of a subject that other subjects hold too, those subjects. */
+export const ResearchNoteLinks = Schema.Array(
+  Schema.Struct({ noteId: NoteId, projectIds: Schema.Array(ProjectId) }),
+);
+export type ResearchNoteLinks = typeof ResearchNoteLinks.Type;
 export const ResearchDeleteNoteInput = Schema.Struct({
   projectId: ProjectId,
   noteId: NoteId,
@@ -192,6 +210,7 @@ export const ResearchErrorText = {
   conversationUnreadable: "Could not read the conversation.",
   answerGone: "This answer is no longer in the subject's conversation.",
   noteGone: "This note is no longer in the subject's notes.",
+  noteSameSubject: "The note is already in this subject.",
   noteNotExcerpt: "Conditions belong to a note that quotes a paper, not to a saved answer.",
   noteChanged: "This note has changed since it was opened here. Review it, then save again.",
 } as const;

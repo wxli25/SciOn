@@ -243,6 +243,16 @@ export function createProjectEnvironmentAtoms<R, E>(
       label: "research:updatenote",
       tag: WS_METHODS.researchUpdateNote,
     }),
+    researchLinkNote: createEnvironmentRpcCommand(runtime, {
+      label: "research:linknote",
+      tag: WS_METHODS.researchLinkNote,
+    }),
+    researchNoteLinks: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "research:notelinks",
+      tag: WS_METHODS.researchNoteLinks,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+    }),
     researchDeleteNote: createEnvironmentRpcCommand(runtime, {
       label: "research:deletenote",
       tag: WS_METHODS.researchDeleteNote,

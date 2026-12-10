@@ -8,6 +8,8 @@ import {
   ResearchReadInput,
   ResearchSaveInput,
   ResearchUpdateNoteInput,
+  ResearchLinkNoteInput,
+  ResearchNoteLinks,
   ResearchDeleteNoteInput,
   ResearchSaveAnswerInput,
   ResearchNote,
@@ -532,6 +534,8 @@ export const WS_METHODS = {
   researchSaveNote: "research.saveNote",
   researchUpdateNote: "research.updateNote",
   researchDeleteNote: "research.deleteNote",
+  researchLinkNote: "research.linkNote",
+  researchNoteLinks: "research.noteLinks",
   researchSaveAnswerNote: "research.saveAnswerNote",
   researchBackground: "research.background",
   researchSaveDescription: "research.saveDescription",
@@ -1821,6 +1825,18 @@ const WsResearchUpdateNoteRpc = Rpc.make(WS_METHODS.researchUpdateNote, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsResearchLinkNoteRpc = Rpc.make(WS_METHODS.researchLinkNote, {
+  payload: ResearchLinkNoteInput,
+  success: ResearchNote,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchNoteLinksRpc = Rpc.make(WS_METHODS.researchNoteLinks, {
+  payload: Schema.Struct({ projectId: ProjectId }),
+  success: ResearchNoteLinks,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsResearchDeleteNoteRpc = Rpc.make(WS_METHODS.researchDeleteNote, {
   payload: ResearchDeleteNoteInput,
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
@@ -2847,6 +2863,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsResearchSaveNoteRpc,
   WsResearchUpdateNoteRpc,
   WsResearchDeleteNoteRpc,
+  WsResearchLinkNoteRpc,
+  WsResearchNoteLinksRpc,
   WsResearchSaveAnswerNoteRpc,
   WsResearchBackgroundRpc,
   WsResearchSaveDescriptionRpc,

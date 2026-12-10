@@ -267,3 +267,88 @@ it("names a password as the reason and keeps a page without text readable", asyn
     await NodeFSP.rm(temp, { recursive: true, force: true });
   }
 });
+
+it("puts a note into a second subject with its own remark and a copy that travels with the folder", async () => {
+  const temp = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "scion-research-"));
+  const state = NodePath.join(temp, "app");
+  const a = NodePath.join(temp, "alpha"),
+    b = NodePath.join(temp, "beta"),
+    carried = NodePath.join(temp, "carried");
+  try {
+    await NodeFSP.mkdir(a);
+    await NodeFSP.mkdir(b);
+    const pdf = await NodeFSP.readFile(
+      new URL("../../test/fixtures/research/observations.pdf", import.meta.url),
+      "base64",
+    );
+    const lib = paperLibrary(state);
+    const paper = await lib.import(a, "Observations.pdf", pdf);
+    const cited = { paperId: paper.id, page: 2, start: 46, text: "Signal drift decreased." };
+    const saved = await lib.save(a, cited, "Why alpha keeps it.");
+    const excerpt = await lib.update(a, saved.id, saved.revision, {
+      comment: "Why alpha keeps it.",
+      conditions: "Bench A",
+      checked: true,
+    });
+    const answer = await lib.saveAnswer(
+      a,
+      {
+        threadId: ThreadId.make("main"),
+        messageId: MessageId.make("message-1"),
+        text: "Drift fell.",
+        start: 0,
+        end: 11,
+        prefix: "",
+        suffix: "",
+        agent: "Codex",
+        model: "gpt-6-astra",
+      },
+      [cited],
+      "",
+    );
+
+    // The other subject gets the same note with the evidence and conditions, and an empty remark.
+    const linked = await lib.link(a, excerpt.id, b, "Alpha");
+    expect(linked).toEqual({
+      id: excerpt.id,
+      passage: cited,
+      comment: "",
+      conditions: "Bench A",
+      checked: true,
+      origin: { subject: "Alpha", revision: excerpt.revision },
+      revision: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+    // Linking again changes nothing, and the paper it quotes is linked there once.
+    expect(await lib.link(a, excerpt.id, b, "Alpha")).toEqual(linked);
+    await lib.link(a, answer.id, b, "Alpha");
+    const there = await lib.list(b);
+    expect(there.papers).toEqual([{ ...paper, available: true }]);
+    expect(there.notes.map((note) => note.id)).toEqual([excerpt.id, answer.id]);
+    expect(there.notes[1]).toMatchObject({ evidence: [cited], origin: { subject: "Alpha" } });
+    expect(await lib.noteIds(b)).toEqual([excerpt.id, answer.id]);
+    const file = await NodeFSP.readFile(NodePath.join(b, "notes.md"), "utf8");
+    expect(file).toContain("### Observations.pdf · p. 2\n");
+    expect(file).toContain('Linked from the subject "Alpha".');
+    expect(file).toContain("- Observations.pdf · p. 2: Signal drift decreased.\n");
+
+    // Each subject keeps its own remark; the id and the origin stay through an edit.
+    const remarked = await lib.update(b, excerpt.id, linked.revision, {
+      comment: "Why beta keeps it.",
+      conditions: "Bench A",
+      checked: true,
+    });
+    expect(remarked).toMatchObject({ id: excerpt.id, comment: "Why beta keeps it." });
+    expect(remarked.origin).toEqual(linked.origin);
+    expect((await lib.list(a)).notes[0]).toEqual(excerpt);
+
+    // The second subject's folder, carried away alone and opened by a fresh library, still has
+    // the evidence and its own remark; deleting the note in the first subject does not reach it.
+    await NodeFSP.cp(b, carried, { recursive: true });
+    await lib.remove(a, excerpt.id, excerpt.revision);
+    expect((await paperLibrary(state).list(carried)).notes[0]).toEqual(remarked);
+    expect((await lib.list(b)).notes[0]).toEqual(remarked);
+    await expect(lib.link(a, excerpt.id, b, "Alpha")).rejects.toThrow("no longer");
+  } finally {
+    await NodeFSP.rm(temp, { recursive: true, force: true });
+  }
+});

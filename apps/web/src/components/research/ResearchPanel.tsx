@@ -19,6 +19,7 @@ import { projectEnvironment } from "../../state/projects";
 import { useCitationSourceLinkProps } from "../chat/AssistantCitationChip";
 import { MemoryPanel } from "./MemoryPanel";
 import { NoteEditor, NoteRemarks } from "./NoteEditor";
+import { LinkNoteMenu, NoteSubjects } from "./NoteSubjects";
 import { PaperReader } from "./PaperReader";
 import { showPaper, usePaperReader } from "./paperNavigation";
 import { msg, useMessages } from "gt-react";
@@ -157,17 +158,21 @@ function MaterialsPanel({
       <>
         {note.comment && <p className="whitespace-pre-wrap">{note.comment}</p>}
         <NoteRemarks note={note} />
+        <NoteSubjects environmentId={environmentId} projectId={projectId} note={note} />
       </>
     );
-  const editButton = (noteId: string) =>
-    editing !== noteId && (
-      <button
-        type="button"
-        className="text-muted-foreground hover:text-foreground"
-        onClick={() => setEditing(noteId)}
-      >
-        {gt("Edit")}
-      </button>
+  const editButton = (note: ResearchNote) =>
+    editing !== note.id && (
+      <>
+        <LinkNoteMenu environmentId={environmentId} projectId={projectId} note={note} />
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-foreground"
+          onClick={() => setEditing(note.id)}
+        >
+          {gt("Edit")}
+        </button>
+      </>
     );
   return (
     <section
@@ -247,7 +252,7 @@ function MaterialsPanel({
                       }
                     />
                     <span className="flex shrink-0 gap-3">
-                      {editButton(note.id)}
+                      {editButton(note)}
                       <button
                         type="button"
                         className="text-muted-foreground hover:text-foreground"
@@ -282,7 +287,7 @@ function MaterialsPanel({
                 <div className="flex items-baseline justify-between gap-3">
                   {passageLink(note.passage)}
                   <span className="flex shrink-0 gap-3">
-                    {editButton(note.id)}
+                    {editButton(note)}
                     {paper && (
                       <button
                         type="button"

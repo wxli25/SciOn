@@ -3257,6 +3257,61 @@ export const layerWsRpc = (
           researchOperation(projectId, (root) => papers.save(root, passage, comment)),
         [WS_METHODS.researchUpdateNote]: ({ projectId, noteId, revision, ...remarks }) =>
           researchOperation(projectId, (root) => papers.update(root, noteId, revision, remarks)),
+        [WS_METHODS.researchLinkNote]: ({ projectId, noteId, toProjectId }) =>
+          projectId === toProjectId
+            ? Effect.fail(
+                new OrchestrationDispatchCommandError({
+                  message: ResearchErrorText.noteSameSubject,
+                }),
+              )
+            : Effect.all([
+                projectService.getShell(projectId),
+                projectService.getShell(toProjectId),
+              ]).pipe(
+                Effect.mapError(materialError),
+                Effect.flatMap(([from, to]) =>
+                  Option.isNone(from) || Option.isNone(to)
+                    ? Effect.fail(
+                        new OrchestrationDispatchCommandError({
+                          message: ResearchErrorText.subjectNotFound,
+                        }),
+                      )
+                    : Effect.tryPromise({
+                        try: () =>
+                          papers.link(
+                            from.value.workspaceRoot,
+                            noteId,
+                            to.value.workspaceRoot,
+                            from.value.title,
+                          ),
+                        catch: materialError,
+                      }),
+                ),
+              ),
+        // Which subjects hold a note is read from their notes files each time, so there is no
+        // index to fall out of step with them.
+        [WS_METHODS.researchNoteLinks]: ({ projectId }) =>
+          projectService.listShells().pipe(
+            Effect.mapError(materialError),
+            Effect.flatMap((shells) =>
+              Effect.tryPromise({
+                try: async () => {
+                  const own = shells.find((shell) => shell.id === projectId);
+                  if (!own) throw new Error(ResearchErrorText.subjectNotFound);
+                  const mine = new Set(await papers.noteIds(own.workspaceRoot));
+                  const holders = new Map<string, ProjectId[]>();
+                  for (const shell of shells) {
+                    if (shell.id === projectId) continue;
+                    for (const noteId of await papers.noteIds(shell.workspaceRoot))
+                      if (mine.has(noteId))
+                        holders.set(noteId, [...(holders.get(noteId) ?? []), shell.id]);
+                  }
+                  return [...holders].map(([noteId, projectIds]) => ({ noteId, projectIds }));
+                },
+                catch: materialError,
+              }),
+            ),
+          ),
         [WS_METHODS.researchDeleteNote]: ({ projectId, noteId, revision }) =>
           researchOperation(projectId, (root) => papers.remove(root, noteId, revision)),
         [WS_METHODS.researchSaveAnswerNote]: ({ projectId, answer, evidence, comment }) =>

@@ -138,11 +138,13 @@ function noteBody(
   shown: { readonly added?: string | undefined } = {},
 ) {
   const metadata = Buffer.from(JSON.stringify(source)).toString("base64");
+  const origin = source.origin as { readonly subject?: unknown } | undefined;
   const details = [
     typeof source.conditions === "string" ? "Conditions: " + source.conditions : "",
     shown.added ?? "",
     source.standing === "speculated" ? "Supposed by the authors, not reported as a finding." : "",
     source.checked ? "Checked against the paper." : "",
+    typeof origin?.subject === "string" ? `Linked from the subject "${origin.subject}".` : "",
   ].filter((line) => line !== "");
   return (
     `<!-- scion-note:${metadata} -->\n> ${quote.replace(/\r?\n/g, "\n> ")}\n\n${shield(comment)}\n<!-- /scion-note -->` +
@@ -169,6 +171,26 @@ const noteBlock = (
   quote: string,
   comment: string,
 ) => `\n### ${heading}\n${noteBody(source, quote, comment)}\n`;
+
+/** A saved answer's block, then the passages it cited for people who open the file. */
+function answerBlock(
+  source: Omit<Extract<ResearchNote, { answer: unknown }>, "comment" | "revision">,
+  titles: ReadonlyMap<string, string>,
+  comment: string,
+) {
+  const line = (text: string) => text.replace(/\s+/g, " ").trim();
+  const { answer } = source;
+  const by = line(answer.agent + (answer.model ? ` (${answer.model})` : ""));
+  // SciOn reads the marker; this list is for readers of the file.
+  const sources = source.evidence.map((passage) => {
+    const quote = line(passage.text);
+    return `- ${line(titles.get(passage.paperId) ?? "Paper")} · p. ${passage.page}: ${quote.length > 300 ? quote.slice(0, 300) + "…" : quote}\n`;
+  });
+  return (
+    noteBlock("Answer" + (by ? " by " + by : ""), source, answer.text, comment) +
+    (sources.length > 0 ? "Paper passages cited next to it:\n" + sources.join("") : "")
+  );
+}
 
 const NOTE_BLOCK =
   /^<!-- scion-note:([A-Za-z0-9+/=]+) -->\r?\n((?:>[^\n]*\n)+)\r?\n([\s\S]*?)\r?\n<!-- \/scion-note -->(?:\r?\n<!-- scion-note-details -->\r?\n[\s\S]*?<!-- \/scion-note-details -->)?$/gm;
@@ -350,11 +372,17 @@ export function paperLibrary(stateDir: string) {
                   ...(note.agentConditions && !remarks.dropAgentConditions
                     ? { agentConditions: note.agentConditions }
                     : {}),
+                  ...(note.origin ? { origin: note.origin } : {}),
                 },
                 remarks.comment,
               )
             : noteBody(
-                { id, answer: note.answer, evidence: note.evidence },
+                {
+                  id,
+                  answer: note.answer,
+                  evidence: note.evidence,
+                  ...(note.origin ? { origin: note.origin } : {}),
+                },
                 note.answer.text,
                 remarks.comment,
               );
@@ -453,21 +481,63 @@ export function paperLibrary(stateDir: string) {
       return serialize(root, async () => {
         const existing = (await notes(root)).find((note) => note.id === id);
         if (existing) return existing;
-        const source = { id, answer, evidence: evidence.map(({ passage }) => passage) };
-        const line = (text: string) => text.replace(/\s+/g, " ").trim();
-        const by = line(answer.agent + (answer.model ? ` (${answer.model})` : ""));
-        // Listed after the block for people who open the file; SciOn reads the marker instead.
-        const sources = evidence.map(({ passage, title }) => {
-          const quote = line(passage.text);
-          return `- ${line(title)} · p. ${passage.page}: ${quote.length > 300 ? quote.slice(0, 300) + "…" : quote}\n`;
-        });
         await NodeFSP.appendFile(
           NodePath.join(root, "notes.md"),
-          noteBlock("Answer" + (by ? " by " + by : ""), source, answer.text, comment) +
-            (sources.length > 0 ? "Paper passages cited next to it:\n" + sources.join("") : ""),
+          answerBlock(
+            { id, answer, evidence: evidence.map(({ passage }) => passage) },
+            new Map(evidence.map(({ passage, title }) => [passage.paperId, title])),
+            comment,
+          ),
           "utf8",
         );
         return storedNote(root, id);
+      });
+    },
+    /** The ids of a subject's notes; none when its notes cannot be read. */
+    noteIds: (root: string) =>
+      notes(root).then(
+        (found) => found.map((note) => note.id),
+        () => [] as string[],
+      ),
+    /**
+     * Puts a note into another subject as well. That subject gets its own copy of the evidence,
+     * so its folder can be carried away alone, and its own remark, which starts empty. The copy
+     * keeps the note's id and says which subject and revision it was made from. The papers the
+     * evidence quotes are linked to that subject too.
+     */
+    async link(root: string, id: string, toRoot: string, subject: string) {
+      const note = await storedNote(root, id);
+      const quoted = "passage" in note ? [note.passage] : note.evidence;
+      const wanted = new Set(quoted.map((passage) => passage.paperId));
+      const papers = (await links(root)).filter((paper) => wanted.has(paper.id));
+      return serialize(toRoot, async () => {
+        const held = await links(toRoot);
+        const missing = papers.filter((paper) => !held.some((known) => known.id === paper.id));
+        if (missing.length > 0) {
+          const directory = NodePath.join(toRoot, ".scion");
+          await NodeFSP.mkdir(directory, { recursive: true });
+          await atomicWrite(
+            NodePath.join(directory, "papers.json"),
+            JSON.stringify({ version: 1, papers: [...held, ...missing] }, null, 2) + "\n",
+          );
+        }
+        if ((await notes(toRoot)).some((existing) => existing.id === id))
+          return storedNote(toRoot, id);
+        const origin = { subject: subject.slice(0, 255), revision: note.revision };
+        const titles = new Map(papers.map((paper) => [paper.id, paper.title]));
+        let block: string;
+        if ("passage" in note) {
+          const { revision: _revision, comment: _remark, ...excerpt } = note;
+          const title = titles.get(note.passage.paperId) ?? "Paper";
+          block = `\n### ${title.replace(/[\r\n]/g, " ")} · p. ${note.passage.page}\n${excerptBody({ ...excerpt, origin }, "")}\n`;
+        } else
+          block = answerBlock(
+            { id, answer: note.answer, evidence: note.evidence, origin },
+            titles,
+            "",
+          );
+        await NodeFSP.appendFile(NodePath.join(toRoot, "notes.md"), block, "utf8");
+        return storedNote(toRoot, id);
       });
     },
   };

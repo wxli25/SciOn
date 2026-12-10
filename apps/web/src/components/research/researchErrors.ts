@@ -38,6 +38,7 @@ export const RESEARCH_ERROR_MESSAGES: { readonly [Key in ResearchErrorKey]: stri
   conversationUnreadable: msg("Could not read the conversation."),
   answerGone: msg("This answer is no longer in the subject's conversation."),
   noteGone: msg("This note is no longer in the subject's notes."),
+  noteSameSubject: msg("The note is already in this subject."),
   noteNotExcerpt: msg("Conditions belong to a note that quotes a paper, not to a saved answer."),
   noteChanged: msg("This note has changed since it was opened here. Review it, then save again."),
 };
