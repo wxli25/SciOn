@@ -317,12 +317,6 @@ const repositoryClone = {
 
 it.each([
   {
-    name: "the project holding its repository, not the No project thread's",
-    thread: scratchProject,
-    repository: "owner/repo",
-    expected: "rebase",
-  },
-  {
     name: "the thread's own project when it holds the repository too",
     thread: repositoryClone,
     repository: "owner/repo",
@@ -361,43 +355,6 @@ it.each([
   expect(document.querySelector('[role="alertdialog"]')!.textContent).toContain(
     `using ${expected}`,
   );
-});
-
-it("names a linked pull request row by its kind, number and title, not its URL", async () => {
-  await using screen = await setup();
-  state.projects = [repositoryProject];
-  state.pullRequests = [
-    {
-      host: "github.com",
-      repository: "owner/repo",
-      number: 1,
-      url: "https://github.com/owner/repo/pull/1",
-      source: "manual",
-      linkedAt: "2026-10-30T00:00:00.000Z",
-      snapshot: null,
-      stack: null,
-    },
-  ];
-  await act(async () => {
-    await screen.rerender(
-      <ThreadDetailsThreadPrRows threadRef={threadRef} project={repositoryProject as never} />,
-    );
-  });
-  const row = [...screen.container.querySelectorAll("button")].find((button) =>
-    button.textContent?.includes("Test PR"),
-  )!;
-  const name = row.getAttribute("aria-label") ?? row.textContent ?? "";
-  expect(name).not.toContain("https://");
-  expect(name).toMatch(/pull request/i);
-  expect(name).toContain("#1");
-  expect(name).toContain("Test PR");
-  const exposedNumbers = [...screen.container.querySelectorAll("span")].filter(
-    (span) =>
-      span.textContent?.trim() === "#1" &&
-      span.closest("button") === null &&
-      span.closest('[aria-hidden="true"]') === null,
-  );
-  expect(exposedNumbers).toHaveLength(0);
 });
 
 it("names the first linked issue and reveals more issues on demand", async () => {

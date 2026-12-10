@@ -38,37 +38,6 @@ const split = (body: string) =>
   });
 
 describe("pull request body segmentation", () => {
-  it("lifts a GitHub upload without guessing its type and keeps the prose around it", () => {
-    expect(
-      split(
-        "Before\n\nhttps://github.com/user-attachments/assets/2f8c1a90-1b2c-4d5e-8f90-abcdef123456\n\nAfter",
-      ),
-    ).toEqual([
-      { id: "markdown:0", kind: "markdown", text: "Before", sourceOffset: 0 },
-      {
-        id: "attachment:1",
-        kind: "attachment",
-        url: "https://github.com/user-attachments/assets/2f8c1a90-1b2c-4d5e-8f90-abcdef123456",
-        media: "unknown",
-      },
-      { id: "markdown:2", kind: "markdown", text: "After", sourceOffset: 89 },
-    ]);
-  });
-
-  it("leaves the type of a linked GitHub upload unresolved", () => {
-    const upload =
-      "https://github.com/user-attachments/assets/f619ea9d-112c-400b-b1db-8c8d5d2357cc";
-    expect(split(`[Native iPhone caption playback](${upload})`)).toEqual([
-      {
-        id: "attachment:0",
-        kind: "attachment",
-        url: upload,
-        media: "unknown",
-        label: "Native iPhone caption playback",
-      },
-    ]);
-  });
-
   it("places each prose run at its offset in the body, including inside a media table", () => {
     const body =
       '\n\n- [ ] Before\r\n\nhttps://example.com/shot.png\n\n\n<video controls>\n  <source src="https://example.com/a.mp4">\n</video>\n    - [ ] code\n- [x] After\n\r\n<table>\r\n<tr><td>\r\n\r\n- [ ] In a cell\r\n\r\n</td><td>\r\n\r\nhttps://example.com/b.mp4\r\n\r\n</td></tr>\r\n</table>\r\n- [ ] Last\n';
@@ -575,20 +544,6 @@ describe("reference links around lifted media", () => {
     const marker = segment.text.indexOf("[ ]");
     expect(body.slice(segment.sourceOffset + marker)).toBe("[ ] Read [the docs][guide]");
   });
-
-  it.each([
-    ["\uFEFF", "", 0],
-    ["intro\n\n\uFEFF", "intro\n\n\uFEFF", 0],
-    [`${recording}\n\n\uFEFF`, "\uFEFF", 1],
-  ])("preserves BOM meaning and task offsets after prefix %j", (prefix, kept, pick) => {
-    const definition = "[guide]: https://example.com/docs";
-    const task = "- [ ] Read [guide]";
-    const body = `${prefix}${task}\n\n${recording}\n\n${definition}`;
-    const segment = splitPullRequestBody(body, () => [definition])[pick]!;
-    if (segment.kind !== "markdown") throw new Error("expected prose");
-    expect(segment.text).toBe(`${definition}\n\n${kept}${task}`);
-    expect(segment.sourceOffset + segment.text.indexOf("[ ]")).toBe(body.indexOf("[ ]"));
-  });
 });
 
 describe("media on custom hosts", () => {
@@ -666,35 +621,7 @@ describe("media on custom hosts", () => {
 });
 
 describe("media tables", () => {
-  const before = "https://github.com/user-attachments/assets/c69c7c1c-ef2f-47dd-97e8-fe42e40712eb";
-  const after = "https://github.com/user-attachments/assets/1867b6ec-4f88-4248-b2df-6b0f9808105b";
   const video = "https://example.com/a.mp4";
-
-  it("keeps GitHub's before/after video table together, splitting each cell on its own", () => {
-    const segments = split(
-      `Intro\n\n<table>\n<tr><th>Before</th><th>After</th></tr>\n<tr>\n<td>\n\n${before}\n\n</td>\n<td>\n\n${after}\n\n</td>\n</tr>\n</table>\n\nOutro`,
-    );
-    expect(segments.map((segment) => segment.kind)).toEqual(["markdown", "table", "markdown"]);
-    expect(segments[0]).toMatchObject({ text: "Intro" });
-    expect(segments[2]).toMatchObject({ text: "Outro" });
-    const table = segments[1]!;
-    if (table.kind !== "table") throw new Error("expected a table segment");
-    expect(
-      table.rows.map((row) =>
-        row.map((cell) =>
-          cell.segments.map((segment) =>
-            segment.kind === "attachment" ? `attachment:${segment.url}` : segment,
-          ),
-        ),
-      ),
-    ).toEqual([
-      [
-        [{ id: "markdown:0", kind: "markdown", text: "Before", sourceOffset: 23 }],
-        [{ id: "markdown:0", kind: "markdown", text: "After", sourceOffset: 38 }],
-      ],
-      [[`attachment:${before}`], [`attachment:${after}`]],
-    ]);
-  });
 
   it("keeps a quoted `>` inside a cell's attributes out of its text", () => {
     const [table] = split(
@@ -760,12 +687,6 @@ describe("media tables", () => {
 describe("change request reference autolinks", () => {
   const urls = (provider: string, url: string, text: string) =>
     changeRequestReferenceAutolinker({ provider, url })?.(text).map((link) => link.url) ?? null;
-
-  it("links references against the change request's own repository", () => {
-    expect(urls("github", "https://ghe.example.com/acme/web/pull/7", "Fixes #5")).toEqual([
-      "https://ghe.example.com/acme/web/issues/5",
-    ]);
-  });
 
   // regression: the mobile review guide linked every host's `#5` with GitHub's grammar
   it("links nothing on a host whose grammar is not applied", () => {

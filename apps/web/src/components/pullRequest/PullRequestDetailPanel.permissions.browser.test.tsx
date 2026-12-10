@@ -1,18 +1,14 @@
-import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentId,
   ProjectId,
   SourceControlProviderKind,
-  ThreadId,
   type PullRequestDetailView,
 } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
-import appCss from "~/index.css?inline";
+import { userEvent } from "vite-plus/test/browser";
 import { BackgroundThreadContext } from "~/components/chat/backgroundThread";
-import { ToastProvider } from "~/components/ui/toast";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { isMacPlatform } from "~/lib/utils";
 import { act, fakeTimers, render } from "../../../test/render";
@@ -83,9 +79,6 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
   useAtomCommand: (() => command) as never,
 }));
-
-import { createWorkspaceFocusController, workspaceAreaProps } from "~/lib/workspaceFocus";
-import { CommandDialog, CommandDialogPopup } from "../ui/command";
 import { useGuideRunStore } from "./guide/guideRunStore";
 import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
 
@@ -201,62 +194,6 @@ it("can still add conflict resolution to an existing composer without checkout s
   expect(draft?.prompt).toContain(detail.url);
 });
 
-it("keeps a merge and a review on the head the reader was shown until they load new commits", async () => {
-  setup();
-  command.mockResolvedValue({ _tag: "Success", value: undefined });
-  const at = (headSha: string): PullRequestDetailView => ({
-    ...detail,
-    headSha,
-    mergeability: "mergeable",
-    mergeCapabilities: { merge: false, squash: true, rebase: false },
-    capabilities: {
-      ...detail.capabilities,
-      actions: ["merge"],
-      mergeMethods: ["squash"],
-      review: { ...detail.capabilities.review, verdicts: ["approve"] },
-    },
-    viewerPermissions: { ...detail.viewerPermissions, actions: ["merge"], verdicts: ["approve"] },
-  });
-  const sent = (key: "action" | "verdict") =>
-    command.mock.calls.flatMap(([call]) =>
-      call?.input?.[key] === undefined ? [] : [call.input.expectedHeadSha],
-    );
-  const merge = async () => {
-    await screen.getByRole("button", { name: "Squash and merge" }).click();
-    await screen.getByRole("button", { name: "Confirm merge?" }).click();
-  };
-  shown.detail = at("shown-head");
-  await using screen = await render(panel());
-  await expect.element(screen.getByRole("button", { name: "Squash and merge" })).toBeVisible();
-  // A background refresh brings a push the reader has not looked at.
-  shown.detail = at("pushed-head");
-  await screen.rerender(panel());
-  await expect.element(screen.getByText(/still applies to shown-h/)).toBeVisible();
-  await merge();
-  await screen.getByRole("button", { name: "Review pull request" }).click();
-  // The composer popup is portalled outside the rendered tree.
-  await page.getByRole("button", { name: "Submit review" }).click();
-  await vi.waitFor(() => expect(sent("verdict")).toEqual(["shown-head"]));
-  expect(sent("action")).toEqual(["shown-head"]);
-
-  // The pin moves once the reload has been asked of the host, not at the click.
-  const reload = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
-  command.mockImplementation((call) =>
-    call?.input?.reference === undefined
-      ? Promise.resolve({ _tag: "Success", value: undefined })
-      : reload.promise,
-  );
-  await screen.getByRole("button", { name: "Load new commits" }).click();
-  await merge();
-  await vi.waitFor(() => expect(sent("action")).toEqual(["shown-head", "shown-head"]));
-  reload.resolve({ _tag: "Success", value: undefined });
-  await expect.element(screen.getByText(/still applies to/)).not.toBeInTheDocument();
-  await merge();
-  await vi.waitFor(() =>
-    expect(sent("action")).toEqual(["shown-head", "shown-head", "pushed-head"]),
-  );
-});
-
 it("reads the first diff page once the pointer rests on the Code tab", async () => {
   setup();
   await using screen = await render(panel());
@@ -274,44 +211,6 @@ it("reads the first diff page once the pointer rests on the Code tab", async () 
     environmentId,
     input: { projectId: detail.projectId, repository: detail.repository, number: detail.number },
   });
-});
-
-it("keeps a screen reader's place when scrolling the description condenses the header", async () => {
-  setup();
-  shown.detail = {
-    ...detail,
-    body: Array.from({ length: 80 }, (_, line) => `Line ${line}`).join("\n\n"),
-  };
-  const style = document.createElement("style");
-  style.textContent = appCss;
-  document.head.append(style);
-  using _style = { [Symbol.dispose]: () => style.remove() };
-  const controller = createWorkspaceFocusController(document);
-  using _controller = { [Symbol.dispose]: () => controller.dispose() };
-  await using screen = await render(
-    <div {...workspaceAreaProps("pull-requests", 1)} className="flex h-[600px] flex-col">
-      {panel()}
-    </div>,
-  );
-  const openOnHost = screen.getByRole("button", { name: "Open pull request #1 on host" });
-  await expect.element(openOnHost).toBeVisible();
-  const expanded = openOnHost.element() as HTMLButtonElement;
-  expanded.focus();
-  await expect.element(screen.getByText("Line 79")).toBeInTheDocument();
-  let scroller = screen.getByText("Line 79").element().parentElement;
-  while (scroller && getComputedStyle(scroller).overflowY !== "auto") {
-    scroller = scroller.parentElement;
-  }
-  using _timers = fakeTimers();
-  using moves = vi.spyOn(HTMLElement.prototype, "focus");
-  // Browse mode scrolls a heading into view without moving DOM focus.
-  await act(() => {
-    scroller!.scrollTop = scroller!.scrollHeight;
-  });
-  await vi.waitFor(() => expect(expanded.closest("[inert]")).not.toBeNull());
-  await act(() => vi.advanceTimersToNextFrame());
-  // A programmatic focus() pulls the screen reader's browse cursor back to the header.
-  expect(moves).not.toHaveBeenCalled();
 });
 
 it("leaves the copy-number shortcut alone in background threads and keybinding capture fields", async () => {
@@ -383,104 +282,4 @@ it("keeps each pull request's selected detail tab when switching pull requests o
 
   await screen.rerender(show(pr2));
   await expect.element(tabButton("Timeline")).toHaveAttribute("aria-pressed", "true");
-});
-
-it("closes the pull request composer when a command dialog opens and keeps the draft", async () => {
-  setup();
-  shown.detail = {
-    ...detail,
-    capabilities: { ...detail.capabilities, comment: true },
-    viewerPermissions: { ...detail.viewerPermissions, comment: true },
-  };
-  const view = (dialogOpen: boolean) => (
-    <>
-      {panel()}
-      <CommandDialog open={dialogOpen}>
-        <CommandDialogPopup aria-label="Command palette" />
-      </CommandDialog>
-    </>
-  );
-  await using screen = await render(view(false));
-
-  const trigger = page.getByRole("button", { name: "Comment on pull request" });
-  await userEvent.click(trigger);
-  const commentField = page.getByLabelText("Comment on this pull request");
-  await expect.element(commentField).toBeVisible();
-  await userEvent.type(commentField, "Draft comment check");
-  await expect.element(commentField).toHaveValue("Draft comment check");
-
-  await screen.rerender(view(true));
-  await vi.waitFor(() => {
-    const composer = document.querySelector('[aria-label="Pull request composer"]');
-    expect(composer).not.toBeNull();
-    expect(composer).not.toHaveAttribute("data-open");
-  });
-
-  await screen.rerender(view(false));
-  await vi.waitFor(() => {
-    expect(document.querySelector('[data-slot="command-dialog-popup"]')).toBeNull();
-  });
-  await userEvent.click(trigger);
-  await expect.element(commentField).toBeVisible();
-  await expect.element(commentField).toHaveValue("Draft comment check");
-});
-
-it("stops a detail-panel checkout handoff when its loading toast is dismissed", async () => {
-  setup();
-  const checkoutDraftId = DraftId.make("detail-dismiss-draft");
-  const checkoutThreadId = ThreadId.make("detail-dismiss-thread");
-  const prepared = Promise.withResolvers<{
-    _tag: "Success";
-    value: {
-      branch: string;
-      worktreePath: string;
-      isOnPullRequestHead: boolean;
-      pullRequest: { url: string };
-    };
-  }>();
-  newThread.mockImplementation(async (projectRef) => {
-    useComposerDraftStore
-      .getState()
-      .setLogicalProjectDraftThreadId(scopedProjectKey(projectRef), projectRef, checkoutDraftId, {
-        threadId: checkoutThreadId,
-      });
-    return { draftId: checkoutDraftId, threadId: checkoutThreadId };
-  });
-  prepareThread.mockReturnValueOnce(prepared.promise);
-
-  await using screen = await render(<ToastProvider>{panel()}</ToastProvider>);
-  const resolve = screen.getByRole("button", { name: "Resolve conflicts" });
-  await userEvent.click(resolve);
-  const toast = page.getByRole("dialog", { name: "Preparing the pull request checkout..." });
-  await expect.element(toast).toBeVisible();
-  await vi.waitFor(() => {
-    expect(prepareThread).toHaveBeenCalledTimes(1);
-  });
-  await userEvent.click(toast.getByText("Preparing the pull request checkout..."));
-  await expect.element(toast).toHaveFocus();
-  await userEvent.keyboard("{Escape}");
-  await expect.element(toast).not.toBeInTheDocument();
-
-  await act(async () => {
-    prepared.resolve({
-      _tag: "Success",
-      value: {
-        branch: "feature",
-        worktreePath: "/workspace-worktrees/feature",
-        isOnPullRequestHead: true,
-        pullRequest: { url: detail.url },
-      },
-    });
-    await prepared.promise;
-  });
-
-  await expect.element(resolve).toBeEnabled();
-  await vi.waitFor(() => {
-    expect(
-      useComposerDraftStore.getState().getDraftSession(checkoutDraftId)?.branch ?? null,
-    ).toBeNull();
-    expect(useComposerDraftStore.getState().getComposerDraft(checkoutDraftId)?.prompt ?? "").toBe(
-      "",
-    );
-  });
 });

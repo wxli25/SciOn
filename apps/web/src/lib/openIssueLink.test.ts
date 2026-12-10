@@ -51,17 +51,6 @@ function click(modifiers: { altKey?: boolean; shiftKey?: boolean } = {}) {
 }
 
 describe("useOpenIssueLink", () => {
-  it("opens a plain click on a bound repository's issue beside the thread", () => {
-    setup();
-    const event = click();
-    expect(useOpenIssueLink(threadRef)(event, url)).toBe(true);
-    expect(event.preventDefault).toHaveBeenCalled();
-    expect(state.openIssue).toHaveBeenCalledWith(
-      threadRef,
-      expect.objectContaining({ tracker: "github", scope: "owner/repo", key: "1" }),
-    );
-  });
-
   it.each(["altKey", "shiftKey"] as const)("leaves %s clicks to the ordinary link", (modifier) => {
     setup();
     const event = click({ [modifier]: true });

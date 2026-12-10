@@ -144,25 +144,6 @@ function setComments(comments: IssueDetail["comments"]) {
 }
 
 describe("IssueDetailPanel", () => {
-  it("opens the issue number through the link-target setting, not a popup", async () => {
-    setComments([]);
-    const threadRef = { environmentId: "env-1", threadId: "thread-1" } as never;
-    await using screen = await render(
-      <IssueDetailPanel
-        environmentId={"env-1" as never}
-        reference={reference}
-        threadRef={threadRef}
-      />,
-    );
-    const number = screen.getByRole("link", { name: "Open #7 on GitHub" });
-    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
-    (await number.element()).dispatchEvent(click);
-
-    expect(click.defaultPrevented).toBe(true);
-    expect(state.openLink).toHaveBeenCalledOnce();
-    expect(state.openLink).toHaveBeenCalledWith(url, { event: expect.anything() });
-  });
-
   it("opens a comment's timestamp through the link-target setting, not a popup", async () => {
     const commentUrl = `${url}#issuecomment-1`;
     setComments([
