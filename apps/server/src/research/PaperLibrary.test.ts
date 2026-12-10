@@ -72,7 +72,12 @@ it("shares an original across subjects and restores the exact note after reopeni
     await expect(
       paperExplanationContext(state, { ...subject, id: ProjectId.make("beta") }, citation),
     ).rejects.toThrow("different subject");
-    expect(await lib.import(b, "Different title.pdf", pdf)).toMatchObject({ id: paper.id });
+    // A subject is told a paper is new once; importing it again only restores the original.
+    expect(await lib.importPaper(b, "Different title.pdf", pdf)).toMatchObject({
+      paper: { id: paper.id },
+      added: true,
+    });
+    expect((await lib.importPaper(b, "Different title.pdf", pdf)).added).toBe(false);
     expect(await NodeFSP.readdir(NodePath.join(state, "papers"))).toEqual([paper.id + ".pdf"]);
     expect(await NodeFSP.readdir(b)).toEqual([".scion"]);
     const passage = {
@@ -102,7 +107,7 @@ it("shares an original across subjects and restores the exact note after reopeni
     const original = NodePath.join(state, "papers", paper.id + ".pdf");
     await NodeFSP.writeFile(original, "corrupt contents");
     await expect(reopened.save(a, passage, comment)).rejects.toThrow("has changed");
-    await reopened.import(a, "Observations.pdf", pdf);
+    expect((await reopened.importPaper(a, "Observations.pdf", pdf)).added).toBe(false);
     expect(await reopened.read(a, paper.id)).toBe(pdf);
     await NodeFSP.unlink(original);
     expect((await reopened.list(a)).papers[0]?.available).toBe(false);

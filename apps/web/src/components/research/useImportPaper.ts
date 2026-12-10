@@ -50,9 +50,9 @@ export function useImportPaper() {
     } catch {
       return { ok: false, error: gt("Could not read the selected file.") };
     }
-    const { environmentId } = threadRef;
+    const { environmentId, threadId } = threadRef;
     const title = file.name.trim().slice(0, 255) || gt("Untitled PDF");
-    const result = await upload({ environmentId, input: { projectId, title, data } });
+    const result = await upload({ environmentId, input: { projectId, threadId, title, data } });
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return null;
       return { ok: false, error: formatResearchError(result.cause) };

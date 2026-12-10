@@ -190,6 +190,38 @@ export function paperLibrary(stateDir: string) {
       nextOffset: end < text.length ? end : null,
     };
   }
+  /** `added` is false when the subject already listed the paper, as when its original is restored. */
+  async function importPaper(root: string, title: string, data: string) {
+    const bytes = Buffer.from(data, "base64");
+    if (bytes.length > PAPER_MAX_BYTES) throw new Error(ResearchErrorText.pdfTooLarge);
+    if (!bytes.subarray(0, 1024).includes("%PDF-")) throw new Error(ResearchErrorText.notPdf);
+    const id = digest(bytes);
+    const { pages } = await extractPdf(bytes);
+    await safeEntry(library, true);
+    await NodeFSP.mkdir(library, { recursive: true });
+    await serialize(original(id), async () => {
+      await safeEntry(original(id));
+      try {
+        if (digest(await NodeFSP.readFile(original(id))) === id) return;
+      } catch (error) {
+        if (!isMissing(error)) throw error;
+      }
+      await atomicWrite(original(id), bytes);
+    });
+    return serialize(root, async () => {
+      const papers = await links(root);
+      const known = papers.find((paper) => paper.id === id);
+      if (known) return { paper: known, added: false };
+      const paper = { id, title, pages };
+      const directory = NodePath.join(root, ".scion");
+      await NodeFSP.mkdir(directory, { recursive: true });
+      await atomicWrite(
+        NodePath.join(directory, "papers.json"),
+        JSON.stringify({ version: 1, papers: [...papers, paper] }, null, 2) + "\n",
+      );
+      return { paper, added: true };
+    });
+  }
   return {
     pageText,
     readPage,
@@ -211,37 +243,9 @@ export function paperLibrary(stateDir: string) {
         notes: await notes(root),
       };
     },
-    async import(root: string, title: string, data: string) {
-      const bytes = Buffer.from(data, "base64");
-      if (bytes.length > PAPER_MAX_BYTES) throw new Error(ResearchErrorText.pdfTooLarge);
-      if (!bytes.subarray(0, 1024).includes("%PDF-")) throw new Error(ResearchErrorText.notPdf);
-      const id = digest(bytes);
-      const { pages } = await extractPdf(bytes);
-      await safeEntry(library, true);
-      await NodeFSP.mkdir(library, { recursive: true });
-      await serialize(original(id), async () => {
-        await safeEntry(original(id));
-        try {
-          if (digest(await NodeFSP.readFile(original(id))) === id) return;
-        } catch (error) {
-          if (!isMissing(error)) throw error;
-        }
-        await atomicWrite(original(id), bytes);
-      });
-      return serialize(root, async () => {
-        const papers = await links(root);
-        const known = papers.find((paper) => paper.id === id);
-        if (known) return known;
-        const paper = { id, title, pages };
-        const directory = NodePath.join(root, ".scion");
-        await NodeFSP.mkdir(directory, { recursive: true });
-        await atomicWrite(
-          NodePath.join(directory, "papers.json"),
-          JSON.stringify({ version: 1, papers: [...papers, paper] }, null, 2) + "\n",
-        );
-        return paper;
-      });
-    },
+    importPaper,
+    import: async (root: string, title: string, data: string) =>
+      (await importPaper(root, title, data)).paper,
     async read(root: string, id: string) {
       await linkedPaper(root, id);
       return (await readOriginal(id)).toString("base64");

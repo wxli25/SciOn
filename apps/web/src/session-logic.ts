@@ -2,6 +2,7 @@ import type { ThreadStructure, ThreadStructureRuntime } from "@t3tools/client-ru
 import { msg } from "gt-react";
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import {
+  PAPER_IMPORTED_NOTICE,
   type AssetResource,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2ThreadProjection,
@@ -485,7 +486,11 @@ function projectedWorkEntry(
     case "system_notice":
       return {
         ...common,
-        label: item.message,
+        // An import is recorded by the paper's title; the line is worded in the window's language.
+        label:
+          item.title === PAPER_IMPORTED_NOTICE
+            ? resolve(msg("Imported {title}", { title: item.message }))
+            : item.message,
         ...(item.level === "info" ? {} : { sourceActivityKind: "runtime.warning" }),
       };
     case "error": {

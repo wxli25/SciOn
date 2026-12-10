@@ -1,3 +1,4 @@
+import { PAPER_IMPORTED_NOTICE } from "@t3tools/contracts";
 import { msg } from "gt-react";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import {
@@ -174,6 +175,7 @@ export function workEntryIconName(workEntry: TimelineWorkEntry): WorkEntryIconNa
     }
   }
   if (workEntry.itemType === "system_notice") {
+    if (workEntry.structuredPayload?.title === PAPER_IMPORTED_NOTICE) return "check";
     return workEntry.structuredPayload?.type === "system_notice" &&
       workEntry.structuredPayload.level === "info"
       ? "zap"

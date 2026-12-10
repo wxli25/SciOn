@@ -118,27 +118,42 @@ for (const language of ["en", "zh"] as const)
       await back.click();
 
       // The composer's attachment menu takes a PDF the same way.
-      await browser.evaluate(
-        (encoded: string) => {
-          const input = document.querySelector<HTMLInputElement>(
-            'input[type="file"][multiple]:not([accept])',
-          )!;
-          const transfer = new DataTransfer();
-          transfer.items.add(
-            new File([Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))], "Treated.pdf", {
-              type: "application/pdf",
-            }),
-          );
-          input.files = transfer.files;
-          input.dispatchEvent(new Event("change", { bubbles: true }));
-          return null;
-        },
-        await fixture("treated.pdf"),
-      );
+      const attach = (name: string, encoded: string) =>
+        browser.evaluate(
+          ([title, data]: readonly [string, string]) => {
+            const input = document.querySelector<HTMLInputElement>(
+              'input[type="file"][multiple]:not([accept])',
+            )!;
+            const transfer = new DataTransfer();
+            transfer.items.add(
+              new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], title, {
+                type: "application/pdf",
+              }),
+            );
+            input.files = transfer.files;
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+            return null;
+          },
+          [name, encoded] as const,
+        );
+      await attach("Treated.pdf", await fixture("treated.pdf"));
       await expect.poll(() => pageText(2), { timeout: 30_000 }).toContain("0.3 percent");
       await back.click();
       await expect(screen.getByRole("button", "Observations.pdf")).toBeVisible();
       await expect(screen.getByRole("button", "Treated.pdf")).toBeVisible();
+      // The conversation keeps one line for each import, in the order they were made.
+      const imported = (title: string) => label(`Imported ${title}`, `已导入 ${title}`);
+      const records = () =>
+        browser.evaluate(
+          (lines: ReadonlyArray<string>) => {
+            const text = document.querySelector("main")?.textContent ?? "";
+            return lines.map((line) => text.indexOf(line));
+          },
+          [imported("Observations.pdf"), imported("Treated.pdf")],
+        );
+      const inOrder = ([first = -1, second = -1]: ReadonlyArray<number>) =>
+        first >= 0 && second > first;
+      await expect.poll(async () => inOrder(await records())).toBe(true);
 
       // Opening it again returns to page 2, and so does a reload of the whole window.
       await screen.getByRole("button", "Observations.pdf").click();
@@ -152,5 +167,22 @@ for (const language of ["en", "zh"] as const)
       if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
       await expect.poll(() => pageText(2), { timeout: 30_000 }).toContain("Repeated observation");
       await expect.poll(shownPage).toBe(2);
+      await expect.poll(async () => inOrder(await records())).toBe(true);
+
+      // After a turn, the next import is recorded below it, not above the conversation.
+      const composer = screen.getByRole("textbox").first();
+      await composer.fill("Which of these reports drift?");
+      await composer.press("Enter");
+      await expect(screen.getByText("Which of these reports drift?").first()).toBeVisible();
+      await attach("Control.pdf", await fixture("control.pdf"));
+      await expect
+        .poll(() =>
+          browser.evaluate((line: string) => {
+            const text = document.querySelector("main")?.textContent ?? "";
+            const asked = text.indexOf("Which of these reports drift?");
+            return asked >= 0 && text.indexOf(line) > asked;
+          }, imported("Control.pdf")),
+        )
+        .toBe(true);
     },
   );

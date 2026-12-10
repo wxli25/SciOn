@@ -199,14 +199,15 @@ export function AssistantSelectionToolbar({
   const keepAsNote = async () => {
     if (!saveNote || saving) return;
     setSaving(true);
-    try {
-      const { source, range } = selection.sourceAnchor;
-      if (!(await saveNote(selection.citation, paperCitationsBeside(source, range)))) return;
-      window.getSelection()?.removeAllRanges();
-      dismiss();
-    } finally {
-      setSaving(false);
-    }
+    const { source, range } = selection.sourceAnchor;
+    // Written without try/finally, which React Compiler does not compile.
+    const saved = await Promise.resolve(
+      saveNote(selection.citation, paperCitationsBeside(source, range)),
+    ).catch(() => false);
+    setSaving(false);
+    if (!saved) return;
+    window.getSelection()?.removeAllRanges();
+    dismiss();
   };
   return createPortal(
     <div

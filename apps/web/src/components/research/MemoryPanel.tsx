@@ -63,17 +63,15 @@ export function MemoryPanel({
     if (busy || !loaded) return;
     setBusy(true);
     setError("");
-    try {
-      const result = await save();
-      if (result._tag === "Success") {
-        setSaved({ at: background.dataUpdatedAt, value: apply(result.value, loaded) });
-        done();
-      } else setError(formatResearchError(result.cause));
-      // After a refused save too: it reloads what the refusal was about and keeps the draft.
-      refresh();
-    } finally {
-      setBusy(false);
-    }
+    // Written without try/finally, which React Compiler does not compile.
+    const result = await save().catch(() => null);
+    setBusy(false);
+    if (result?._tag === "Success") {
+      setSaved({ at: background.dataUpdatedAt, value: apply(result.value, loaded) });
+      done();
+    } else if (result) setError(formatResearchError(result.cause));
+    // After a refused save too: it reloads what the refusal was about and keeps the draft.
+    refresh();
   };
   const storeEntry = (draft: MemoryDraft, text: string) =>
     run(

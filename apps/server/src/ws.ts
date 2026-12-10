@@ -1,6 +1,7 @@
 import type { ProjectId } from "@t3tools/contracts";
 import { ResearchErrorText } from "@t3tools/contracts";
 import { answerSource } from "./research/AnswerSource.ts";
+import { PaperImportRecord } from "./research/ImportRecord.ts";
 import { subjectMemory } from "./research/MemoryService.ts";
 import {
   paperLibrary,
@@ -1629,6 +1630,7 @@ export const layerWsRpc = (
       const papers = paperLibrary(config.stateDir);
       const memory = subjectMemory(sql);
       const answerWriter = answerSource(sql, providerInstances);
+      const importRecord = yield* PaperImportRecord;
       const materialError = (cause: unknown) =>
         new OrchestrationDispatchCommandError({
           message: cause instanceof Error ? cause.message : ResearchErrorText.materialsUnavailable,
@@ -3240,8 +3242,15 @@ export const layerWsRpc = (
           }),
         [WS_METHODS.researchList]: ({ projectId }) =>
           researchOperation(projectId, (root) => papers.list(root)),
-        [WS_METHODS.researchImport]: ({ projectId, title, data }) =>
-          researchOperation(projectId, (root) => papers.import(root, title, data)),
+        [WS_METHODS.researchImport]: ({ projectId, threadId, title, data }) =>
+          researchOperation(projectId, (root) => papers.importPaper(root, title, data)).pipe(
+            Effect.tap(({ paper, added }) =>
+              added && threadId !== undefined
+                ? importRecord.record(projectId, threadId, paper)
+                : Effect.void,
+            ),
+            Effect.map(({ paper }) => paper),
+          ),
         [WS_METHODS.researchRead]: ({ projectId, paperId }) =>
           researchOperation(projectId, (root) => papers.read(root, paperId)),
         [WS_METHODS.researchSaveNote]: ({ projectId, passage, comment }) =>

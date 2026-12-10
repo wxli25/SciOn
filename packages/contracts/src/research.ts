@@ -65,8 +65,12 @@ export const ResearchMaterials = Schema.Struct({
 });
 export type ResearchMaterials = typeof ResearchMaterials.Type;
 export const ResearchReadInput = Schema.Struct({ projectId: ProjectId, paperId: PaperId });
+/** A system notice with this title records an import; its message is the paper's title. */
+export const PAPER_IMPORTED_NOTICE = "scion.paper-imported";
+/** With `threadId`, the subject's conversation keeps a line saying the paper was imported. */
 export const ResearchImportInput = Schema.Struct({
   projectId: ProjectId,
+  threadId: Schema.optional(ThreadId),
   title: Title,
   data: Schema.String.check(Schema.isMaxLength(4 * Math.ceil(PAPER_MAX_BYTES / 3))),
 });
