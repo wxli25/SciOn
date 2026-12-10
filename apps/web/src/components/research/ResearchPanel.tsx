@@ -20,6 +20,7 @@ import { useCitationSourceLinkProps } from "../chat/AssistantCitationChip";
 import { MemoryPanel } from "./MemoryPanel";
 import { NoteEditor, NoteRemarks } from "./NoteEditor";
 import { LinkNoteMenu, NoteSubjects } from "./NoteSubjects";
+import { refreshNotes } from "./refreshNotes";
 import { PaperReader } from "./PaperReader";
 import { showPaper, usePaperReader } from "./paperNavigation";
 import { msg, useMessages } from "gt-react";
@@ -83,15 +84,14 @@ function MaterialsPanel({
   const materials = useEnvironmentQuery(
     projectEnvironment.researchList({ environmentId, input: { projectId } }),
   );
-  const { refresh } = materials;
   const status = useQuietThreadShell(threadRef)?.latestRun?.status;
   const seenStatus = useRef(status);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reloads the papers and notes from the server when a run starts or ends; the agent can change a note during a turn
   useEffect(() => {
     if (seenStatus.current === status) return;
     seenStatus.current = status;
-    refresh();
-  }, [status, refresh]);
+    refreshNotes(environmentId, projectId);
+  }, [status, environmentId, projectId]);
   const importPaper = useImportPaper();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);

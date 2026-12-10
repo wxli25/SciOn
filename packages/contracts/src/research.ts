@@ -130,10 +130,22 @@ export const ResearchLinkNoteInput = Schema.Struct({
   projectId: ProjectId,
   noteId: NoteId,
   toProjectId: ProjectId,
+  /**
+   * The revision of the copy the other subject already holds. That copy then takes this note's
+   * content and keeps its own remark; without it a copy that is already there is left alone.
+   */
+  replace: Schema.optional(NoteRevision),
 });
-/** For each note of a subject that other subjects hold too, those subjects. */
+/**
+ * For each note of a subject that other subjects hold too, those subjects. `differing` are the
+ * copies among them that no longer say the same as this subject's, the remark aside.
+ */
 export const ResearchNoteLinks = Schema.Array(
-  Schema.Struct({ noteId: NoteId, projectIds: Schema.Array(ProjectId) }),
+  Schema.Struct({
+    noteId: NoteId,
+    projectIds: Schema.Array(ProjectId),
+    differing: Schema.Array(Schema.Struct({ projectId: ProjectId, note: ResearchNote })),
+  }),
 );
 export type ResearchNoteLinks = typeof ResearchNoteLinks.Type;
 export const ResearchDeleteNoteInput = Schema.Struct({

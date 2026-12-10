@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts";
 import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
 import { paperExplanationContext } from "./PaperExplanation.ts";
-import { paperLibrary } from "./PaperLibrary.ts";
+import { noteContent, paperLibrary } from "./PaperLibrary.ts";
 
 it("shares an original across subjects and restores the exact note after reopening", async () => {
   const temp = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "scion-research-"));
@@ -325,7 +325,9 @@ it("puts a note into a second subject with its own remark and a copy that travel
     expect(there.papers).toEqual([{ ...paper, available: true }]);
     expect(there.notes.map((note) => note.id)).toEqual([excerpt.id, answer.id]);
     expect(there.notes[1]).toMatchObject({ evidence: [cited], origin: { subject: "Alpha" } });
-    expect(await lib.noteIds(b)).toEqual([excerpt.id, answer.id]);
+    expect((await lib.heldNotes(b)).map((note) => note.id)).toEqual([excerpt.id, answer.id]);
+    // A fresh copy says the same as its source, whatever each subject remarks on it.
+    expect(noteContent(linked)).toBe(noteContent(excerpt));
     const file = await NodeFSP.readFile(NodePath.join(b, "notes.md"), "utf8");
     expect(file).toContain("### Observations.pdf · p. 2\n");
     expect(file).toContain('Linked from the subject "Alpha".');
@@ -341,12 +343,36 @@ it("puts a note into a second subject with its own remark and a copy that travel
     expect(remarked.origin).toEqual(linked.origin);
     expect((await lib.list(a)).notes[0]).toEqual(excerpt);
 
+    // Only the remark differs so far. Once the second subject narrows the conditions the copies
+    // say different things, and the first subject can take that version: it gets the conditions
+    // and keeps its own remark.
+    expect(noteContent(remarked)).toBe(noteContent(excerpt));
+    const narrowed = await lib.update(b, excerpt.id, remarked.revision, {
+      comment: "Why beta keeps it.",
+      conditions: "Bench B",
+      checked: true,
+    });
+    expect(noteContent(narrowed)).not.toBe(noteContent(excerpt));
+    await expect(lib.link(b, excerpt.id, a, "Beta", "0".repeat(64))).rejects.toThrow(
+      ResearchErrorText.noteChanged,
+    );
+    const taken = await lib.link(b, excerpt.id, a, "Beta", excerpt.revision);
+    expect(taken).toMatchObject({
+      id: excerpt.id,
+      comment: excerpt.comment,
+      conditions: "Bench B",
+      checked: true,
+    });
+    expect(taken.origin).toBeUndefined();
+    expect(noteContent(taken)).toBe(noteContent(narrowed));
+    expect((await lib.list(b)).notes[0]).toEqual(narrowed);
+
     // The second subject's folder, carried away alone and opened by a fresh library, still has
     // the evidence and its own remark; deleting the note in the first subject does not reach it.
     await NodeFSP.cp(b, carried, { recursive: true });
-    await lib.remove(a, excerpt.id, excerpt.revision);
-    expect((await paperLibrary(state).list(carried)).notes[0]).toEqual(remarked);
-    expect((await lib.list(b)).notes[0]).toEqual(remarked);
+    await lib.remove(a, excerpt.id, taken.revision);
+    expect((await paperLibrary(state).list(carried)).notes[0]).toEqual(narrowed);
+    expect((await lib.list(b)).notes[0]).toEqual(narrowed);
     await expect(lib.link(a, excerpt.id, b, "Alpha")).rejects.toThrow("no longer");
   } finally {
     await NodeFSP.rm(temp, { recursive: true, force: true });

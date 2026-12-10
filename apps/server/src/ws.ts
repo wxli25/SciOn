@@ -1,9 +1,10 @@
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId, ResearchNoteLinks } from "@t3tools/contracts";
 import { ResearchErrorText } from "@t3tools/contracts";
 import { answerSource } from "./research/AnswerSource.ts";
 import { PaperImportRecord } from "./research/ImportRecord.ts";
 import { subjectMemory } from "./research/MemoryService.ts";
 import {
+  noteContent,
   paperLibrary,
   paperLibraryDirectory,
   readSubjectDescription,
@@ -3257,7 +3258,7 @@ export const layerWsRpc = (
           researchOperation(projectId, (root) => papers.save(root, passage, comment)),
         [WS_METHODS.researchUpdateNote]: ({ projectId, noteId, revision, ...remarks }) =>
           researchOperation(projectId, (root) => papers.update(root, noteId, revision, remarks)),
-        [WS_METHODS.researchLinkNote]: ({ projectId, noteId, toProjectId }) =>
+        [WS_METHODS.researchLinkNote]: ({ projectId, noteId, toProjectId, replace }) =>
           projectId === toProjectId
             ? Effect.fail(
                 new OrchestrationDispatchCommandError({
@@ -3283,6 +3284,7 @@ export const layerWsRpc = (
                             noteId,
                             to.value.workspaceRoot,
                             from.value.title,
+                            replace,
                           ),
                         catch: materialError,
                       }),
@@ -3298,15 +3300,32 @@ export const layerWsRpc = (
                 try: async () => {
                   const own = shells.find((shell) => shell.id === projectId);
                   if (!own) throw new Error(ResearchErrorText.subjectNotFound);
-                  const mine = new Set(await papers.noteIds(own.workspaceRoot));
-                  const holders = new Map<string, ProjectId[]>();
+                  const mine = new Map(
+                    (await papers.heldNotes(own.workspaceRoot)).map((note) => [
+                      note.id,
+                      noteContent(note),
+                    ]),
+                  );
+                  const links = new Map<
+                    string,
+                    { projectIds: ProjectId[]; differing: ResearchNoteLinks[number]["differing"] }
+                  >();
                   for (const shell of shells) {
                     if (shell.id === projectId) continue;
-                    for (const noteId of await papers.noteIds(shell.workspaceRoot))
-                      if (mine.has(noteId))
-                        holders.set(noteId, [...(holders.get(noteId) ?? []), shell.id]);
+                    for (const note of await papers.heldNotes(shell.workspaceRoot)) {
+                      const content = mine.get(note.id);
+                      if (content === undefined) continue;
+                      const link = links.get(note.id) ?? { projectIds: [], differing: [] };
+                      links.set(note.id, {
+                        projectIds: [...link.projectIds, shell.id],
+                        differing:
+                          noteContent(note) === content
+                            ? link.differing
+                            : [...link.differing, { projectId: shell.id, note }],
+                      });
+                    }
                   }
-                  return [...holders].map(([noteId, projectIds]) => ({ noteId, projectIds }));
+                  return [...links].map(([noteId, link]) => ({ noteId, ...link }));
                 },
                 catch: materialError,
               }),

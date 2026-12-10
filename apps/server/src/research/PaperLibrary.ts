@@ -217,6 +217,26 @@ async function storedNote(root: string, id: string) {
   return note;
 }
 
+const sorted = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(sorted)
+    : value !== null && typeof value === "object"
+      ? Object.fromEntries(
+          Object.entries(value)
+            .filter(([, field]) => field !== undefined)
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([key, field]) => [key, sorted(field)]),
+        )
+      : value;
+/**
+ * What the copies of a note in different subjects are meant to agree on: everything but the
+ * remark, which each subject writes for itself, and where the copy came from.
+ */
+export function noteContent(note: ResearchNote) {
+  const { comment: _remark, origin: _origin, revision: _revision, ...content } = note;
+  return digest(JSON.stringify(sorted(content)));
+}
+
 /** The shared library that keeps one copy of each imported PDF for every subject. */
 export const paperLibraryDirectory = (stateDir: string) => NodePath.join(stateDir, "papers");
 
@@ -493,19 +513,15 @@ export function paperLibrary(stateDir: string) {
         return storedNote(root, id);
       });
     },
-    /** The ids of a subject's notes; none when its notes cannot be read. */
-    noteIds: (root: string) =>
-      notes(root).then(
-        (found) => found.map((note) => note.id),
-        () => [] as string[],
-      ),
+    /** A subject's notes; none when they cannot be read. */
+    heldNotes: (root: string) => notes(root).catch(() => [] as ResearchNote[]),
     /**
-     * Puts a note into another subject as well. That subject gets its own copy of the evidence,
-     * so its folder can be carried away alone, and its own remark, which starts empty. The copy
-     * keeps the note's id and says which subject and revision it was made from. The papers the
-     * evidence quotes are linked to that subject too.
+     * Puts a note into another subject as a copy with the same id, an empty remark, its origin,
+     * and the papers it quotes, so that folder reads alone. A copy already there is left as it
+     * is, unless `replace` names its revision: it then takes this note's content and keeps its
+     * own remark and origin.
      */
-    async link(root: string, id: string, toRoot: string, subject: string) {
+    async link(root: string, id: string, toRoot: string, subject: string, replace?: string) {
       const note = await storedNote(root, id);
       const quoted = "passage" in note ? [note.passage] : note.evidence;
       const wanted = new Set(quoted.map((passage) => passage.paperId));
@@ -521,8 +537,28 @@ export function paperLibrary(stateDir: string) {
             JSON.stringify({ version: 1, papers: [...held, ...missing] }, null, 2) + "\n",
           );
         }
-        if ((await notes(toRoot)).some((existing) => existing.id === id))
+        const { raw, blocks } = await noteBlocks(toRoot);
+        const copy = blocks.find((block) => block.note.id === id);
+        if (copy && replace === undefined) return copy.note;
+        if (copy) {
+          if (copy.note.revision !== replace) throw new Error(ResearchErrorText.noteChanged);
+          const kept = copy.note.origin ? { origin: copy.note.origin } : {};
+          let body: string;
+          if ("passage" in note) {
+            const { revision: _revision, comment: _remark, origin: _from, ...excerpt } = note;
+            body = excerptBody({ ...excerpt, ...kept }, copy.note.comment);
+          } else
+            body = noteBody(
+              { id, answer: note.answer, evidence: note.evidence, ...kept },
+              note.answer.text,
+              copy.note.comment,
+            );
+          await atomicWrite(
+            NodePath.join(toRoot, "notes.md"),
+            raw.slice(0, copy.start) + body + raw.slice(copy.end),
+          );
           return storedNote(toRoot, id);
+        }
         const origin = { subject: subject.slice(0, 255), revision: note.revision };
         const titles = new Map(papers.map((paper) => [paper.id, paper.title]));
         let block: string;

@@ -8,12 +8,12 @@ import {
 } from "@t3tools/contracts";
 import { useState } from "react";
 import { useGT } from "gt-react";
-import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Textarea } from "../ui/textarea";
+import { refreshNotes } from "./refreshNotes";
 import { formatResearchError } from "./researchErrors";
 
 const NOTE_COMMENT_MAX_LENGTH = 8000;
@@ -111,9 +111,7 @@ export function NoteEditor({
           });
     setBusy(false);
     // After a refusal too: the list then holds the note the refusal was about, and the draft stays.
-    appAtomRegistry.refresh(
-      projectEnvironment.researchList({ environmentId, input: { projectId } }),
-    );
+    refreshNotes(environmentId, projectId);
     if (result._tag === "Success") onClose();
     else if (!isAtomCommandInterrupted(result)) {
       setReviewed(true);
