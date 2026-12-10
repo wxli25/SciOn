@@ -9,7 +9,7 @@ import {
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
-  THREAD_DETAILS_ITEMS,
+  OFFERED_THREAD_DETAILS_ITEMS,
 } from "../chat/threadDetailsItems";
 import { Button } from "../ui/button";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -21,7 +21,7 @@ export function ThreadDetailsItemsRow() {
   const searchableSetting = useSearchableSetting();
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
-  const enabled = THREAD_DETAILS_ITEMS.filter((item) => visibility[item.id]).length;
+  const enabled = OFFERED_THREAD_DETAILS_ITEMS.filter((item) => visibility[item.id]).length;
   return (
     <SettingsRow
       {...searchableSetting("thread-details-items")}
@@ -47,13 +47,13 @@ export function ThreadDetailsItemsRow() {
                 className="w-full justify-between sm:w-40"
                 aria-label={gt("Thread details: {enabled} of {total} on", {
                   enabled,
-                  total: THREAD_DETAILS_ITEMS.length,
+                  total: OFFERED_THREAD_DETAILS_ITEMS.length,
                 })}
               />
             }
           >
             <T>
-              <Var>{enabled}</Var> of <Var>{THREAD_DETAILS_ITEMS.length}</Var> on
+              <Var>{enabled}</Var> of <Var>{OFFERED_THREAD_DETAILS_ITEMS.length}</Var> on
             </T>
             <ChevronDownIcon aria-hidden />
           </MenuTrigger>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   moveThreadDetailsBlock,
+  OFFERED_THREAD_DETAILS_ITEMS,
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   setThreadDetailsItem,
@@ -25,6 +26,39 @@ describe("thread details items", () => {
     expect(visibility.usage).toBe(row.usage);
     expect(visibility.context).toBe(row.context);
     expect(visibility.servers).toBe(false);
+  });
+
+  it("keeps the items of switched-off features hidden, whatever was saved", () => {
+    const visibility = resolveThreadDetailsVisibility({
+      threadDetailsItems: {
+        environment: true,
+        scripts: true,
+        branch: true,
+        gitActions: true,
+        changes: true,
+        servers: true,
+      },
+      threadDetailsUsageEnabled: false,
+    });
+    expect(visibility).toMatchObject({
+      environment: false,
+      scripts: false,
+      branch: false,
+      gitActions: false,
+      changes: false,
+      servers: true,
+    });
+    expect(OFFERED_THREAD_DETAILS_ITEMS.map((item) => item.id)).toEqual([
+      "openIn",
+      "servers",
+      "automations",
+      "lineage",
+      "sideChats",
+      "tasks",
+      "usage",
+      "context",
+      "machineLoad",
+    ]);
   });
 
   it("stores only choices that differ from the default", () => {

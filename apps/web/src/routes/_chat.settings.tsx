@@ -25,6 +25,7 @@ import {
 import {
   getSettingsSearchTargetScope,
   getThreadAutoSettlementSearchAvailability,
+  isSettingsPageOpen,
   isSettingsSearchScopeAvailable,
   movedSettingsPath,
 } from "../components/settings/settingsSearch";
@@ -223,6 +224,9 @@ export const Route = createFileRoute("/_chat/settings")({
     }
     const moved = movedSettingsPath(location.pathname, location.hash);
     if (moved) throw redirect({ to: moved, search: true, hash: true, replace: true });
+    if (!isSettingsPageOpen(location.pathname)) {
+      throw redirect({ to: "/settings/general", replace: true });
+    }
   },
   component: SettingsRouteLayout,
 });

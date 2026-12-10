@@ -2,6 +2,8 @@ import type { ClientSettings } from "@t3tools/contracts";
 import { arrayMove } from "@dnd-kit/sortable";
 import { msg } from "gt-react";
 
+import { researchWorkbench } from "../../researchWorkbench";
+
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_ITEMS = [
   { id: "environment", label: msg("Environment and worktree"), defaultVisible: false },
@@ -40,6 +42,27 @@ export type ThreadDetailsItemId = (typeof THREAD_DETAILS_ITEMS)[number]["id"];
 export type ThreadDetailsVisibility = Readonly<Record<ThreadDetailsItemId, boolean>>;
 
 type ThreadDetailsItem = (typeof THREAD_DETAILS_ITEMS)[number];
+
+/** An item for a code repository, a project's scripts or another machine follows the switch of that feature. */
+function isThreadDetailsItemOffered(id: ThreadDetailsItemId): boolean {
+  switch (id) {
+    case "branch":
+    case "gitActions":
+    case "changes":
+      return researchWorkbench.sourceControl;
+    case "scripts":
+      return researchWorkbench.terminalLauncher;
+    case "environment":
+      return researchWorkbench.sourceControl || researchWorkbench.remoteConnections;
+    default:
+      return true;
+  }
+}
+
+/** The items a menu lists. One left out stays hidden whatever the saved settings say. */
+export const OFFERED_THREAD_DETAILS_ITEMS = THREAD_DETAILS_ITEMS.filter((item) =>
+  isThreadDetailsItemOffered(item.id),
+);
 type ThreadDetailsItemSettings = Pick<
   ClientSettings,
   "threadDetailsItems" | "threadDetailsUsageEnabled"
@@ -58,7 +81,8 @@ export function resolveThreadDetailsVisibility(
   return Object.fromEntries(
     THREAD_DETAILS_ITEMS.map((item) => [
       item.id,
-      settings.threadDetailsItems[item.id] ?? defaultVisible(item, settings),
+      isThreadDetailsItemOffered(item.id) &&
+        (settings.threadDetailsItems[item.id] ?? defaultVisible(item, settings)),
     ]),
   ) as Record<ThreadDetailsItemId, boolean>;
 }

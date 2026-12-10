@@ -16,4 +16,8 @@ export const researchWorkbench = {
   fullMenus: false,
   /** Every setting T3 has. Off, those named in `settings/lightSettings.ts` are left out. */
   fullSettings: false,
+  /** Capturing another app's window into the composer with a system-wide shortcut. */
+  windowCapture: false,
+  /** The page of multi-step workflow runs, which Labs turns on. */
+  workflows: false,
 };

@@ -1,6 +1,6 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -8,6 +8,7 @@ import { type PullRequestListSort } from "../components/pullRequest/pullRequestL
 import { SORT_OPTIONS } from "../components/pullRequest/pullRequestListOptions";
 import { type PullRequestsSearch } from "../components/pullRequest/usePullRequestListView";
 import { PullRequestsPage } from "../components/pullRequest/PullRequestsPage";
+import { researchWorkbench } from "../researchWorkbench";
 
 const MAX_SEARCH_LABEL_CANDIDATES = 100;
 const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
@@ -43,6 +44,9 @@ function pullRequestSearchLabels(raw: unknown): PullRequestsSearch["labels"] {
 }
 
 export const Route = createFileRoute("/_chat/pull-requests")({
+  beforeLoad: () => {
+    if (!researchWorkbench.sourceControl) throw redirect({ to: "/", replace: true });
+  },
   // Include every optional key as explicit undefined when invalid so raw parent search values do
   // not survive the router's search merge.
   validateSearch: (raw: Record<string, unknown>): PullRequestsSearch => ({

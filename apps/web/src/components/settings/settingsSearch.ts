@@ -200,13 +200,24 @@ const REMOTE_SETTINGS_PAGES: ReadonlySet<SettingsPath> = new Set([
   "/settings/access",
 ]);
 
-/** Whether the sidebar and search offer a page. A page they leave out still opens from a link. */
+/** Whether the sidebar and search offer a page. */
 export function isSettingsPageListed(path: SettingsPath): boolean {
   return (
     (researchWorkbench.sourceControl || !CODE_SETTINGS_PAGES.has(path)) &&
     (researchWorkbench.remoteConnections || !REMOTE_SETTINGS_PAGES.has(path)) &&
     !isSettingLeftOut(path)
   );
+}
+
+/**
+ * Whether a settings address opens. A page the sidebar leaves out does not, except Subjects:
+ * a subject's menu opens its settings there.
+ */
+export function isSettingsPageOpen(pathname: string): boolean {
+  if (pathname === "/settings/projects" || !Object.hasOwn(SETTINGS_SECTION_LABELS, pathname)) {
+    return true;
+  }
+  return isSettingsPageListed(pathname as SettingsPath);
 }
 
 const listedNavGroups = (groups: ReadonlyArray<SettingsNavGroup>) =>

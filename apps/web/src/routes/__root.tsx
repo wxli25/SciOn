@@ -100,6 +100,7 @@ export const Route = createRootRoute({
       void configureClientTracing();
     }
     if (
+      researchWorkbench.windowCapture &&
       authGateState.status === "authenticated" &&
       getDesktopSnapShotBridge() &&
       shouldResumeSnapShotSetupOnStartup() &&
@@ -201,20 +202,29 @@ function RootRouteBranch() {
         </>
       ) : null}
       {isElectron ? <RunningThreadKeepAlive /> : null}
-      <RelayClientInstallDialog />
-      <ConnectOnboardingDialog />
-      <SshPasswordPromptDialog />
-      <SnapShotCoordinator />
       <ReopenClosedViewShortcut />
       <ConfirmDialogHost />
-      <WorktreeLayoutApprovalDialogHost />
       <CustomSnoozeDialogHost />
-      <GuestShareDialogHost />
-      <ThreadHandoffDialogHost />
-      <ProjectCloneToastCoordinator />
-      <ConnectDeviceApprovalCoordinator />
-      <AddProjectToMachineDialogHost />
-      <UseInAnotherAppDialogHost />
+      {/* SciOn mounts none of the hosts below: what opens each of them is switched off. */}
+      {researchWorkbench.remoteConnections ? (
+        <>
+          <RelayClientInstallDialog />
+          <ConnectOnboardingDialog />
+          <SshPasswordPromptDialog />
+          <GuestShareDialogHost />
+          <ThreadHandoffDialogHost />
+          <ConnectDeviceApprovalCoordinator />
+          <AddProjectToMachineDialogHost />
+          <UseInAnotherAppDialogHost />
+        </>
+      ) : null}
+      {researchWorkbench.sourceControl ? (
+        <>
+          <WorktreeLayoutApprovalDialogHost />
+          <ProjectCloneToastCoordinator />
+        </>
+      ) : null}
+      {researchWorkbench.windowCapture ? <SnapShotCoordinator /> : null}
       {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
     </>
   );

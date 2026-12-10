@@ -4,7 +4,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
 import { ThreadId } from "@t3tools/contracts";
@@ -267,6 +267,12 @@ describe("threadRoutes", () => {
       }),
     ).toBe("loading");
   });
+});
+
+// SciOn leaves remote connections off, which closes the linked thread page. This covers the page for as long as it stays.
+vi.mock("./researchWorkbench", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./researchWorkbench")>();
+  return { researchWorkbench: { ...actual.researchWorkbench, remoteConnections: true } };
 });
 
 describe("linked thread route", () => {
