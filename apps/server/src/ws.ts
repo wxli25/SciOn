@@ -3255,6 +3255,10 @@ export const layerWsRpc = (
           researchOperation(projectId, (root) => papers.read(root, paperId)),
         [WS_METHODS.researchSaveNote]: ({ projectId, passage, comment }) =>
           researchOperation(projectId, (root) => papers.save(root, passage, comment)),
+        [WS_METHODS.researchUpdateNote]: ({ projectId, noteId, revision, ...remarks }) =>
+          researchOperation(projectId, (root) => papers.update(root, noteId, revision, remarks)),
+        [WS_METHODS.researchDeleteNote]: ({ projectId, noteId, revision }) =>
+          researchOperation(projectId, (root) => papers.remove(root, noteId, revision)),
         [WS_METHODS.researchSaveAnswerNote]: ({ projectId, answer, evidence, comment }) =>
           answerWriter(projectId, answer.threadId, answer.messageId).pipe(
             Effect.mapError(materialError),

@@ -115,28 +115,68 @@ async function links(root: string) {
   return decodePapers(doc.papers);
 }
 
-/** A note as notes.md keeps it: a heading for readers, then the block SciOn reads back. */
-function noteBlock(heading: string, source: object, quote: string, comment: string) {
-  const metadata = Buffer.from(JSON.stringify(source)).toString("base64");
-  const body = comment.replaceAll("&", "&amp;").replaceAll("<!--", "&lt;!--");
-  return `\n### ${heading}\n<!-- scion-note:${metadata} -->\n> ${quote.replace(/\r?\n/g, "\n> ")}\n\n${body}\n<!-- /scion-note -->\n`;
-}
+// Text a person wrote may hold "<!--", which would end the block it is stored in.
+const shield = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<!--", "&lt;!--");
+const unshield = (text: string) => text.replaceAll("&lt;!--", "<!--").replaceAll("&amp;", "&");
 
-async function notes(root: string) {
+type NoteRemarks = Pick<
+  Extract<ResearchNote, { passage: unknown }>,
+  "comment" | "conditions" | "standing" | "checked"
+>;
+
+/**
+ * A note as notes.md keeps it, without its heading: the block SciOn reads back. The remark is
+ * read from the text, so it can be edited in the file; conditions, standing and the checked mark
+ * are read from the marker and repeated below the block for people who open the file.
+ */
+function noteBody(
+  source: { readonly id: string; readonly [field: string]: unknown },
+  quote: string,
+  comment: string,
+) {
+  const metadata = Buffer.from(JSON.stringify(source)).toString("base64");
+  const details = [
+    typeof source.conditions === "string" ? "Conditions: " + source.conditions : "",
+    source.standing === "speculated" ? "Supposed by the authors, not reported as a finding." : "",
+    source.checked ? "Checked against the paper." : "",
+  ].filter((line) => line !== "");
+  return (
+    `<!-- scion-note:${metadata} -->\n> ${quote.replace(/\r?\n/g, "\n> ")}\n\n${shield(comment)}\n<!-- /scion-note -->` +
+    (details.length > 0
+      ? `\n<!-- scion-note-details -->\n${details.map(shield).join("\n\n")}\n<!-- /scion-note-details -->`
+      : "")
+  );
+}
+const noteBlock = (
+  heading: string,
+  source: Parameters<typeof noteBody>[0],
+  quote: string,
+  comment: string,
+) => `\n### ${heading}\n${noteBody(source, quote, comment)}\n`;
+
+const NOTE_BLOCK =
+  /^<!-- scion-note:([A-Za-z0-9+/=]+) -->\r?\n((?:>[^\n]*\n)+)\r?\n([\s\S]*?)\r?\n<!-- \/scion-note -->(?:\r?\n<!-- scion-note-details -->\r?\n[\s\S]*?<!-- \/scion-note-details -->)?$/gm;
+
+/** Every note of notes.md with the stretch of the file that holds it. */
+async function noteBlocks(root: string) {
   const raw = (await readOptional(NodePath.join(root, "notes.md"))) ?? "";
-  const result: ResearchNote[] = [];
-  for (const match of raw.matchAll(
-    /^<!-- scion-note:([A-Za-z0-9+/=]+) -->\r?\n((?:>[^\n]*\n)+)\r?\n([\s\S]*?)\r?\n<!-- \/scion-note -->$/gm,
-  )) {
+  const blocks: Array<{ note: ResearchNote; start: number; end: number }> = [];
+  for (const match of raw.matchAll(NOTE_BLOCK)) {
     const source = JSON.parse(Buffer.from(match[1]!, "base64").toString("utf8"));
-    result.push(
-      decodeNote({
-        ...source,
-        comment: match[3]!.replaceAll("&lt;!--", "<!--").replaceAll("&amp;", "&"),
-      }),
-    );
+    blocks.push({
+      note: decodeNote({ ...source, comment: unshield(match[3]!), revision: digest(match[0]) }),
+      start: match.index,
+      end: match.index + match[0].length,
+    });
   }
-  return result;
+  return { raw, blocks };
+}
+const notes = async (root: string) => (await noteBlocks(root)).blocks.map((block) => block.note);
+/** The note as the file now holds it, which is what the next edit is checked against. */
+async function storedNote(root: string, id: string) {
+  const note = (await notes(root)).find((candidate) => candidate.id === id);
+  if (!note) throw new Error(ResearchErrorText.noteGone);
+  return note;
 }
 
 /** The shared library that keeps one copy of each imported PDF for every subject. */
@@ -270,7 +310,61 @@ export function paperLibrary(stateDir: string) {
           noteBlock(`${heading} · p. ${passage.page}`, { id, passage }, passage.text, comment),
           "utf8",
         );
-        return { id, passage, comment };
+        return storedNote(root, id);
+      });
+    },
+    /** Replaces what the researcher wrote on a note. Its excerpt and its id stay as saved. */
+    async update(root: string, id: string, revision: string, remarks: NoteRemarks) {
+      return serialize(root, async () => {
+        const { raw, blocks } = await noteBlocks(root);
+        const block = blocks.find(({ note }) => note.id === id);
+        if (!block) throw new Error(ResearchErrorText.noteGone);
+        if (block.note.revision !== revision) throw new Error(ResearchErrorText.noteChanged);
+        const { note } = block;
+        const conditions = remarks.conditions?.trim();
+        const body =
+          "passage" in note
+            ? noteBody(
+                {
+                  id,
+                  passage: note.passage,
+                  ...(conditions ? { conditions } : {}),
+                  ...(remarks.standing === "speculated" ? { standing: remarks.standing } : {}),
+                  ...(remarks.checked ? { checked: true } : {}),
+                },
+                note.passage.text,
+                remarks.comment,
+              )
+            : noteBody(
+                { id, answer: note.answer, evidence: note.evidence },
+                note.answer.text,
+                remarks.comment,
+              );
+        // Only the note's own block is replaced; text written around it by hand stays.
+        await atomicWrite(
+          NodePath.join(root, "notes.md"),
+          raw.slice(0, block.start) + body + raw.slice(block.end),
+        );
+        return storedNote(root, id);
+      });
+    },
+    /** Removes a note with the heading and the source list SciOn wrote for it. */
+    async remove(root: string, id: string, revision: string) {
+      return serialize(root, async () => {
+        const { raw, blocks } = await noteBlocks(root);
+        const block = blocks.find(({ note }) => note.id === id);
+        if (!block) return;
+        if (block.note.revision !== revision) throw new Error(ResearchErrorText.noteChanged);
+        const heading = /(?:\r?\n)?### [^\n]*\r?\n$/.exec(raw.slice(0, block.start));
+        const trailer =
+          /^(?:\r?\n|$)(?:Paper passages cited next to it:\r?\n(?:- [^\n]*(?:\r?\n|$))*)?/.exec(
+            raw.slice(block.end),
+          );
+        await atomicWrite(
+          NodePath.join(root, "notes.md"),
+          raw.slice(0, block.start - (heading?.[0].length ?? 0)) +
+            raw.slice(block.end + (trailer?.[0].length ?? 0)),
+        );
       });
     },
     /**
@@ -330,7 +424,7 @@ export function paperLibrary(stateDir: string) {
             (sources.length > 0 ? "Paper passages cited next to it:\n" + sources.join("") : ""),
           "utf8",
         );
-        return { ...source, comment };
+        return storedNote(root, id);
       });
     },
   };

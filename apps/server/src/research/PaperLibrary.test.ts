@@ -156,6 +156,7 @@ it("keeps a sentence from an answer with the cited passages that match their PDF
       answer,
       evidence: [cited],
       comment: "Verify & rerun.",
+      revision: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     expect(await lib.saveAnswer(root, answer, [], "Verify & rerun.")).toEqual(note);
     const excerpt = await lib.save(root, cited, "");
@@ -166,6 +167,61 @@ it("keeps a sentence from an answer with the cited passages that match their PDF
     expect(file).toContain("> Drift fell\n> after recalibration.\n\nVerify &amp; rerun.\n");
     expect(file).toContain(
       "Paper passages cited next to it:\n- Observations.pdf · p. 2: Signal drift decreased.\n",
+    );
+
+    // What the researcher wrote can be changed; the excerpt and the note's id stay.
+    const notesFile = NodePath.join(root, "notes.md");
+    await NodeFSP.writeFile(notesFile, "# My notes\n" + file + "\nMy own paragraph.\n");
+    const edited = await lib.update(root, excerpt.id, excerpt.revision, {
+      comment: "Holds only <!-- on bench A",
+      conditions: " Bench A, three runs ",
+      standing: "speculated",
+      checked: true,
+    });
+    expect(edited).toEqual({
+      id: excerpt.id,
+      passage: cited,
+      comment: "Holds only <!-- on bench A",
+      conditions: "Bench A, three runs",
+      standing: "speculated",
+      checked: true,
+      revision: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+    expect(edited.revision).not.toBe(excerpt.revision);
+    expect((await lib.list(root)).notes).toEqual([note, edited]);
+    const rewritten = await NodeFSP.readFile(notesFile, "utf8");
+    expect(rewritten.startsWith("# My notes\n")).toBe(true);
+    expect(rewritten.endsWith("\nMy own paragraph.\n")).toBe(true);
+    expect(rewritten).toContain(
+      "Conditions: Bench A, three runs\n\nSupposed by the authors, not reported as a finding.\n\nChecked against the paper.\n",
+    );
+    // An edit made from an older copy is refused, and so is one after the file was edited by hand.
+    await expect(
+      lib.update(root, excerpt.id, excerpt.revision, { comment: "Stale" }),
+    ).rejects.toThrow("has changed");
+    await NodeFSP.writeFile(notesFile, rewritten.replace("Verify &amp; rerun.", "Rerun done."));
+    const byHand = (await lib.list(root)).notes[0]!;
+    expect(byHand).toMatchObject({ id: note.id, comment: "Rerun done." });
+    await expect(lib.remove(root, note.id, note.revision)).rejects.toThrow("has changed");
+    // Clearing the remarks leaves the plain excerpt.
+    const cleared = await lib.update(root, excerpt.id, edited.revision, { comment: "" });
+    expect(cleared).toEqual({
+      id: excerpt.id,
+      passage: cited,
+      comment: "",
+      revision: cleared.revision,
+    });
+    // Removing a note takes its heading and its source list, and nothing written by hand.
+    await lib.remove(root, note.id, byHand.revision);
+    await lib.remove(root, note.id, byHand.revision);
+    expect((await lib.list(root)).notes).toEqual([cleared]);
+    const remaining = await NodeFSP.readFile(notesFile, "utf8");
+    expect(remaining).not.toContain("Answer by");
+    expect(remaining).not.toContain("Paper passages cited next to it");
+    expect(remaining.startsWith("# My notes\n")).toBe(true);
+    expect(remaining.endsWith("\nMy own paragraph.\n")).toBe(true);
+    await expect(lib.update(root, note.id, byHand.revision, { comment: "" })).rejects.toThrow(
+      "no longer",
     );
     await expect(lib.saveAnswer(root, { ...answer, text: "  " }, [], "")).rejects.toThrow(
       "Select text",

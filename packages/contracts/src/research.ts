@@ -45,15 +45,32 @@ export const AnswerExcerpt = Schema.Struct({
   model: Schema.String.check(Schema.isMaxLength(ANSWER_WRITER_MAX_LENGTH)),
 });
 export type AnswerExcerpt = typeof AnswerExcerpt.Type;
+export const NOTE_CONDITIONS_MAX_LENGTH = 4000;
+/** Whether the authors report the excerpt as a finding or only suppose it. */
+export const NoteStanding = Schema.Literals(["reported", "speculated"]);
+export type NoteStanding = typeof NoteStanding.Type;
+/** What the researcher can change on a note after saving it. */
+const NoteRemarks = {
+  comment: NoteComment,
+  /** What the excerpt holds under: the dataset, the metric, the edition, who is speaking. */
+  conditions: Schema.optional(Schema.String.check(Schema.isMaxLength(NOTE_CONDITIONS_MAX_LENGTH))),
+  /** Left out for an excerpt the authors report. */
+  standing: Schema.optional(NoteStanding),
+  /** The researcher checked that the paper says this; it does not mean the claim is true. */
+  checked: Schema.optional(Schema.Boolean),
+};
+/** Changes with every edit of the note, also one made in notes.md by hand. */
+const NoteRevision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
 /** A note keeps an excerpt of a paper, or a sentence an agent wrote with the paper passages it cited. */
 export const ResearchNote = Schema.Union([
-  Schema.Struct({ id: NoteId, passage: PaperPassage, comment: NoteComment }),
+  Schema.Struct({ id: NoteId, passage: PaperPassage, ...NoteRemarks, revision: NoteRevision }),
   Schema.Struct({
     id: NoteId,
     answer: AnswerExcerpt,
     /** Passages the answer linked next to the sentence, each checked against its PDF when saved. */
     evidence: Schema.Array(PaperPassage),
     comment: NoteComment,
+    revision: NoteRevision,
   }),
 ]);
 export type ResearchNote = typeof ResearchNote.Type;
@@ -78,6 +95,18 @@ export const ResearchSaveInput = Schema.Struct({
   projectId: ProjectId,
   passage: PaperPassage,
   comment: NoteComment,
+});
+/** `revision` is the note as the editor loaded it; the change is refused when it has changed since. */
+export const ResearchUpdateNoteInput = Schema.Struct({
+  projectId: ProjectId,
+  noteId: NoteId,
+  revision: NoteRevision,
+  ...NoteRemarks,
+});
+export const ResearchDeleteNoteInput = Schema.Struct({
+  projectId: ProjectId,
+  noteId: NoteId,
+  revision: NoteRevision,
 });
 export const ResearchSaveAnswerInput = Schema.Struct({
   projectId: ProjectId,
@@ -147,5 +176,7 @@ export const ResearchErrorText = {
   memoryFull: "Long-term memory is full. Shorten or delete an entry first.",
   conversationUnreadable: "Could not read the conversation.",
   answerGone: "This answer is no longer in the subject's conversation.",
+  noteGone: "This note is no longer in the subject's notes.",
+  noteChanged: "This note has changed since it was opened here. Review it, then save again.",
 } as const;
 export type ResearchErrorKey = keyof typeof ResearchErrorText;

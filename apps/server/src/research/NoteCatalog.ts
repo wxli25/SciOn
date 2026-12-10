@@ -39,7 +39,17 @@ export function noteCatalog(
     source.quote.length + (source.sourceLink?.length ?? 0);
   const describe = (note: ResearchNote) => {
     if ("passage" in note)
-      return { id: note.id, ...excerpt(note.passage, note.id), remark: note.comment };
+      return {
+        id: note.id,
+        ...excerpt(note.passage, note.id),
+        remark: note.comment,
+        ...(note.conditions ? { conditions: note.conditions } : {}),
+        // Said only when it changes how the excerpt may be used.
+        ...(note.standing === "speculated"
+          ? { standing: "supposed by the authors, not reported as a finding" }
+          : {}),
+        ...(note.checked ? { checkedByResearcher: true } : {}),
+      };
     const { agent, model } = note.answer;
     return {
       id: note.id,
@@ -57,6 +67,7 @@ export function noteCatalog(
     const entry = describe(materials.notes[next]!);
     const cost =
       entry.remark.length +
+      ("conditions" in entry ? (entry.conditions?.length ?? 0) : 0) +
       size(entry) +
       (entry.evidence ?? []).reduce((sum, source) => sum + size(source), 0);
     if (notes.length > 0 && used + cost > BATCH_CHARS) break;

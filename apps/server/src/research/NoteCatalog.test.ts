@@ -7,6 +7,7 @@ const note = (index: number, text: string, paper = paperId) => ({
   id: index.toString(16).padStart(64, "0"),
   passage: { paperId: paper, page: 2, start: index, text },
   comment: "Remark " + index,
+  revision: "0".repeat(64),
 });
 const links = {
   paper: (passage: { start: number }, paper: { title: string }, noteId?: string) =>
@@ -77,6 +78,7 @@ it("presents a sentence saved from an answer as its agent's statement, apart fro
     answer: { ...answer, ...by },
     evidence,
     comment: "",
+    revision: "0".repeat(64),
   });
   const materials: ResearchMaterials = {
     papers: [{ id: paperId, title: "Observations.pdf", pages: 2, available: true }],

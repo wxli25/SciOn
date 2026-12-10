@@ -195,6 +195,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.researchImport]: AuthFilesystemWriteScope,
   [WS_METHODS.researchRead]: AuthFilesystemReadScope,
   [WS_METHODS.researchSaveNote]: AuthFilesystemWriteScope,
+  [WS_METHODS.researchUpdateNote]: AuthFilesystemWriteScope,
+  [WS_METHODS.researchDeleteNote]: AuthFilesystemWriteScope,
   [WS_METHODS.researchSaveAnswerNote]: AuthFilesystemWriteScope,
   [WS_METHODS.researchBackground]: AuthFilesystemReadScope,
   [WS_METHODS.researchSaveDescription]: AuthFilesystemWriteScope,

@@ -4,6 +4,7 @@ import {
   type PaperCitation,
   type PaperPassage,
   type ProjectId,
+  type ResearchNote,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
@@ -16,6 +17,7 @@ import { useImportPaper } from "./useImportPaper";
 import { projectEnvironment } from "../../state/projects";
 import { useCitationSourceLinkProps } from "../chat/AssistantCitationChip";
 import { MemoryPanel } from "./MemoryPanel";
+import { NoteEditor, NoteRemarks } from "./NoteEditor";
 import { PaperReader } from "./PaperReader";
 import { showPaper, usePaperReader } from "./paperNavigation";
 import { msg, useMessages } from "gt-react";
@@ -83,6 +85,8 @@ function MaterialsPanel({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** The note whose remarks are open for editing. */
+  const [editing, setEditing] = useState<string | null>(null);
   const reading = usePaperReader((state) => state.byThread[scopedThreadKey(threadRef)]);
   const current =
     reading?.projectId === projectId
@@ -130,6 +134,31 @@ function MaterialsPanel({
       </button>
     );
   };
+  /** A note's remarks, or the form that changes them. */
+  const remarks = (note: ResearchNote) =>
+    editing === note.id ? (
+      <NoteEditor
+        environmentId={environmentId}
+        projectId={projectId}
+        note={note}
+        onClose={() => setEditing(null)}
+      />
+    ) : (
+      <>
+        {note.comment && <p className="whitespace-pre-wrap">{note.comment}</p>}
+        <NoteRemarks note={note} />
+      </>
+    );
+  const editButton = (noteId: string) =>
+    editing !== noteId && (
+      <button
+        type="button"
+        className="text-muted-foreground hover:text-foreground"
+        onClick={() => setEditing(noteId)}
+      >
+        {gt("Edit")}
+      </button>
+    );
   return (
     <section
       className="flex min-h-0 flex-1 flex-col overflow-auto"
@@ -195,7 +224,7 @@ function MaterialsPanel({
                   <blockquote className="border-s-2 ps-2 whitespace-pre-wrap text-muted-foreground">
                     {note.answer.text}
                   </blockquote>
-                  {note.comment && <p className="whitespace-pre-wrap">{note.comment}</p>}
+                  {remarks(note)}
                   <div className="flex items-baseline justify-between gap-3">
                     <AnswerSource
                       citation={answer}
@@ -207,13 +236,16 @@ function MaterialsPanel({
                           : gt("Assistant answer")
                       }
                     />
-                    <button
-                      type="button"
-                      className="shrink-0 text-muted-foreground hover:text-foreground"
-                      onClick={() => onCite(withAssistantCitationComment(answer, note.comment))}
-                    >
-                      {cite}
-                    </button>
+                    <span className="flex shrink-0 gap-3">
+                      {editButton(note.id)}
+                      <button
+                        type="button"
+                        className="text-muted-foreground hover:text-foreground"
+                        onClick={() => onCite(withAssistantCitationComment(answer, note.comment))}
+                      >
+                        {cite}
+                      </button>
+                    </span>
                   </div>
                   {note.evidence.length > 0 && (
                     <div className="space-y-1">
@@ -236,42 +268,45 @@ function MaterialsPanel({
                 <blockquote className="border-s-2 ps-2 text-muted-foreground">
                   {note.passage.text}
                 </blockquote>
-                {note.comment && <p className="whitespace-pre-wrap">{note.comment}</p>}
+                {remarks(note)}
                 <div className="flex items-baseline justify-between gap-3">
                   {passageLink(note.passage)}
-                  {paper && (
-                    <button
-                      type="button"
-                      className="shrink-0 text-muted-foreground hover:text-foreground"
-                      onClick={() =>
-                        // The saved excerpt stays citable while its original PDF is missing.
-                        onCite(
-                          withAssistantCitationComment(
-                            {
-                              version: 1,
-                              environmentId,
-                              threadId: threadRef.threadId,
-                              paper: {
-                                projectId,
-                                paperId: paper.id,
-                                page: note.passage.page,
-                                title: paper.title,
+                  <span className="flex shrink-0 gap-3">
+                    {editButton(note.id)}
+                    {paper && (
+                      <button
+                        type="button"
+                        className="text-muted-foreground hover:text-foreground"
+                        onClick={() =>
+                          // The saved excerpt stays citable while its original PDF is missing.
+                          onCite(
+                            withAssistantCitationComment(
+                              {
+                                version: 1,
+                                environmentId,
+                                threadId: threadRef.threadId,
+                                paper: {
+                                  projectId,
+                                  paperId: paper.id,
+                                  page: note.passage.page,
+                                  title: paper.title,
+                                },
+                                noteId: note.id,
+                                text: note.passage.text,
+                                start: note.passage.start,
+                                end: note.passage.start + note.passage.text.length,
+                                prefix: "",
+                                suffix: "",
                               },
-                              noteId: note.id,
-                              text: note.passage.text,
-                              start: note.passage.start,
-                              end: note.passage.start + note.passage.text.length,
-                              prefix: "",
-                              suffix: "",
-                            },
-                            note.comment,
-                          ),
-                        )
-                      }
-                    >
-                      {cite}
-                    </button>
-                  )}
+                              note.comment,
+                            ),
+                          )
+                        }
+                      >
+                        {cite}
+                      </button>
+                    )}
+                  </span>
                 </div>
               </article>
             );

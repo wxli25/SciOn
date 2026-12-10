@@ -239,6 +239,14 @@ export function createProjectEnvironmentAtoms<R, E>(
       label: "research:savenote",
       tag: WS_METHODS.researchSaveNote,
     }),
+    researchUpdateNote: createEnvironmentRpcCommand(runtime, {
+      label: "research:updatenote",
+      tag: WS_METHODS.researchUpdateNote,
+    }),
+    researchDeleteNote: createEnvironmentRpcCommand(runtime, {
+      label: "research:deletenote",
+      tag: WS_METHODS.researchDeleteNote,
+    }),
     researchSaveAnswerNote: createEnvironmentRpcCommand(runtime, {
       label: "research:saveanswernote",
       tag: WS_METHODS.researchSaveAnswerNote,

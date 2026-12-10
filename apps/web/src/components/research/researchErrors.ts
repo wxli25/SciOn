@@ -37,6 +37,8 @@ export const RESEARCH_ERROR_MESSAGES: { readonly [Key in ResearchErrorKey]: stri
   memoryFull: msg("Long-term memory is full. Shorten or delete an entry first."),
   conversationUnreadable: msg("Could not read the conversation."),
   answerGone: msg("This answer is no longer in the subject's conversation."),
+  noteGone: msg("This note is no longer in the subject's notes."),
+  noteChanged: msg("This note has changed since it was opened here. Review it, then save again."),
 };
 
 const MESSAGE_BY_TEXT = new Map(
