@@ -4,19 +4,18 @@ import { test, WEB } from "./t3.ts";
 
 /** For each page: a setting that stays, then settings SciOn leaves out, by the id of their row. */
 const PAGES = [
-  ["general", "delete-confirmation", ["terminal-close-confirmation", "project-grouping"]],
   [
-    "appearance",
-    "interface-font",
-    ["terminal-font", "environment-identification", "composer-context"],
+    "general",
+    "delete-confirmation",
+    ["terminal-close-confirmation", "project-grouping", "time-format"],
   ],
+  ["appearance", "interface-font", ["terminal-font", "code-font", "environment-identification"]],
+  ["chat", "send-shortcut", ["composer-rich-text", "side-threads"]],
+  ["voice", "voice-microphone", ["speech-post-processing", "speech-silence-filtering"]],
   ["providers", "providers", ["usage-providers", "text-generators"]],
-  ["threads", "default-model", ["new-threads", "auto-settle-merged-threads"]],
-  [
-    "browser",
-    "browser-search-engine",
-    ["browser-default-viewport", "browser-recordings", "browser-recording-frame-rate"],
-  ],
+  ["threads", "default-model", ["new-threads", "auto-settle-merged-threads", "snooze"]],
+  ["browser", "browser-search-engine", ["browser-default-viewport", "browser-recordings"]],
+  ["maintenance", "storage-delete-now", ["background", "updates"]],
 ] as const;
 
 for (const language of ["en", "zh"] as const)
@@ -36,12 +35,20 @@ for (const language of ["en", "zh"] as const)
         for (const id of leftOut) await expect(browser.locator(`[id="${id}"]`)).toHaveCount(0);
         await app.screenshot(`research-settings-light-${path}-${language}`);
       }
-      // The sidebar offers no page of trial features, scheduled runs or a vault of keys.
+      // The sidebar offers no page of trial features, scheduled runs, keys, shortcuts or captures.
       const page = (english: string, translated: string) =>
         screen.getByRole("button", { name: chinese ? translated : english, exact: true });
       await expect(page("Browser", "浏览器")).toBeVisible();
       await expect(page("Labs", "实验功能")).toHaveCount(0);
       await expect(page("Scheduled tasks", "定时任务")).toHaveCount(0);
       await expect(page("Secrets", "凭据")).toHaveCount(0);
+      await expect(page("Keybindings", "快捷键")).toHaveCount(0);
+      await expect(page("SnapShots", "快照")).toHaveCount(0);
+      // No page is left with a folded group that has nothing in it.
+      await t3.open("/settings/appearance");
+      await expect(browser.locator('[id="interface-font"]')).toBeVisible();
+      await expect(
+        screen.getByRole("button", { name: chinese ? "高级" : "Advanced", exact: true }),
+      ).toHaveCount(0);
     },
   );

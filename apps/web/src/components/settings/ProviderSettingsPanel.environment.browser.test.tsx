@@ -41,6 +41,11 @@ const state = vi.hoisted(() => ({
   confirm: vi.fn<() => Promise<boolean>>(),
 }));
 
+// Covers a setting SciOn leaves out, so it runs with every setting shown.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, fullSettings: true } };
+});
 vi.mock(import("../../state/server"), async (original) => {
   const actual = await original();
   const { Atom } = await import("effect/reactivity");

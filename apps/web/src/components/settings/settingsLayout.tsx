@@ -173,7 +173,12 @@ export function useSettingsSearchTarget<T extends HTMLElement>(id: string | unde
   return targetRef;
 }
 
-export function SettingsSearchTarget({
+/** A search target that is not a row; nothing when SciOn leaves that setting out. */
+export function SettingsSearchTarget(props: ComponentPropsWithoutRef<"div">) {
+  return isSettingLeftOut(props.id) ? null : <SettingsSearchTargetBody {...props} />;
+}
+
+function SettingsSearchTargetBody({
   children,
   // `searchableSetting` names the target for search; as an HTML title it shows a native tooltip.
   title: _searchTitle,

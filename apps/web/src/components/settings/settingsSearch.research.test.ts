@@ -16,9 +16,7 @@ it("lists no page for writing code or for reaching this computer from another", 
       "/settings/research",
       "/settings/appearance",
       "/settings/chat",
-      "/settings/keybindings",
       "/settings/voice",
-      "/settings/snap-shot",
     ],
     ["/settings/providers", "/settings/threads", "/settings/browser"],
     ["/settings/maintenance", "/settings/about", "/settings/archived"],
@@ -42,6 +40,8 @@ it("finds no row on a page it leaves out", () => {
       "/settings/labs",
       "/settings/scheduled-tasks",
       "/settings/secrets",
+      "/settings/keybindings",
+      "/settings/snap-shot",
     ]),
   );
   for (const item of unlisted) {

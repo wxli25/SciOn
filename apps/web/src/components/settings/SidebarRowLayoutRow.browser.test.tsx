@@ -1,9 +1,15 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
+
+// Covers a setting SciOn leaves out, so it runs with every setting shown.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, fullSettings: true } };
+});
 
 describe("SidebarRowLayoutRow", () => {
   // A release outside the dialog leaves its outside-press handler armed, and the next click inside

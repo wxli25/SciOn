@@ -3,13 +3,25 @@ import { ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { isSettingLeftOut } from "./lightSettings";
 import { useSettingsSearchTargetId } from "./settingsLayout";
 
 /**
  * Folds power-user rows at the end of a section. `targetIds` names the search targets inside, so a
  * search jump opens the fold before its row mounts.
  */
-export function AdvancedSettings({
+export function AdvancedSettings(props: {
+  readonly targetIds: ReadonlyArray<string>;
+  /** The section the fold sits in, when `targetIds` names it for a search result that lands there. */
+  readonly sectionId?: string;
+  readonly children: ReactNode;
+}) {
+  // With every row inside left out there is nothing to unfold.
+  const rows = props.targetIds.filter((id) => id !== props.sectionId);
+  return rows.every(isSettingLeftOut) ? null : <AdvancedSettingsFold {...props} />;
+}
+
+function AdvancedSettingsFold({
   targetIds,
   children,
 }: {

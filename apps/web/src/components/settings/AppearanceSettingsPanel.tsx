@@ -413,6 +413,7 @@ export function AppearanceSettingsPanel() {
           }
         />
         <AdvancedSettings
+          sectionId="appearance-interface"
           targetIds={[
             searchableSetting("panel-animations").id,
             searchableSetting("environment-identification").id,
