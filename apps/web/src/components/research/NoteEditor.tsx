@@ -82,7 +82,11 @@ export function NoteEditor({
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
-  const target = { projectId, noteId: note.id, revision: note.revision };
+  // The list reloads while the form is open, as when a turn ends. The form still answers for the
+  // note it opened with, until a refusal has shown the researcher that it changed.
+  const [opened] = useState(note.revision);
+  const [reviewed, setReviewed] = useState(false);
+  const target = { projectId, noteId: note.id, revision: reviewed ? note.revision : opened };
   const run = async (change: "save" | "delete") => {
     if (busy) return;
     setBusy(true);
@@ -111,7 +115,10 @@ export function NoteEditor({
       projectEnvironment.researchList({ environmentId, input: { projectId } }),
     );
     if (result._tag === "Success") onClose();
-    else if (!isAtomCommandInterrupted(result)) setError(formatResearchError(result.cause));
+    else if (!isAtomCommandInterrupted(result)) {
+      setReviewed(true);
+      setError(formatResearchError(result.cause));
+    }
   };
   return (
     <div className="space-y-2">

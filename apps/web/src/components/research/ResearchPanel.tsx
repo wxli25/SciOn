@@ -9,8 +9,9 @@ import {
 } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { withAssistantCitationComment } from "@t3tools/shared/assistantCitations";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGT } from "gt-react";
+import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { researchErrorText } from "./researchErrors";
 import { useImportPaper } from "./useImportPaper";
@@ -81,6 +82,15 @@ function MaterialsPanel({
   const materials = useEnvironmentQuery(
     projectEnvironment.researchList({ environmentId, input: { projectId } }),
   );
+  const { refresh } = materials;
+  const status = useQuietThreadShell(threadRef)?.latestRun?.status;
+  const seenStatus = useRef(status);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reloads the papers and notes from the server when a run starts or ends; the agent can change a note during a turn
+  useEffect(() => {
+    if (seenStatus.current === status) return;
+    seenStatus.current = status;
+    refresh();
+  }, [status, refresh]);
   const importPaper = useImportPaper();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);

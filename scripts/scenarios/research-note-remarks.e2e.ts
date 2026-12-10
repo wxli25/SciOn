@@ -137,7 +137,9 @@ for (const language of ["en", "zh"] as const)
       await openNotes();
       await expect(note.getByText("Mine again.", { exact: true })).toBeVisible();
 
-      // Conditions an agent adds stay apart from the researcher's and name the agent.
+      // Conditions an agent adds stay apart from the researcher's and name the agent. The form is
+      // open meanwhile: its save is refused once, because the note changed under it.
+      await edit.click();
       await call((client) =>
         callTool(client, thread.threadId, "research_note_conditions", {
           noteId: saved.id,
@@ -154,8 +156,14 @@ for (const language of ["en", "zh"] as const)
           conditions: "Bench A, three runs",
           agentConditions: { text: "Recalibrated sensor, page 2", agent: "devReplay" },
         });
-      await browser.reload();
-      await openNotes();
+      // The open panel shows it when the turn ends, without being reopened.
+      await expect(note.getByText(added, { exact: true })).toBeVisible();
+      await remark.fill("Mine, after the agent.");
+      await save.click();
+      await expect(note.getByRole("alert")).toBeVisible();
+      await expect(remark).toHaveValue("Mine, after the agent.");
+      await save.click();
+      await expect(note.getByText("Mine, after the agent.", { exact: true })).toBeVisible();
       await expect(note.getByText(added, { exact: true })).toBeVisible();
       await expect(
         note.getByText(label("Conditions: Bench A, three runs", "成立条件：Bench A, three runs"), {
