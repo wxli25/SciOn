@@ -53,7 +53,7 @@ Copy-Item scripts/Start-SciOn.cmd .t3/scion-preview/
 
 ## 产品资料
 
-总需求、交互原型、功能架构和开发计划保存在本地工作区的 `docs/scion/` 目录。
+需求文档、交互原型、开发计划和瘦身计划保存在本地，位于仓库的上一级文件夹，不随仓库上传。
 
 ## 源码来源
 
