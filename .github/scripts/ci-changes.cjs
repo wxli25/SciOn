@@ -56,7 +56,7 @@ const DESKTOP_LAUNCH = [
   /^scripts\/(smoke-desktop-app\.ts|fixtures\/desktop-launch\/)/,
 ];
 
-const OWN_TEST_JOB = new Set(["t3", "@t3tools/web", "scion-workbench"]);
+const OWN_TEST_JOB = new Set(["t3", "@t3tools/web", "scion"]);
 
 function readWorkspace() {
   const patterns = [];
