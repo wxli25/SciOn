@@ -3,6 +3,7 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
+import { researchWorkbench } from "../researchWorkbench";
 
 export type ThreadActionMenuId =
   | "find"
@@ -203,7 +204,8 @@ export function buildThreadActionMenuItems(
             : { id: "settle" as const, label: resolve(msg("Settle thread")), icon: "circle-check" },
         ]
       : []),
-    ...(state.supports.snooze
+    // A thread already put aside can still be woken.
+    ...(state.supports.snooze && (state.isSnoozed || researchWorkbench.fullMenus)
       ? [
           state.isSnoozed
             ? { id: "unsnooze" as const, label: resolve(msg("Wake thread")), icon: "clock" }
@@ -330,7 +332,9 @@ export function buildThreadActionMenuItems(
           label: resolve(msg("Thread", { $context: "copy the thread contents" })),
           icon: "message-square",
         },
-        { id: "copy-thread-id", label: resolve(msg("Thread ID")), icon: "hash" },
+        ...(researchWorkbench.fullMenus
+          ? [{ id: "copy-thread-id" as const, label: resolve(msg("Thread ID")), icon: "hash" }]
+          : []),
       ],
     },
     { id: "project-settings", label: resolve(msg("Subject settings")), icon: "settings" },

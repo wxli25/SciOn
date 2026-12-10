@@ -18,6 +18,12 @@ import {
 } from "../../test/fakeEnvironment";
 import { render } from "../../test/render";
 
+// These tests cover putting a thread aside until later, which SciOn leaves out.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, fullMenus: true } };
+});
+
 // The socket is the only fake layer.
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
   const [actual, { fakeDriver }, Layer] = await Promise.all([

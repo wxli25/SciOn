@@ -76,6 +76,10 @@ export function getProviderSummary(
         resolve(msg("This provider is installed but disabled for new sessions in SciOn.")),
     };
   }
+  // Before its first check the server reports the agent as missing, with a sentence in English.
+  if (provider.message?.endsWith(" provider status has not been checked in this session yet.")) {
+    return { headline: resolve(msg("Checking provider status")), detail: null };
+  }
   if (!provider.installed) {
     return {
       headline: resolve(msg("Not found", { $context: "provider status, CLI is missing" })),

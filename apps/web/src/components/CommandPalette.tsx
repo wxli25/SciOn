@@ -1589,7 +1589,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (activeThread !== null) {
+  if (activeThread !== null && researchWorkbench.fullMenus) {
     const thread = activeThread;
     actionItems.push({
       kind: "action",
@@ -1701,7 +1701,7 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push(changeThemeItem);
   actionItems.push(changeAppearanceItem);
 
-  actionItems.push(themeEditorItem);
+  if (researchWorkbench.fullMenus) actionItems.push(themeEditorItem);
 
   if (
     researchWorkbench.sourceControl &&

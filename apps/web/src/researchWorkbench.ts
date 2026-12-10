@@ -9,6 +9,11 @@ export const researchWorkbench = {
   pageRestyling: false,
   /** Opening a file or folder in a code editor such as VS Code. Off, only the system's file manager is offered. */
   codeEditors: false,
+  /**
+   * Every menu entry T3 has. Off, the menus leave out putting a thread aside until later, a
+   * thread's id, restarting an agent's session, and the palette's switch of the theme editor.
+   */
+  fullMenus: false,
   /** Every setting T3 has. Off, those named in `settings/lightSettings.ts` are left out. */
   fullSettings: false,
 };

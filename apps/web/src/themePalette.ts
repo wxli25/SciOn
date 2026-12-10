@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
+import { researchWorkbench } from "./researchWorkbench";
 import "culori/css";
 import { converter, parse } from "culori/fn";
 import {
@@ -1277,6 +1278,11 @@ export function updateThemeColorFamily(
 }
 
 const BUILT_IN_THEME_DEFINITIONS: ReadonlyArray<ThemeDefinition> = BUILT_IN_THEMES;
+
+/** The built-in themes to choose from: without T3's services, not the one named after T3 Chat. */
+export const OFFERED_BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = BUILT_IN_THEMES.filter(
+  (theme) => researchWorkbench.upstreamServices || theme.id !== T3_CHAT_THEME_ID,
+);
 
 export function getThemeDefinition(theme: ThemePreference): ThemeDefinition | null {
   const themeId = themeIdFromPreference(theme);
