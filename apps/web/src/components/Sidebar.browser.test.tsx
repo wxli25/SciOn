@@ -69,6 +69,12 @@ import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SidebarProvider, useSidebar } from "./ui/sidebar";
 
+// These tests lay out a thread's branch, which SciOn leaves out.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, sourceControl: true } };
+});
+
 vi.mock(import("../state/olderSettledShelf"), async (original) => {
   const actual = await original();
   return { ...actual, useOlderSettledShelf: vi.fn(actual.useOlderSettledShelf) };

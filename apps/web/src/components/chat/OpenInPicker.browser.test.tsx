@@ -72,6 +72,12 @@ import {
   useOpenFavoriteEditorShortcut,
 } from "./OpenInPickerShortcut";
 
+// These tests cover opening a folder in a code editor, which SciOn leaves out.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, codeEditors: true } };
+});
+
 const primary = EnvironmentId.make("primary");
 const selected = EnvironmentId.make("selected");
 const editors: readonly EditorId[] = ["vscode"];

@@ -15,6 +15,7 @@ import {
   revealInFileExplorerLabelForOs,
 } from "~/components/preview/fileExplorerLabel";
 import { useEditorMenuIcons } from "./editorMenuIcons";
+import { offeredEditors } from "./editorPreferences";
 import { readLocalApi } from "./localApi";
 import {
   openRemoteEditorUrl,
@@ -140,7 +141,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
           : revealInFileExplorerLabelForKind(serverConfig.shellRevealInFileManagerKind, resolve)
         : undefined,
     canOpenDefault: isLocalExec && availableEditors.includes("file-manager"),
-    editorIds: availableEditors,
+    editorIds: offeredEditors(availableEditors),
   };
   const editorIcons = useEditorMenuIcons(availableEditors);
 

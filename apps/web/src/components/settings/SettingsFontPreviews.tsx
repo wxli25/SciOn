@@ -19,22 +19,18 @@ import { hasCommandForKeyDown } from "~/shortcuts/dispatcher";
 import { GhosttyTerminalSurface } from "~/terminal/ghostty/surface";
 import { Skeleton } from "../ui/skeleton";
 
-const PREVIEW_SKILLS: ReadonlyArray<ServerProviderSkill> = [
-  { name: "frontend-design", path: ".agents/skills/frontend-design/SKILL.md", enabled: true },
-];
-
-const PROMPT_PREVIEW_TEXT =
-  "Use $frontend-design to fix the flaky test in " +
-  "[surface.test.ts](apps/web/src/terminal/ghostty/surface.test.ts) and align the header with " +
-  "[SettingsPanels.tsx](apps/web/src/components/settings/SettingsPanels.tsx) before shipping.";
+const NO_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
 
 function noop() {}
 
 export function PromptFontPreview() {
   const gt = useGT();
   const editorRef = useRef<ComposerPromptEditorHandle>(null);
-  const [prompt, setPrompt] = useState(PROMPT_PREVIEW_TEXT);
-  const [cursor, setCursor] = useState(PROMPT_PREVIEW_TEXT.length);
+  const sample = gt(
+    "Compare the method in [chen2024.pdf](papers/chen2024.pdf) with my notes in [notes.md](notes.md), and list where the results disagree.",
+  );
+  const [prompt, setPrompt] = useState(sample);
+  const [cursor, setCursor] = useState(sample.length);
   const onChange = (nextValue: string, nextCursor: number) => {
     setPrompt(nextValue);
     setCursor(nextCursor);
@@ -47,7 +43,7 @@ export function PromptFontPreview() {
         value={prompt}
         cursor={cursor}
         contextRecords={EMPTY_COMPOSER_CONTEXT_RECORDS}
-        skills={PREVIEW_SKILLS}
+        skills={NO_SKILLS}
         disabled={false}
         placeholder={DEFAULT_COMPOSER_PLACEHOLDER}
         className="max-h-42"

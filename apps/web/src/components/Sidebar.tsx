@@ -2677,7 +2677,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           api.contextMenu.show(
             buildDraftActionMenuItems({
               hasPath: Boolean(workspacePath),
-              hasBranch: Boolean(session.branch),
+              hasBranch: researchWorkbench.sourceControl && Boolean(session.branch),
               hasProject: projectGroup != null,
             }),
             position,

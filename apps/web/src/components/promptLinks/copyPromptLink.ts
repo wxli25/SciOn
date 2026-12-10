@@ -20,6 +20,7 @@ import {
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { configuredHostedAppUrl } from "~/hostedPairing";
+import { researchWorkbench } from "~/researchWorkbench";
 import { draftModelSelectionApplies } from "~/lib/chatThreadActions";
 
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -35,6 +36,8 @@ export function promptLinkFor(
     readonly model: string | null;
   },
 ): string | null {
+  // The link opens T3's hosted app, which SciOn does not use.
+  if (!researchWorkbench.upstreamServices) return null;
   const trimmed = isAttachmentOnlyBootstrapPrompt(prompt) ? "" : prompt.trim();
   if (trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
   if (sanitizeLinkedPrompt(trimmed).text.length === 0) return null;

@@ -7,6 +7,8 @@ export const researchWorkbench = {
   upstreamServices: false,
   /** The annotation overlay's panel that restyles a picked element, for asking for a change to a page's code. */
   pageRestyling: false,
+  /** Opening a file or folder in a code editor such as VS Code. Off, only the system's file manager is offered. */
+  codeEditors: false,
   /** Every setting T3 has. Off, those named in `settings/lightSettings.ts` are left out. */
   fullSettings: false,
 };

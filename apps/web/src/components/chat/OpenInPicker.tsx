@@ -12,7 +12,7 @@ import { BackgroundThreadContext } from "./backgroundThread";
 import { shortcutLabelForCommand } from "../../keybindings";
 import type { FileManagerAction } from "./OpenInPicker.logic";
 import { OPEN_FAVORITE_EDITOR_ATTRIBUTE } from "./OpenInPickerShortcut";
-import { usePreferredEditor } from "../../editorPreferences";
+import { offeredEditors, usePreferredEditor } from "../../editorPreferences";
 import { editorLabelForPlatform } from "../../editorLabels";
 import type { MessageResolver } from "../../i18n/messages";
 import {
@@ -59,7 +59,7 @@ const resolveOpenInOptions = (
   availableEditors: ReadonlyArray<EditorId>,
   resolve: MessageResolver,
 ): ReadonlyArray<OpenInOption> => {
-  const availableEditorSet = new Set(availableEditors);
+  const availableEditorSet = new Set(offeredEditors(availableEditors));
   return editorIconOptions(platform)
     .filter((option) => availableEditorSet.has(option.value))
     .map((option) => ({

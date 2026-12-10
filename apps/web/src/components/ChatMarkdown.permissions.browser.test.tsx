@@ -135,6 +135,12 @@ vi.mock(import("@t3tools/client-runtime/change-request-links"), async (original)
 import ChatMarkdown from "./ChatMarkdown";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 
+// These tests cover code editors and linking pull requests, which SciOn leaves out.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, sourceControl: true, codeEditors: true } };
+});
+
 const threadRef = {
   environmentId: EnvironmentId.make("selected"),
   threadId: ThreadId.make("thread"),

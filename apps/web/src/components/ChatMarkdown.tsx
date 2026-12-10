@@ -19,6 +19,7 @@ import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { taskListMarkerOffset } from "@t3tools/shared/markdownTaskEdits";
 import { isHostPath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
+import { researchWorkbench } from "~/researchWorkbench";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
@@ -1068,7 +1069,7 @@ function useChatMarkdownState(
                   environmentId,
                   input: { cwd: (await resolveHostPath()).absolutePath, editor: "file-manager" },
                 })
-            : canUseShellActions
+            : canUseShellActions && researchWorkbench.codeEditors
               ? async () =>
                   openInPreferredEditor(
                     markdownFileEditorTarget(fileLinkMeta, await resolveHostPath()),
@@ -1511,13 +1512,14 @@ const CHAT_MARKDOWN_COMPONENTS = {
             const api = readLocalApi();
             if (!api) return;
             const source = contextMenuSourceOf(event);
-            const threadLinkAction = !canOperateHost
-              ? undefined
-              : linkedThreadPullRequestFor(href) !== null
-                ? "unlink-from-thread"
-                : resolveThreadPullRequest(href) === null
-                  ? undefined
-                  : "link-to-thread";
+            const threadLinkAction =
+              !researchWorkbench.sourceControl || !canOperateHost
+                ? undefined
+                : linkedThreadPullRequestFor(href) !== null
+                  ? "unlink-from-thread"
+                  : resolveThreadPullRequest(href) === null
+                    ? undefined
+                    : "link-to-thread";
             void showExternalLinkContextMenu({
               href,
               canOpenInPreview,

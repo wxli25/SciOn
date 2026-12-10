@@ -1,4 +1,5 @@
 import type { ClientSettings } from "@t3tools/contracts/settings";
+import { researchWorkbench } from "./researchWorkbench";
 import type {
   AssistantCitation,
   EnvironmentId,
@@ -272,7 +273,10 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
       rangeEnd: cursor,
     };
   }
-  const pullRequestTrigger = detectComposerPullRequestTrigger(token, cursor);
+  // Without pull requests a "#" is plain text, as in "#3" or a heading.
+  const pullRequestTrigger = researchWorkbench.sourceControl
+    ? detectComposerPullRequestTrigger(token, cursor)
+    : null;
   if (pullRequestTrigger) return pullRequestTrigger;
   const skillPrefix = /^\p{Sc}/u.exec(token);
   if (skillPrefix) {

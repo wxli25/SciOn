@@ -29,6 +29,12 @@ vi.mock("./hooks/useLocalStorage", () => ({
 
 import { useOpenInPreferredEditor } from "./editorPreferences";
 
+// These tests cover opening files in code editors, which SciOn leaves out.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, codeEditors: true } };
+});
+
 const primary = EnvironmentId.make("primary");
 const secondary = EnvironmentId.make("secondary");
 

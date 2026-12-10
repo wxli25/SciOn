@@ -10,7 +10,7 @@ const PAGES = [
     ["terminal-close-confirmation", "project-grouping", "time-format"],
   ],
   ["appearance", "interface-font", ["terminal-font", "code-font", "environment-identification"]],
-  ["chat", "send-shortcut", ["composer-rich-text", "side-threads"]],
+  ["chat", "send-shortcut", ["composer-rich-text", "side-threads", "screen-reader"]],
   ["voice", "voice-microphone", ["speech-post-processing", "speech-silence-filtering"]],
   ["providers", "providers", ["usage-providers", "text-generators"]],
   ["threads", "default-model", ["new-threads", "auto-settle-merged-threads", "snooze"]],
@@ -50,5 +50,23 @@ for (const language of ["en", "zh"] as const)
       await expect(
         screen.getByRole("button", { name: chinese ? "高级" : "Advanced", exact: true }),
       ).toHaveCount(0);
+      // An agent's page shows its status and its models; its name, program and variables are folded.
+      await t3.open("/settings/providers");
+      const advanced = screen.getByRole("button", {
+        name: chinese ? "高级" : "Advanced",
+        exact: true,
+      });
+      await expect(advanced).toBeVisible({ timeout: 120_000 });
+      const name = browser.locator('[id$="-display-name"]');
+      await expect(name).toBeHidden();
+      await app.screenshot(`research-settings-light-provider-folded-${language}`);
+      await advanced.click();
+      await expect(name).toBeVisible();
+      await app.screenshot(`research-settings-light-provider-unfolded-${language}`);
+      // The settings name the subject they apply to, and no machine.
+      const scope = (english: string, translated: string) =>
+        browser.locator(`[aria-label^="${chinese ? translated : english}"]`);
+      await expect(scope("Subject scope", "课题范围")).toBeVisible();
+      await expect(scope("Environment scope", "环境范围")).toHaveCount(0);
     },
   );

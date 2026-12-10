@@ -33,10 +33,12 @@ export const LIGHT_SETTINGS_LEFT_OUT = {
     "separate-fonts",
     "font-smoothing",
     "word-wrap",
-    // Chat: how the composer and side conversations behave.
+    // Chat: how the composer and side conversations behave, and what a screen reader is told.
     "skills-in-slash-menu",
     "composer-rich-text",
     "side-thread-open-target",
+    "screen-reader-announcements",
+    "screen-reader-window-title",
     // Voice: cleanup by a model and tuning of the transcription.
     "speech-post-processing",
     "speech-post-processing-model",
@@ -81,6 +83,7 @@ export const LIGHT_SETTINGS_LEFT_OUT = {
   sections: [
     "browser-recordings",
     "side-threads",
+    "screen-reader",
     "new-projects",
     "snooze",
     "text-generation",

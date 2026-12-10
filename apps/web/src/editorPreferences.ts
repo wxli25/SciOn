@@ -21,6 +21,7 @@ import { m } from "./i18n/messages";
 import { shellEnvironment } from "./state/shell";
 import { useAtomCommand } from "./state/use-atom-command";
 import { readEnvironmentScope } from "./state/session";
+import { researchWorkbench } from "./researchWorkbench";
 
 const LAST_EDITOR_KEY = "t3code:last-editor";
 
@@ -57,7 +58,12 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
   }
 }
 
-export function usePreferredEditor(availableEditors: ReadonlyArray<EditorId>) {
+/** The editors a file or folder can be opened in: all the server found, or only the file manager. */
+export const offeredEditors = (editors: ReadonlyArray<EditorId>): ReadonlyArray<EditorId> =>
+  researchWorkbench.codeEditors ? editors : editors.filter((editor) => editor === "file-manager");
+
+export function usePreferredEditor(editors: ReadonlyArray<EditorId>) {
+  const availableEditors = offeredEditors(editors);
   const [lastEditor, setLastEditor] = useLocalStorage(LAST_EDITOR_KEY, null, EditorId);
 
   const effectiveEditor =
@@ -68,7 +74,8 @@ export function usePreferredEditor(availableEditors: ReadonlyArray<EditorId>) {
   return [effectiveEditor, setLastEditor] as const;
 }
 
-function resolveAndPersistPreferredEditor(availableEditors: readonly EditorId[]): EditorId | null {
+function resolveAndPersistPreferredEditor(editors: readonly EditorId[]): EditorId | null {
+  const availableEditors = offeredEditors(editors);
   const availableEditorIds = new Set(availableEditors);
   let stored: EditorId | null = null;
   try {

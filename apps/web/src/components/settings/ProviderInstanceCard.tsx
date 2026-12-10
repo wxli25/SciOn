@@ -3,6 +3,7 @@ import { Spinner } from "~/components/ui/spinner";
 import {
   AlertTriangleIcon,
   CheckIcon,
+  ChevronRightIcon,
   ArrowUpCircleIcon,
   CopyIcon,
   DownloadIcon,
@@ -42,7 +43,9 @@ import { cn } from "../../lib/utils";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { normalizeProviderAccentColor } from "../../providerInstances";
+import { researchWorkbench } from "~/researchWorkbench";
 import { Badge } from "../ui/badge";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { SecretSourceInput, type SecretSource } from "./SecretSourceInput";
@@ -828,6 +831,25 @@ function useCustomModelSaves(
 
 /** Unknown drivers stay read-only to preserve fork config. projectOverride switches affect only the
  * project, not instance.enabled. */
+/** Folds what few researchers set: the name, where the agent's program lives, and its variables. */
+function AdvancedProviderSettings({ children }: { readonly children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger className="group ms-3 flex min-h-7 items-center gap-2 rounded-md text-sm font-normal text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:ms-4">
+        <T>Advanced</T>
+        <ChevronRightIcon
+          aria-hidden
+          className="size-4 shrink-0 transition-transform duration-150 group-data-panel-open:rotate-90 motion-reduce:transition-none"
+        />
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <div className="space-y-6 pt-6">{children}</div>
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}
+
 export function ProviderInstanceCard({
   instanceId,
   instance,
@@ -1426,88 +1448,40 @@ export function ProviderInstanceCard({
     />
   );
 
-  return (
-    <>
-      <SettingsSection title={displayName} icon={titleIconNode} headerAction={editorHeaderAction}>
-        <SettingsRow title={gt("Status")} status={statusContent} />
-        <SettingsRow
-          title={gt("Display name")}
-          control={
-            <div
-              inert={readOnly}
-              aria-disabled={readOnly || undefined}
-              className={cn(
-                "flex w-full min-w-0 items-center justify-end gap-2 @min-[32rem]/settings-row:w-auto",
-                readOnly && "opacity-50 select-none",
-              )}
-            >
-              <ProviderAccentColorPicker
-                layout="inline"
-                displayName={displayName}
-                value={accentColor}
-                onCommit={updateAccentColor}
-              />
-              <DraftInput
-                id={`provider-instance-${instanceId}-display-name`}
-                size="sm"
-                className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
-                value={instance.displayName ?? ""}
-                onCommit={updateDisplayName}
-                placeholder={driverOption?.label ?? gt("Instance label")}
-                spellCheck={false}
-              />
-            </div>
-          }
-        />
-        {readsUsage ? (
-          <SettingsRow
-            title={gt("Usage access")}
-            description={<UsageAccessReads driver={instance.driver} />}
-            control={
-              <Switch
-                checked={instance.usageAccess === "allowed"}
-                disabled={readOnly}
-                onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}
-                aria-label={gt("Usage access for {provider}", { provider: displayName })}
-              />
-            }
+  const displayNameRow = (
+    <SettingsRow
+      title={gt("Display name")}
+      control={
+        <div
+          inert={readOnly}
+          aria-disabled={readOnly || undefined}
+          className={cn(
+            "flex w-full min-w-0 items-center justify-end gap-2 @min-[32rem]/settings-row:w-auto",
+            readOnly && "opacity-50 select-none",
+          )}
+        >
+          <ProviderAccentColorPicker
+            layout="inline"
+            displayName={displayName}
+            value={accentColor}
+            onCommit={updateAccentColor}
           />
-        ) : null}
-      </SettingsSection>
+          <DraftInput
+            id={`provider-instance-${instanceId}-display-name`}
+            size="sm"
+            className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
+            value={instance.displayName ?? ""}
+            onCommit={updateDisplayName}
+            placeholder={driverOption?.label ?? gt("Instance label")}
+            spellCheck={false}
+          />
+        </div>
+      }
+    />
+  );
 
-      {setup || environmentFields.length > 0 ? (
-        <SettingsSection title={gt("Setup")}>
-          {setup}
-          {environmentFields.length > 0 ? (
-            <div
-              inert={readOnly}
-              aria-disabled={readOnly || undefined}
-              className={readOnly ? "opacity-50 select-none" : undefined}
-            >
-              {environmentFields.map((field) => (
-                <ProviderEnvironmentFieldRow
-                  key={field.name}
-                  field={field}
-                  variable={readProviderEnvironmentVariable(instance.environment, field.name)}
-                  idPrefix={`provider-instance-${instanceId}`}
-                  onCommit={updateEnvironmentField}
-                  onSecretChange={updateEnvironmentFieldSecret}
-                  onRemove={removeEnvironmentField}
-                  managedReason={
-                    instanceLocks?.wholeEnvironment ||
-                    instanceLocks?.environmentNames.has(field.name)
-                      ? instanceLocks.reason
-                      : undefined
-                  }
-                  secretSources={secretSources}
-                  environmentId={environmentId}
-                />
-              ))}
-            </div>
-          ) : null}
-        </SettingsSection>
-      ) : null}
-
+  const advancedSections = (
+    <>
       {instance.driver === "codex" && readCodexSetupMode(instance.config) === "managed" ? (
         <div
           inert={readOnly}
@@ -1567,16 +1541,83 @@ export function ProviderInstanceCard({
           readOnly={readOnly}
         />
       ) : null}
+    </>
+  );
+
+  return (
+    <>
+      <SettingsSection title={displayName} icon={titleIconNode} headerAction={editorHeaderAction}>
+        <SettingsRow title={gt("Status")} status={statusContent} />
+        {researchWorkbench.fullSettings ? displayNameRow : null}
+        {readsUsage ? (
+          <SettingsRow
+            title={gt("Usage access")}
+            description={<UsageAccessReads driver={instance.driver} />}
+            control={
+              <Switch
+                checked={instance.usageAccess === "allowed"}
+                disabled={readOnly}
+                onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}
+                aria-label={gt("Usage access for {provider}", { provider: displayName })}
+              />
+            }
+          />
+        ) : null}
+      </SettingsSection>
+
+      {setup || environmentFields.length > 0 ? (
+        <SettingsSection title={gt("Setup")}>
+          {setup}
+          {environmentFields.length > 0 ? (
+            <div
+              inert={readOnly}
+              aria-disabled={readOnly || undefined}
+              className={readOnly ? "opacity-50 select-none" : undefined}
+            >
+              {environmentFields.map((field) => (
+                <ProviderEnvironmentFieldRow
+                  key={field.name}
+                  field={field}
+                  variable={readProviderEnvironmentVariable(instance.environment, field.name)}
+                  idPrefix={`provider-instance-${instanceId}`}
+                  onCommit={updateEnvironmentField}
+                  onSecretChange={updateEnvironmentFieldSecret}
+                  onRemove={removeEnvironmentField}
+                  managedReason={
+                    instanceLocks?.wholeEnvironment ||
+                    instanceLocks?.environmentNames.has(field.name)
+                      ? instanceLocks.reason
+                      : undefined
+                  }
+                  secretSources={secretSources}
+                  environmentId={environmentId}
+                />
+              ))}
+            </div>
+          ) : null}
+        </SettingsSection>
+      ) : null}
+
+      {researchWorkbench.fullSettings ? (
+        advancedSections
+      ) : (
+        <AdvancedProviderSettings key={instanceId}>
+          <SettingsSection title={gt("Name and color")}>{displayNameRow}</SettingsSection>
+          {advancedSections}
+        </AdvancedProviderSettings>
+      )}
 
       {driverOption !== undefined ? (
         <SettingsSection title={gt("Models")}>
           <div className="px-3 py-3 sm:px-4">
-            <p className="mb-3 text-xs text-muted-foreground">
-              <T>
-                Model preferences and custom models are saved on the selected environment and shared
-                across connected devices.
-              </T>
-            </p>
+            {researchWorkbench.remoteConnections ? (
+              <p className="mb-3 text-xs text-muted-foreground">
+                <T>
+                  Model preferences and custom models are saved on the selected environment and
+                  shared across connected devices.
+                </T>
+              </p>
+            ) : null}
             <ProviderModelsSection
               canManageCustomModels={!readOnly}
               canWritePreferences={canWriteSettings}

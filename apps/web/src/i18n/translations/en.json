@@ -9789,13 +9789,14 @@
   "aea940c95ef946b1": "Enable {provider}",
   "74abd6f7968e9fe0": "Delete instance {instanceId}",
   "eee76b40711fd902": "Driver",
-  "21d0ef064eefa159": "Status",
   "f31ce60f3f118c0d": "Display name",
   "c45028de5c2f6cbb": "Instance label",
+  "22078dd501ba3102": "Runtime",
+  "21d0ef064eefa159": "Status",
   "ffbe05f2f405850a": "Usage access",
   "40b7d767de71d529": "Usage access for {provider}",
   "cf69675106e4bf46": "Setup",
-  "22078dd501ba3102": "Runtime",
+  "8f1d2fcddca8cf5b": "Name and color",
   "288c2d92df27a68c": "Models",
   "68a76cecbc1e0b6d": "Add variable",
   "2f306adb57db4b24": "Overridden for this subject",
@@ -10561,6 +10562,7 @@
   "6aa1c88c4fa5be28": "Diagnostics",
   "fb29e435b1219373": "Open source licenses",
   "40f58619ace8deec": "Settings breadcrumb",
+  "02cf846a1410e63c": "Compare the method in [chen2024.pdf](papers/chen2024.pdf) with my notes in [notes.md](notes.md), and list where the results disagree.",
   "b2cf8f129e8f4ef4": "Prompt font preview",
   "8382185ec8f04bb0": "Terminal font preview",
   "b39ae97dcb01d891": "Background policy details",
@@ -10829,6 +10831,22 @@
   "470ad8c54049d1e1": "Search checkouts",
   "4943b648af76c723": "Subject scope",
   "8fe18f37c6f2e711": "Unavailable subject",
+  "3725947964362302": {
+    "t": "span",
+    "i": 1,
+    "c": [
+      {
+        "t": "span",
+        "i": 2,
+        "c": "Applying settings for"
+      },
+      {
+        "i": 3,
+        "k": "_gt_value_3",
+        "v": "v"
+      }
+    ]
+  },
   "c1b8c351aa90f319": [
     {
       "t": "span",
