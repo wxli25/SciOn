@@ -5,13 +5,24 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
+import { FetchHttpClient } from "effect/http";
 
+import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
+import type * as ServerConfig from "../config.ts";
 import * as DatabaseMaintenance from "../persistence/DatabaseMaintenance.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
-import * as CliService from "./service.ts";
+
+/** The background service doctor pauses while it repairs the data directory. */
+const bootServiceLayer = (config: ServerConfig.ServerConfig["Service"]) =>
+  BootService.layer({
+    baseDir: config.baseDir,
+    logsDir: config.logsDir,
+    cliVersion: packageJson.version,
+  }).pipe(Layer.provide(ProcessRunner.layer), Layer.provide(FetchHttpClient.layer));
 
 // Pick the unit after rounding, so a size just under 1 GiB reads "1.00 GiB", not "1024.0 MiB".
 const formatBytes = (bytes: number) => {
@@ -213,7 +224,7 @@ export const doctorCommand = Command.make("doctor", {
         prepareDirectories: !flags.dryRun,
       });
       yield* runDoctor(config, { fix: flags.fix, dryRun: flags.dryRun }).pipe(
-        Effect.provide(Layer.merge(DatabaseMaintenance.layer, CliService.layer(config))),
+        Effect.provide(Layer.merge(DatabaseMaintenance.layer, bootServiceLayer(config))),
       );
     }),
   ),

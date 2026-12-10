@@ -401,7 +401,15 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   ]).pipe(Effect.flatMap(({ stdout }) => threadIdOf(stdout)));
   const threads = Object.fromEntries([...ids, ["working", working]]) as Record<ThreadName, string>;
   // Its output carries a pairing token, so errors name only its exit and length.
-  const pair = yield* cli(["pair", "--label", "client-metrics"]).pipe(
+  const pair = yield* cli([
+    "auth",
+    "pairing",
+    "create",
+    "--label",
+    "client-metrics",
+    "--base-url",
+    origin,
+  ]).pipe(
     Effect.mapError(
       (error) => new MetricsError({ message: "pair failed", cause: error.cause ?? error }),
     ),
