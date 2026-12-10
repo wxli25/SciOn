@@ -2,7 +2,8 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as NodeUtil from "node:util";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { assert, it, vi } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import {
   CommandId,
   ProjectId,
@@ -36,6 +37,12 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+
+// SciOn leaves this work off. These tests cover the code for as long as it stays.
+vi.mock("../scionBackground.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../scionBackground.ts")>();
+  return { scionBackground: { ...actual.scionBackground, scheduledTasks: true } };
+});
 
 const isScheduledTaskError = Schema.is(ScheduledTaskError);
 

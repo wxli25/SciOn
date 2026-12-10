@@ -24,6 +24,13 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import { vi } from "vite-plus/test";
+
+// SciOn leaves this work off. These tests cover the code for as long as it stays.
+vi.mock("../scionBackground.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../scionBackground.ts")>();
+  return { scionBackground: { ...actual.scionBackground, scheduledTasks: true } };
+});
 
 const decodeUpsertInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
 

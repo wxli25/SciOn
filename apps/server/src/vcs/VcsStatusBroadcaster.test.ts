@@ -35,6 +35,13 @@ import * as VcsStatusBroadcaster from "./VcsStatusBroadcaster.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+import { vi } from "vite-plus/test";
+
+// SciOn leaves this work off. These tests cover the code for as long as it stays.
+vi.mock("../scionBackground.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../scionBackground.ts")>();
+  return { scionBackground: { ...actual.scionBackground, gitRemotePolling: true } };
+});
 
 const TEST_EPOCH = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
 

@@ -26,6 +26,13 @@ import * as ServerConfig from "../config.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { getTelemetryIdentity } from "./Identify.ts";
 import * as AnalyticsService from "./AnalyticsService.ts";
+import { vi } from "vite-plus/test";
+
+// SciOn leaves this work off. These tests cover the code for as long as it stays.
+vi.mock("../scionBackground.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../scionBackground.ts")>();
+  return { scionBackground: { ...actual.scionBackground, usageStatistics: true } };
+});
 
 interface RecordedBatchRequest {
   readonly path: string;

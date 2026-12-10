@@ -34,6 +34,13 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
 import { renderWebhookPrompt } from "./webhookTemplate.ts";
 import { RelayClientTracer, withRelayClientTracing } from "@t3tools/shared/relayTracing";
+import { vi } from "vite-plus/test";
+
+// SciOn leaves this work off. These tests cover the code for as long as it stays.
+vi.mock("../scionBackground.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../scionBackground.ts")>();
+  return { scionBackground: { ...actual.scionBackground, scheduledTasks: true } };
+});
 
 const decodeUpsertInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
 
