@@ -51,7 +51,6 @@ const workspaceFiles = [
   "packages/effect-acp/package.json",
   "packages/effect-codex-app-server/package.json",
   "scripts/package.json",
-  "evals/package.json",
 ] as const;
 
 function copyWorkspaceManifestFixture(targetRoot: string): void {

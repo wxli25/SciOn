@@ -644,11 +644,7 @@ export const layerMcpClientAuthenticator = Layer.effect(
                     linkExpiresAt: client.linkExpiresAt,
                     ...(client.peerLink ? {} : { hostedAppUrl }),
                   },
-                  capabilities: new Set<McpInvocationContext.McpCapability>([
-                    "orchestration",
-                    "worktree",
-                    "pull-requests",
-                  ]),
+                  capabilities: new Set<McpInvocationContext.McpCapability>(["orchestration"]),
                   issuedAt,
                 })),
               ),

@@ -9,7 +9,6 @@ import {
   OrchestrationV2DelegatedFrom,
   OrchestrationV2WorkflowOrigin,
   OrchestrationV2RunStatus,
-  OrchestrationV2ThreadLaunchWorkspaceStrategy,
   RuntimeMode,
   ProviderInteractionMode,
   Project,
@@ -19,8 +18,6 @@ import {
   OrchestratorMcpClientRequestId,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-  SourceControlCloneRepositoryInput,
-  SourceControlCloneRepositoryResult,
   OrchestratorMcpThreadImportInput,
   OrchestratorMcpThreadImportResult,
 } from "@t3tools/contracts";
@@ -40,7 +37,6 @@ import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
-import * as SourceControlRepositoryService from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
@@ -116,22 +112,6 @@ const ProjectDeleteTool = Tool.make("t3_project_delete", {
     ManagedProjectFolders.ManagedProjectFolders,
   ],
 }).annotate(Tool.Destructive, true);
-const ProjectCloneTool = Tool.make("t3_project_clone", {
-  ...shared,
-  description:
-    "Clone a repository (`destinationPath` new or empty). Register after with `t3_project_create`, with the same `environmentId`.",
-  parameters: Schema.Struct({
-    environmentId: OrchestratorMcpEnvironmentTarget,
-    ...SourceControlCloneRepositoryInput.fields,
-  }),
-  success: SourceControlCloneRepositoryResult,
-  dependencies: [
-    ...shared.dependencies,
-    SourceControlRepositoryService.SourceControlRepositoryService,
-  ],
-})
-  .annotate(Tool.Destructive, true)
-  .annotate(Tool.OpenWorld, true);
 const ThreadLaunchTool = Tool.make("t3_thread_launch", {
   ...shared,
   description:
@@ -141,8 +121,7 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     projectId: Schema.optional(ProjectId),
     scratch: Schema.optional(
       Schema.Boolean.annotate({
-        description:
-          "No project: a new Scratch folder. Not with `projectId` or `workspaceStrategy`.",
+        description: "No project: a new Scratch folder. Not with `projectId`.",
       }),
     ),
     title: TrimmedNonEmptyString,
@@ -150,12 +129,6 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     modelSelection: Schema.optional(ModelSelection),
     runtimeMode: Schema.optional(RuntimeMode),
     interactionMode: Schema.optional(ProviderInteractionMode),
-    workspaceStrategy: Schema.optional(
-      OrchestrationV2ThreadLaunchWorkspaceStrategy.annotate({
-        description:
-          "'worktree': new checkout from `baseRef`. Honor a requested base. Otherwise, independent work uses the default branch as `remote/branch` (e.g. `origin/main`) with `startFromOrigin: true`; with no remote, use the local default branch. Required unpublished commits and dependent or stacked work use their local base with `startFromOrigin: false`. 'existing_worktree': bind `worktreePath`, a project worktree. 'root': project checkout, the default, not your worktree. Uncommitted edits are not copied.",
-      }),
-    ),
     message: Schema.optional(
       Schema.String.check(Schema.isMaxLength(120000)).annotate({
         description: "First prompt. Omit it and `attachments` for idle.",
@@ -225,5 +198,4 @@ export const ProjectToolkit = Toolkit.make(
   ProjectCreateTool,
   ProjectUpdateTool,
   ProjectDeleteTool,
-  ProjectCloneTool,
 );

@@ -25,14 +25,14 @@ it.effect("reports other missing capabilities with the neutral error", () => {
   };
 
   return Effect.gen(function* () {
-    const error = yield* McpInvocationContext.requireMcpCapability("pull-requests").pipe(
+    const error = yield* McpInvocationContext.requireMcpCapability("orchestration").pipe(
       Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
       Effect.flip,
     );
 
     expect(error).toBeInstanceOf(McpCapabilityUnavailableError);
     expect(error).toMatchObject({
-      capability: "pull-requests",
+      capability: "orchestration",
       threadId: invocation.thread?.threadId,
     });
 

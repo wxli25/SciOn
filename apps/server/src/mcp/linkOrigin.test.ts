@@ -234,7 +234,7 @@ const clientScope = (
   requestNamespace: `client:${sessionId}`,
   thread: undefined,
   client: { sessionId, label: `T3 Code · ${sessionId}`, access, linked },
-  capabilities: new Set(["orchestration", "worktree", "pull-requests"]),
+  capabilities: new Set(["orchestration"]),
   issuedAt: 0,
 });
 const laptop = clientScope("laptop", true, "auto");
@@ -397,12 +397,6 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
         });
         assert.equal(failureCode(result), "capability_denied", name);
       }
-
-      // Nor scheduled tasks, which belong to no thread.
-      assert.equal(
-        failureCode(yield* call(laptop, "delete_scheduled_task", { scheduledTaskId: "any" })),
-        "capability_denied",
-      );
 
       // Reads are not fenced.
       const read = yield* call(laptop, "t3_thread_read", { threadId: users });
