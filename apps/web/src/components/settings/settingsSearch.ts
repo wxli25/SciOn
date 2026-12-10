@@ -16,6 +16,7 @@ import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
+import { isSettingLeftOut } from "./lightSettings";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type SettingsPath =
@@ -203,7 +204,8 @@ const REMOTE_SETTINGS_PAGES: ReadonlySet<SettingsPath> = new Set([
 export function isSettingsPageListed(path: SettingsPath): boolean {
   return (
     (researchWorkbench.sourceControl || !CODE_SETTINGS_PAGES.has(path)) &&
-    (researchWorkbench.remoteConnections || !REMOTE_SETTINGS_PAGES.has(path))
+    (researchWorkbench.remoteConnections || !REMOTE_SETTINGS_PAGES.has(path)) &&
+    !isSettingLeftOut(path)
   );
 }
 
@@ -1816,6 +1818,7 @@ export function settingsForThisPlatform(
       (researchWorkbench.upstreamServices || item.upstreamOnly !== true) &&
       (researchWorkbench.sourceControl || item.sourceControlOnly !== true) &&
       isSettingsPageListed(item.to) &&
+      !isSettingLeftOut(item.id) &&
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.macOnly || isMacPlatform(platform)) &&
       (!item.windowsOnly || isWindowsPlatform(platform)),

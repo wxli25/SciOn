@@ -19,6 +19,11 @@ const { state, updateSettings, checkOtlpEndpoint, checkOtlpEndpointCommand } = v
   checkOtlpEndpointCommand: { permissionAtom: () => null },
 }));
 
+// Covers a setting SciOn leaves out, so it runs with every setting shown.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, fullSettings: true } };
+});
 vi.mock(import("@effect/atom-react"), async (original) => ({
   ...(await original()),
   useAtomValue: (() => true) as never,

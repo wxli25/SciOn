@@ -13,6 +13,11 @@ const checkTextGeneratorConfig = vi.hoisted(() =>
   })),
 );
 
+// Covers a setting SciOn leaves out, so it runs with every setting shown.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, fullSettings: true } };
+});
 vi.mock("../../hooks/useSettings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useSettings")>()),
   useEnvironmentSettings: () => ({

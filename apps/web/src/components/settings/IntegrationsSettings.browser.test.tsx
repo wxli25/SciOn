@@ -82,6 +82,11 @@ const projects: Project[] = [
 ];
 
 // Profiles, link target and the advanced rows only work in the desktop app.
+// Covers a setting SciOn leaves out, so it runs with every setting shown.
+vi.mock("~/researchWorkbench", async (original) => {
+  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
+  return { researchWorkbench: { ...researchWorkbench, fullSettings: true } };
+});
 vi.mock(import("../../env"), async (original) => ({ ...(await original()), isElectron: true }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),

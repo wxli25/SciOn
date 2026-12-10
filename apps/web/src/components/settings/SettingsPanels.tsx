@@ -118,6 +118,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
+import { isSettingLeftOut } from "./lightSettings";
 import { useSearchableSetting } from "./settingsSearch";
 import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
@@ -2192,7 +2193,9 @@ export function ThreadsSettingsPanel() {
               }
             />
           ) : null}
-          {settings.sidebarAutoSettleAfterDays !== null && supportsAutoSettlementScope ? (
+          {settings.sidebarAutoSettleAfterDays !== null &&
+          supportsAutoSettlementScope &&
+          !isSettingLeftOut("keep-threads-with-pull-requests") ? (
             <SettingsRow
               serverScoped
               settingKeys={["sidebarAutoSettleKeepPullRequests"]}

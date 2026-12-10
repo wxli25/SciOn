@@ -7,4 +7,6 @@ export const researchWorkbench = {
   upstreamServices: false,
   /** The annotation overlay's panel that restyles a picked element, for asking for a change to a page's code. */
   pageRestyling: false,
+  /** Every setting T3 has. Off, those named in `settings/lightSettings.ts` are left out. */
+  fullSettings: false,
 };

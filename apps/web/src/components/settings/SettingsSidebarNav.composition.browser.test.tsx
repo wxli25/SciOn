@@ -19,7 +19,12 @@ vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator:
 vi.mock("~/researchWorkbench", async (original) => {
   const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
   return {
-    researchWorkbench: { ...researchWorkbench, sourceControl: true, remoteConnections: true },
+    researchWorkbench: {
+      ...researchWorkbench,
+      sourceControl: true,
+      remoteConnections: true,
+      fullSettings: true,
+    },
   };
 });
 

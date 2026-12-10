@@ -23,6 +23,7 @@ import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePag
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { isSettingLeftOut } from "./lightSettings";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
 import {
@@ -211,7 +212,12 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
   );
 }
 
-export function SettingsSection({
+/** A group of settings; nothing when SciOn leaves the whole group out. */
+export function SettingsSection(props: ComponentPropsWithoutRef<typeof SettingsSectionBody>) {
+  return isSettingLeftOut(props.id) ? null : <SettingsSectionBody {...props} />;
+}
+
+function SettingsSectionBody({
   title,
   hideTitle = false,
   icon,
@@ -311,7 +317,12 @@ function projectOverrides(
   });
 }
 
-export function SettingsRow({
+/** A setting's row; nothing when SciOn leaves that setting out. */
+export function SettingsRow(props: ComponentPropsWithoutRef<typeof SettingsRowBody>) {
+  return isSettingLeftOut(props.id) ? null : <SettingsRowBody {...props} />;
+}
+
+function SettingsRowBody({
   title,
   description,
   status,
