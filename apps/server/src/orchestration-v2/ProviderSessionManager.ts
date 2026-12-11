@@ -568,20 +568,14 @@ export const layerWithOptions = (
             const browserOverridden = entries.some(
               (entry) => entry.enableAgentBrowserAccess !== undefined,
             );
-            const deviceOverridden = entries.some(
-              (entry) => entry.enableAgentDeviceAccess !== undefined,
-            );
-            if (browserOverridden || deviceOverridden) {
+            if (browserOverridden) {
               const project = Option.isSome(projectService)
                 ? yield* projectService.value.getById(thread.projectId)
                 : Option.none();
               if (Option.isNone(project))
                 return {
                   browser: browserOverridden ? false : settings.enableAgentBrowserAccess,
-                  device:
-                    settings.enableDeviceSupport &&
-                    !deviceOverridden &&
-                    settings.enableAgentDeviceAccess,
+                  device: false,
                   // Project tool settings are keyed by id, so they apply without the project.
                   tools: yield* withEnvironmentReferences(
                     threadId,
@@ -592,7 +586,7 @@ export const layerWithOptions = (
             const effective = resolveProjectSettings(settings, thread.projectId).settings;
             return {
               browser: effective.enableAgentBrowserAccess,
-              device: settings.enableDeviceSupport && effective.enableAgentDeviceAccess,
+              device: false,
               tools: yield* withEnvironmentReferences(
                 threadId,
                 resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
@@ -602,7 +596,7 @@ export const layerWithOptions = (
             Effect.catch((cause) =>
               Effect.gen(function* () {
                 yield* Effect.logWarning(
-                  "Could not resolve agent access; withholding browser, device and user MCP servers.",
+                  "Could not resolve agent access; withholding browser and user MCP servers.",
                   { threadId, cause },
                 );
                 // Servers can be withheld, but skills belong to the provider: every skill still

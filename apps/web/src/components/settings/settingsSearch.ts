@@ -33,7 +33,6 @@ export type SettingsPath =
   | "/settings/providers"
   | "/settings/threads"
   | "/settings/browser"
-  | "/settings/devices"
   | "/settings/scheduled-tasks"
   | "/settings/source-control"
   | "/settings/worktrees"
@@ -112,7 +111,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
-  "/settings/devices": msg("Devices"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
@@ -161,7 +159,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/providers",
       "/settings/threads",
       "/settings/browser",
-      "/settings/devices",
       "/settings/scheduled-tasks",
     ],
   },
@@ -186,7 +183,6 @@ const CODE_SETTINGS_PAGES: ReadonlySet<SettingsPath> = new Set([
   "/settings/projects",
   "/settings/source-control",
   "/settings/worktrees",
-  "/settings/devices",
 ]);
 /** Pages for reaching this computer from another one, hidden along with remote connections. */
 const REMOTE_SETTINGS_PAGES: ReadonlySet<SettingsPath> = new Set([
@@ -1148,37 +1144,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("allow disable enable open drive preview tools sessions subject override")],
   },
   {
-    id: "device-sources",
-    title: msg("Device sources"),
-    to: "/settings/devices",
-    searchTerms: [
-      msg(
-        "device hosts ssh remote mac mini identity key connection eas expo cloud simlock pool gateway local simulators",
-      ),
-    ],
-  },
-  {
-    id: "agent-device-access",
-    title: msg("Agents can use devices"),
-    to: "/settings/devices",
-    targetId: "devices",
-    searchTerms: [msg("allow simulator emulator ios android drive tools sessions")],
-  },
-  {
-    id: "device-hub",
-    title: msg("Use devices"),
-    to: "/settings/devices",
-    targetId: "devices",
-    searchTerms: [msg("device hub simulator emulator ios android install start version")],
-  },
-  {
-    id: "device-platform-support",
-    title: msg("Local simulators"),
-    to: "/settings/devices",
-    targetId: "device-sources",
-    searchTerms: [msg("simulator support xcode android studio sdk avd runtime")],
-  },
-  {
     id: "browser-profiles",
     title: msg("Browser profiles"),
     to: "/settings/browser",
@@ -1249,7 +1214,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "browser-auto-show-floating-preview",
     title: msg("Auto-show floating preview"),
     to: "/settings/browser",
-    searchTerms: [msg("agent opens browser device simulator pop into view hide")],
+    searchTerms: [msg("agent opens browser pop into view hide")],
   },
   {
     id: "automatic-pull",
@@ -1549,7 +1514,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/providers": null,
   "/settings/threads": null,
   "/settings/browser": null,
-  "/settings/devices": null,
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",

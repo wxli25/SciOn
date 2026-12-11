@@ -662,10 +662,7 @@ export const layerExecutor: Layer.Layer<
           // thread's device claims; the devices stay booted for other threads.
           case "terminal.cleanup":
             return Effect.partition(
-              [
-                resourceCleanup.cleanupTerminals(effect.threadId),
-                resourceCleanup.cleanupDevices(effect.threadId),
-              ],
+              [resourceCleanup.cleanupTerminals(effect.threadId)],
               (cleanup) => cleanup,
             ).pipe(
               Effect.flatMap(([, [failure]]) =>

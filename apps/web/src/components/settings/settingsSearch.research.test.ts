@@ -35,7 +35,6 @@ it("finds no row on a page it leaves out", () => {
       "/settings/projects",
       "/settings/source-control",
       "/settings/worktrees",
-      "/settings/devices",
       "/settings/connections",
       "/settings/access",
       "/settings/scheduled-tasks",

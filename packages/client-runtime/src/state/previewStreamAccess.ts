@@ -15,9 +15,9 @@ import { environmentEndpointUrl } from "../environment/endpoint.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import type { RemoteEnvironmentRequestError } from "../rpc/http.ts";
 import { executeAuthenticatedEnvironmentHttpRequest } from "./environmentHttpAuth.ts";
-import type { DeviceHubAccess } from "../device/hubAccess.ts";
+import type { PreviewStreamAccess } from "../preview/streamAccess.ts";
 
-export { type DeviceHubAccess, withDeviceHubQuery } from "../device/hubAccess.ts";
+export { type PreviewStreamAccess, withPreviewStreamQuery } from "../preview/streamAccess.ts";
 
 const TICKET_TIMEOUT_MS = 8_000;
 
@@ -48,22 +48,22 @@ export const mintMediaTicket = Effect.fn("clientRuntime.state.mintMediaTicket")(
   );
 });
 
-export const resolveDeviceHubAccess = Effect.fn("clientRuntime.state.resolveDeviceHubAccess")(
-  function* (input: {
-    readonly prepared: PreparedConnection;
-    readonly hubBasePath: string;
-  }): Effect.fn.Return<DeviceHubAccess, RemoteEnvironmentRequestError, HttpClient.HttpClient> {
-    const httpBase = environmentEndpointUrl(input.prepared.httpBaseUrl, input.hubBasePath);
-    const wsBase = httpBase.replace(/^http/, "ws");
-    if (input.prepared.httpAuthorization === null) {
-      return { httpBase, wsBase, query: {}, credentials: true };
-    }
-    const ticket = yield* mintMediaTicket(input.prepared);
-    return {
-      httpBase,
-      wsBase,
-      query: { wsTicket: Redacted.value(ticket.ticket) },
-      credentials: false,
-    };
-  },
-);
+export const resolvePreviewStreamAccess = Effect.fn(
+  "clientRuntime.state.resolvePreviewStreamAccess",
+)(function* (input: {
+  readonly prepared: PreparedConnection;
+  readonly hubBasePath: string;
+}): Effect.fn.Return<PreviewStreamAccess, RemoteEnvironmentRequestError, HttpClient.HttpClient> {
+  const httpBase = environmentEndpointUrl(input.prepared.httpBaseUrl, input.hubBasePath);
+  const wsBase = httpBase.replace(/^http/, "ws");
+  if (input.prepared.httpAuthorization === null) {
+    return { httpBase, wsBase, query: {}, credentials: true };
+  }
+  const ticket = yield* mintMediaTicket(input.prepared);
+  return {
+    httpBase,
+    wsBase,
+    query: { wsTicket: Redacted.value(ticket.ticket) },
+    credentials: false,
+  };
+});
