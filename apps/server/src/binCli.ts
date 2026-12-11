@@ -25,7 +25,6 @@ import { speechWorkerCommand } from "./cli/speechWorker.ts";
 import { claudeHistoryCommand } from "./cli/claudeHistory.ts";
 import { themeCommand } from "./cli/theme.ts";
 import { traceCommand } from "./cli/trace.ts";
-import { triageCommand } from "./cli/triage.ts";
 
 const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
 
@@ -58,7 +57,6 @@ export const makeCli = () =>
       traceCommand,
       doctorCommand,
       policyCommand,
-      triageCommand,
     ]),
   );
 

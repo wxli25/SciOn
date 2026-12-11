@@ -1904,8 +1904,6 @@
   "3a0bf3d17f31584e": "New thread in {project}",
   "4b4b64cc95acb8da": "New thread in...",
   "4abebb56c8915cda": "New thread without a subject",
-  "e510d9a7b684fbfe": "Triage an issue",
-  "cce3d80a2ddf1125": "An agent investigates a T3 Code problem and helps file an issue",
   "44e13c9deb30e03c": "Find in current thread",
   "2a5cc71a171eca12": "Find on page in browser",
   "f496ce44f0581269": "Copy prompt link",
@@ -3044,12 +3042,6 @@
   "52163ddccc1eb594": "Setting saved on some environments",
   "fee07035b4a2a1c3": "Saved on {environments}.",
   "2a1ecf7863e204aa": "Open in side panel",
-  "8a7ee5752bb91550": "Could not copy. Type {command} instead.",
-  "7dfdfa116c6a9d86": "Could not start triage",
-  "25fe0f5f3ef3bb02": "{description} Run {command} in a terminal on that machine instead.",
-  "d51dbcd93da79694": "T3 Code could not open a new thread.",
-  "d846956a6b623bf2": "This machine cannot start threads without a subject.",
-  "32e2dbf6abe8c748": "Starting triage…",
   "ce5c66ae967fd7c8": "Thread actions unavailable",
   "d4f0043ab9348e2c": "This thread has not loaded yet.",
   "de2cfd4a757c656a": "Cannot archive while the provider is active.",
@@ -4870,23 +4862,6 @@
   "ed3b9ada396031c5": "Normal",
   "75cdbffdefbbae3a": "Ultrafast mode on",
   "79c3a186139f8c86": "Fast mode on",
-  "a772b49a38a3db40": "What went wrong?",
-  "0cb5a221e9e13a4e": "The agent reads T3 Code's logs and source here, and asks before it applies a fix or posts anything.",
-  "b29e1856c4aab31f": "This machine",
-  "275a97b4af3c6482": "Copy command, for a terminal",
-  "e7588632064e0364": "Copied",
-  "996f7752fa033da6": [
-    "or run",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "k": "_gt_value_2",
-        "v": "v"
-      }
-    }
-  ],
   "ad65d733fa96f01a": "Editing {label}",
   "329ae56f86cc3cef": "Searching the web for {label}",
   "c63f0fdfb05dc589": "Searching for {label}",
@@ -7008,6 +6983,7 @@
   "480b29a7a86119c5": "Discard pending line comments",
   "17936327186d6f26": "Close composer",
   "29fb3b6df867952f": "Comment",
+  "e7588632064e0364": "Copied",
   "739e53cc339ac41c": "Merge",
   "088bf6e16e4b2021": "Squash and merge",
   "5bc6dff0b3c8881e": "Rebase and merge",
