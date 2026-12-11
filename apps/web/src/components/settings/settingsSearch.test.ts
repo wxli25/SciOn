@@ -288,7 +288,6 @@ describe("searchSettings", () => {
     const upstream = items.filter((item) => item.upstreamOnly === true);
     expect(upstream.map((item) => item.id)).toEqual([
       "update-track",
-      "cli-command",
       "mobile-app",
       "welcome-page",
       "privacy-policy",

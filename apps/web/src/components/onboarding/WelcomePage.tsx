@@ -101,7 +101,6 @@ import { terminalEnvironment } from "../../state/terminal";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { getProviderSummary } from "../settings/providerStatus";
-import { useDesktopCliCommand } from "../settings/CliCommandSettingsRow";
 import { CodexSetupSection } from "../settings/CodexSetupSection";
 import { readCodexSetupMode } from "../settings/CodexSetupSection.logic";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
@@ -142,7 +141,7 @@ export function WelcomePage({
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
     gt("this computer");
   const agentReady = useWelcomeAgents(environmentId).readyCount > 0;
-  // The phone and `t3` on PATH belong to the primary computer, so only it offers them.
+  // The phone belongs to the primary computer, so only it offers it.
   const isPrimary = usePrimaryEnvironmentId() === environmentId;
   // The same access Settings → Sharing & access checks.
   const canReadRelay = useEnvironmentScope(environmentId, AuthRelayReadScope);
@@ -302,7 +301,6 @@ export function WelcomePage({
               <AgentsSection
                 environmentId={environmentId}
                 label={label}
-                isPrimary={isPrimary}
                 onImportSourceEnabled={() => scans[0]?.refresh()}
               />
               <div id={`projects:${environmentId}`}>
@@ -467,12 +465,10 @@ const revealOnMount = (node: HTMLElement | null) => node?.scrollIntoView({ block
 function AgentsSection({
   environmentId,
   label,
-  isPrimary,
   onImportSourceEnabled,
 }: {
   readonly environmentId: EnvironmentId;
   readonly label: string;
-  readonly isPrimary: boolean;
   // The project scan only reads agents that are on, so turning one on can find more history.
   readonly onImportSourceEnabled: () => void;
 }) {
@@ -739,7 +735,6 @@ function AgentsSection({
           />
         </div>
       ) : null}
-      {isPrimary ? <CliPathSetup /> : null}
       {terminalSession !== null ? (
         <AgentInstallTerminal
           key={`${terminalSession.environmentId}:${terminalSession.providerInstanceId}:${terminalSession.driver}`}
@@ -2066,37 +2061,5 @@ function ImportRowMeta({
       <span className="text-right">{threadCount}</span>
       <span className="text-right whitespace-nowrap">{age}</span>
     </span>
-  );
-}
-
-/** The desktop app links `t3` on a fresh install; this puts its folder on PATH when it is not. */
-function CliPathSetup() {
-  const { state, busy, run } = useDesktopCliCommand();
-  const setup = state?.pathSetup;
-  if (!setup) return null;
-  return (
-    <div className="flex min-h-10 items-center gap-3">
-      <RowIcon>
-        <TerminalIcon className="size-4" />
-      </RowIcon>
-      <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-        {setup.added ? (
-          <T>
-            Added to <Var>{setup.file}</Var>. Open a new terminal to use{" "}
-            <code className="font-mono">t3</code>.
-          </T>
-        ) : (
-          <T>
-            Use <code className="font-mono">t3</code> from any terminal. Adds one line to{" "}
-            <Var>{setup.file}</Var>.
-          </T>
-        )}
-      </p>
-      {setup.added ? null : (
-        <Button size="xs" variant="outline" disabled={busy} onClick={() => run("addToPath")}>
-          <T>Add to PATH</T>
-        </Button>
-      )}
-    </div>
   );
 }

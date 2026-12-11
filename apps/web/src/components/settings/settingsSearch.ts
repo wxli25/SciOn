@@ -1010,14 +1010,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     upstreamOnly: true,
   },
   {
-    id: "cli-command",
-    title: msg("t3 command"),
-    to: "/settings/about",
-    searchTerms: [msg("cli terminal shell path install command line")],
-    desktopOnly: true,
-    upstreamOnly: true,
-  },
-  {
     id: "mobile-app",
     title: msg("Mobile app"),
     to: "/settings/about",

@@ -38,7 +38,6 @@ import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
-import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { researchWorkbench } from "~/researchWorkbench";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
 import {
@@ -471,7 +470,6 @@ function AboutVersionSection() {
           }
         />
       ) : null}
-      {hasDesktopBridge && researchWorkbench.upstreamServices ? <CliCommandSettingsRow /> : null}
       {switchChannel === null ? null : (
         <UpdateTrackSwitchDialog channel={switchChannel} onClose={() => setSwitchChannel(null)} />
       )}
