@@ -131,27 +131,9 @@ describe("searchSettings", () => {
     expect(ids("Language")).toEqual(["language", "speech-language", "dictation"]);
   });
 
-  it("shows the Secrets page in nav and search only when an environment enables secret providers", () => {
-    const availability = {
-      hasCloudPublicConfig: false,
-      hasEnvironment: true,
-      hasProviderSettingsEnvironment: true,
-      canManageLocalBackend: false,
-      isWslSettingsRowVisible: false,
-      hasThreadAutoSettlement: false,
-    };
-    for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(enabled).flatMap((group) => group.paths);
-      const searchPaths = searchSettings(
-        "1password",
-        filterAvailableSettingsSearchItems({
-          ...availability,
-          hasSecretProvidersEnvironment: enabled,
-        }),
-      ).map((item) => item.to);
-      expect(navPaths.includes("/settings/secrets")).toBe(enabled);
-      expect(searchPaths.includes("/settings/secrets")).toBe(enabled);
-    }
+  it("omits the removed credential page from navigation and search", () => {
+    expect(settingsNavGroups().flatMap((group) => group.paths)).not.toContain("/settings/secrets");
+    expect(searchSettings("1password")).toEqual([]);
   });
 
   it("finds where subagents and side chats open by any of its names", () => {

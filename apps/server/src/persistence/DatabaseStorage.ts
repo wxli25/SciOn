@@ -13,7 +13,6 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { resolveHostCliCommand } from "../cli/invocation.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProjectionMaintenance from "../orchestration-v2/ProjectionMaintenance.ts";
 import * as DatabaseMaintenance from "./DatabaseMaintenance.ts";
@@ -56,16 +55,11 @@ const make = Effect.gen(function* () {
     yield* fs.readFileString(reclaimFiles.failure).pipe(Effect.option),
   );
 
-  // The notice shows host-shell quoting verbatim; desktop needs its launcher because t3 is absent from PATH.
-  const { command: compactCommand } = yield* resolveHostCliCommand("doctor", [
-    "--base-dir",
-    config.baseDir,
-  ]);
-  // doctor --base-dir targets userdata, not implicit dev homes; suppress status to avoid touching the live install.
-  const doctorTargetsThisDatabase =
+  // Only publish accounting for this installation's database.
+  const targetsThisDatabase =
     path.resolve(config.dbPath) ===
     path.resolve(config.baseDir, "userdata", path.basename(config.dbPath));
-  // Only VACUUM changes these, and doctor refuses to VACUUM while a server has the database open.
+  // The offline repair runs after shutdown before reopening the database.
   let layout:
     | {
         readonly pageSize: number;
@@ -99,13 +93,13 @@ const make = Effect.gen(function* () {
     };
   });
   const publishStatus = Effect.gen(function* () {
-    if (!doctorTargetsThisDatabase) return;
+    if (!targetsThisDatabase) return;
     const { databaseBytes, reclaimableBytes, incrementalVacuum } = yield* readPages;
     const next: DatabaseStorageStatus = {
       databaseBytes,
       reclaimableBytes,
       incrementalVacuumEnabled: incrementalVacuum,
-      compactCommand,
+      compactCommand: "",
       canReclaim: restart !== null,
       ...(reclaimFailure === undefined ? {} : { reclaimFailure }),
     };
@@ -197,9 +191,9 @@ const make = Effect.gen(function* () {
   );
 
   const requestReclaim = Effect.gen(function* () {
-    if (restart === null || !doctorTargetsThisDatabase) {
+    if (restart === null || !targetsThisDatabase) {
       return yield* new DatabaseReclaimError({
-        reason: `Stop T3 Code on this machine, then run: ${compactCommand}`,
+        reason: "Database space can only be reclaimed by the desktop app managing this database.",
       });
     }
     // Only databases without automatic shrinking need it; a stale dialog can ask after another client's repair.

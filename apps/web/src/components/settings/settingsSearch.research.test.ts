@@ -13,7 +13,7 @@ import {
 } from "./settingsSearch";
 
 it("lists no page for writing code or for reaching this computer from another", () => {
-  expect(settingsNavGroups(true).map((group) => group.paths)).toEqual([
+  expect(settingsNavGroups().map((group) => group.paths)).toEqual([
     [
       "/settings/general",
       "/settings/research",
@@ -24,9 +24,7 @@ it("lists no page for writing code or for reaching this computer from another", 
     ["/settings/providers", "/settings/threads", "/settings/browser"],
     ["/settings/maintenance", "/settings/about", "/settings/archived"],
   ]);
-  expect(settingsNavGroups(false).flatMap((group) => group.paths)).not.toContain(
-    "/settings/secrets",
-  );
+  expect(settingsNavGroups().flatMap((group) => group.paths)).not.toContain("/settings/secrets");
 });
 
 it("finds no row on a page it leaves out", () => {
@@ -41,7 +39,6 @@ it("finds no row on a page it leaves out", () => {
       "/settings/connections",
       "/settings/access",
       "/settings/scheduled-tasks",
-      "/settings/secrets",
       "/settings/keybindings",
       "/settings/snap-shot",
     ]),

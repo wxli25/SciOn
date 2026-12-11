@@ -39,7 +39,6 @@ export type SettingsPath =
   | "/settings/worktrees"
   | "/settings/connections"
   | "/settings/access"
-  | "/settings/secrets"
   | "/settings/maintenance"
   | "/settings/about"
   | "/settings/archived";
@@ -63,7 +62,6 @@ export interface SettingsSearchItem {
   readonly macOnly?: boolean;
   readonly windowsOnly?: boolean;
   readonly releaseChannelOnly?: boolean;
-  readonly secretProvidersOnly?: boolean;
   readonly cloudOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
@@ -99,7 +97,6 @@ export interface SettingsSearchAvailability {
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
-  readonly hasSecretProvidersEnvironment?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -121,7 +118,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
   "/settings/access": msg("Sharing & access"),
-  "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
@@ -175,7 +171,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
   {
     heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
+    paths: ["/settings/connections", "/settings/access"],
   },
   {
     heading: msg("More"),
@@ -224,16 +220,8 @@ const listedNavGroups = (groups: ReadonlyArray<SettingsNavGroup>) =>
     .filter((group) => group.paths.length > 0);
 
 const SETTINGS_NAV_GROUPS = listedNavGroups(ALL_SETTINGS_NAV_GROUPS);
-const SETTINGS_NAV_GROUPS_WITHOUT_SECRETS = listedNavGroups(
-  ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-    ...group,
-    paths: group.paths.filter((path) => path !== "/settings/secrets"),
-  })),
-);
-
-/** Sidebar groups; Secrets shows only when some environment's server enables secret providers. */
-export function settingsNavGroups(hasSecretProvidersEnvironment: boolean) {
-  return hasSecretProvidersEnvironment ? SETTINGS_NAV_GROUPS : SETTINGS_NAV_GROUPS_WITHOUT_SECRETS;
+export function settingsNavGroups() {
+  return SETTINGS_NAV_GROUPS;
 }
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
@@ -1536,21 +1524,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "secret-providers",
-    title: msg("Secret providers"),
-    to: "/settings/secrets",
-    searchTerms: [msg("1password vault credentials api key")],
-    secretProvidersOnly: true,
-  },
-  {
-    id: "secret-providers-add",
-    title: msg("Add secret provider"),
-    to: "/settings/secrets",
-    targetId: "secret-providers",
-    searchTerms: [msg("new 1password vault op cli account")],
-    secretProvidersOnly: true,
-  },
-  {
     id: "archive",
     title: msg("Archived threads"),
     to: "/settings/archived",
@@ -1581,7 +1554,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
   "/settings/access": "connections",
-  "/settings/secrets": null,
   "/settings/scheduled-tasks": null,
   "/settings/maintenance": null,
   "/settings/about": null,
@@ -1722,8 +1694,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
-      (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
-      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
+      (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true),
   );
 }
 

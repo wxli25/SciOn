@@ -5,8 +5,7 @@ import {
   secretProviderDefinitions,
 } from "./secretProviderDefinitions.ts";
 
-it("runs a driver for every secret provider the server and clients read, in their order", () => {
-  expect(BUILT_IN_SECRET_PROVIDER_DRIVER_LIST.map((driver) => driver.definition)).toEqual(
-    secretProviderDefinitions.definitions,
-  );
+it("registers no built-in secret providers after removing the credentials feature", () => {
+  expect(BUILT_IN_SECRET_PROVIDER_DRIVER_LIST).toEqual([]);
+  expect(secretProviderDefinitions.definitions).toEqual([]);
 });

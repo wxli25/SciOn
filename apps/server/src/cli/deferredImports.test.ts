@@ -57,6 +57,21 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("CLI deferred imp
     }),
   );
 
+  it("does not expose removed public command groups", () => {
+    const names = cli.subcommands.flatMap((group) => group.commands.map((command) => command.name));
+    for (const command of [
+      "app",
+      "theme",
+      "trace",
+      "doctor",
+      "policy",
+      "browser",
+      "__browser-setup",
+    ]) {
+      assert.notInclude(names, command);
+    }
+  });
+
   it.effect("fails a server start on a broken import before resolving config", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

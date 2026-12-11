@@ -7,7 +7,6 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
@@ -783,7 +782,7 @@ export interface BootServiceStatus {
   readonly logPath: string;
 }
 
-export class BootService extends Context.Service<
+class BootService extends Context.Service<
   BootService,
   {
     readonly install: (options?: {
@@ -1672,10 +1671,3 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
 
   return BootService.of({ install, restart, withStopped, uninstall, status });
 });
-
-export const layer = (input: {
-  readonly baseDir: string;
-  readonly logsDir: string;
-  readonly cliVersion: string;
-  readonly host?: BootServiceHost;
-}) => Layer.effect(BootService, make(input));

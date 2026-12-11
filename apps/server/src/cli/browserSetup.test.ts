@@ -13,7 +13,7 @@ import { ChildProcessSpawner } from "effect/process";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as PreviewBrowserHost from "../preview/PreviewBrowserHost.ts";
-import { browserCommand } from "./browser.ts";
+import { browserSetupCommand } from "./browserSetup.ts";
 
 const USERNS_RESTRICTION = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
 const BROWSER_ROOT = "/home/me/.t3/tools/chrome-headless-shell";
@@ -82,8 +82,7 @@ const runSetupAsRoot = (input: { readonly profile: string | undefined }) => {
     }),
   );
   return Effect.gen(function* () {
-    yield* Command.runWith(browserCommand, { version: packageJson.version })([
-      "setup",
+    yield* Command.runWith(browserSetupCommand, { version: packageJson.version })([
       "--base-dir",
       "/home/me/.t3",
     ]);
@@ -128,7 +127,7 @@ it.effect.each([
     written: CUSTOMIZED_PROFILE,
     said: "Reloaded the AppArmor profile",
   },
-])("t3 browser setup as root $label", (input) =>
+])("internal browser setup as root $label", (input) =>
   Effect.gen(function* () {
     const result = yield* runSetupAsRoot({ profile: input.profile });
     expect(result.loads).toEqual([LOAD]);

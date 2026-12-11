@@ -11,10 +11,9 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { msg, T, useGT, Var } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
 
-import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { serverEnvironment } from "../../state/server";
@@ -57,13 +56,6 @@ export function DatabaseStorageNotice({
     [],
     DismissedEnvironmentIds,
   );
-  const { copyToClipboard } = useCopyToClipboard({
-    target: {
-      target: "command",
-      unavailableMessage: msg("Clipboard API is unavailable while copying command."),
-      failureMessage: msg("Failed to copy command to the clipboard."),
-    },
-  });
   const visible = recommendations
     .filter((recommendation) => !dismissed.includes(recommendation.environmentId))
     .map((recommendation) => ({
@@ -81,13 +73,7 @@ export function DatabaseStorageNotice({
     <SettingsSection id="storage-database" title={gt("Database")}>
       <SettingsRow
         title={gt("Reclaim freed database space")}
-        description={
-          visible.every((recommendation) => recommendation.reclaimable)
-            ? gt("These databases still hold space freed by history cleanup.")
-            : gt(
-                "These databases still hold space freed by history cleanup. Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment.",
-              )
-        }
+        description={gt("These databases still hold space freed by history cleanup.")}
       />
       {visible.map(({ environmentId, status, label, reclaimable }) => {
         const dismiss = (
@@ -114,19 +100,8 @@ export function DatabaseStorageNotice({
               amount: formatGiB(status.reclaimableBytes),
               environment: label,
             })}
-            description={<code className="select-text break-all">{status.compactCommand}</code>}
-            control={
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => copyToClipboard(status.compactCommand, undefined)}
-                >
-                  <T>Copy command</T>
-                </Button>
-                {dismiss}
-              </div>
-            }
+
+            control={<div className="flex flex-wrap items-center gap-1.5">{dismiss}</div>}
           />
         );
       })}

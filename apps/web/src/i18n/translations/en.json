@@ -8596,7 +8596,6 @@
   "3e90738d0ff19a29": "Database",
   "9e28cb72cb075933": "Reclaim freed database space",
   "881b21a84162fe36": "These databases still hold space freed by history cleanup.",
-  "4c75e75471826566": "These databases still hold space freed by history cleanup. Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment.",
   "5b5c8fcf447e3aa7": "{amount} on {environment}",
   "449c116994815baf": "Reclaiming {amount} on {environment}",
   "7aaee3f47065ba6d": "SciOn there restarts and is back in about {minutes} min.",
@@ -10327,25 +10326,9 @@
   "eddc4a7a5e2b59e3": "This environment does not support this setting. Update SciOn on it.",
   "af3bf76ebab013ff": "Stored secret, enter a new value to replace",
   "6d5cbb6a55929e77": "Not set",
-  "6855de06fd5c0e7f": "Enter a name.",
-  "eb91d60b57d46345": "Enter the 1Password account.",
-  "67678fd68bb24d27": "The name needs at least one letter or digit.",
-  "fe6fc15c3bb8022e": "A secret provider with this name exists.",
   "0c816bce39329beb": "Edit {label}",
-  "02f531b974fc3dd5": "Add a 1Password provider",
-  "acbf0b4710755dc1": "Personal",
   "bc714daca44e1826": "Save changes",
-  "787b3fff435313e4": [
-    "Provider variables on ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " can read values from it by name. Values are read with the op CLI on that server when a provider starts."
-  ],
   "daf8daec701f0863": "Account",
-  "c3d6c8494c7d4b8f": "The account shorthand, sign-in address without https://, or ID that op account list shows.",
   "afa8b4a2e025dd36": "Value",
   "13f8f1e086293635": "{label} source",
   "4579dce838e7c0a3": "Could not reach the server",
@@ -10357,22 +10340,6 @@
   "9064b191dab9f782": "{label} resolved",
   "4d12d2e6d168fdb5": "{label} reference",
   "f7b9aef971c1ce37": "Check {label}",
-  "3e3cabe47b0b5c07": "Voice · {provider}",
-  "cd90b098a17bca20": "No secret providers configured.",
-  "1c9374501ee389d3": "Add a 1Password account, then pick it as the source of a provider variable.",
-  "382541febe15f472": "Toggle account visibility",
-  "40426afd511710f8": "Unsupported provider ({kind})",
-  "3a28628566aa8134": [
-    "Update SciOn on ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " to manage its secret providers."
-  ],
-  "13d4f258e93f1dc1": "Connect an environment to manage the secret providers its provider variables read from.",
-  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
   "a3538ba5ca802bd7": [
     "Remove ",
     {
@@ -10381,25 +10348,6 @@
       "v": "v"
     },
     "?"
-  ],
-  "0d5b3b39f92c04e4": "Remove provider",
-  "c52bdbe39649742c": [
-    "Nothing reads from ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ". The secrets themselves are untouched."
-  ],
-  "59c40978bc7c05ad": [
-    "These read from ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " and will be unset. The secrets themselves are untouched."
   ],
   "910a79263d640e22": "Allowed",
   "43e5c059e5308eee": "Not granted",
@@ -10893,7 +10841,6 @@
   "0a59e086514a62a9": "Source control & issues",
   "4889f7885396c26b": "Worktrees",
   "1de0df2b8a4fb96e": "Sharing & access",
-  "4c70e3e7b3e6c493": "Secrets",
   "79b768229c9ef672": "Maintenance",
   "f41ea186c275b56e": "About",
   "af4b7734da1d5ce7": "Voice",
@@ -11118,10 +11065,6 @@
   "cbf49f84e7f456e5": "Load balancing",
   "f2a352d645d92f9d": "automatic machine environment resources cpu memory capacity preference weight shared subjects",
   "563b1163723f019b": "Pull request sharing",
-  "40c9f6f66a0139ff": "Secret providers",
-  "fd4ec272764a2405": "1password vault credentials api key",
-  "ff679e74f97044e6": "Add secret provider",
-  "ddd5990f613aebb4": "new 1password vault op cli account",
   "b9b1dccabd2ed00d": "Archived threads",
   "68ce18cfa0e478ec": "restore reopen deleted history subjects",
   "425f7ce2f24cb248": "Settings sections",
@@ -13288,5 +13231,6 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "5907fff3a5c2a641": "Browser setup details are unavailable. Retry to get the setup command for this machine."
 }

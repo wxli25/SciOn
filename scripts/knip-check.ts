@@ -40,7 +40,6 @@ const EXPORT_WORKSPACES = [
   "packages/provider-kiro",
   "packages/secret-provider-core",
   "packages/secret-provider-definitions",
-  "packages/secret-provider-onepassword",
   "packages/source-control-core",
   "packages/source-control-definitions",
   "packages/source-control-testing",

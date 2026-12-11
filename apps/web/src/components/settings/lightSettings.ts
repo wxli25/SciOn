@@ -94,12 +94,7 @@ export const LIGHT_SETTINGS_LEFT_OUT = {
    * T3's trial features, its scheduled runs and its vault of keys; the editor of keyboard
    * shortcuts, and the capture of other windows, which waits for the trial to say whether it stays.
    */
-  pages: [
-    "/settings/scheduled-tasks",
-    "/settings/secrets",
-    "/settings/keybindings",
-    "/settings/snap-shot",
-  ],
+  pages: ["/settings/scheduled-tasks", "/settings/keybindings", "/settings/snap-shot"],
 } as const;
 
 const leftOut: ReadonlySet<string> = new Set([

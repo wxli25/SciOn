@@ -1,3 +1,6 @@
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import packageJson from "../../package.json" with { type: "json" };
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -103,7 +106,7 @@ const fontAvailable = Effect.gen(function* () {
 
 const FONT_PACKAGES = ["fontconfig", "fonts-liberation"];
 
-const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe(
+export const browserSetupCommand = Command.make("__browser-setup", { baseDir: baseDirFlag }).pipe(
   Command.withDescription(
     "Set up this Linux host for T3's browser: allow Chrome's sandbox and install its libraries and fonts.",
   ),
@@ -253,7 +256,10 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
   ),
 );
 
-export const browserCommand = Command.make("browser").pipe(
-  Command.withDescription("Manage T3's headless browser on this host."),
-  Command.withSubcommands([browserSetupCommand]),
-);
+export function runBrowserSetupCli(args: ReadonlyArray<string>) {
+  Command.runWith(browserSetupCommand, { version: packageJson.version })(args).pipe(
+    Effect.scoped,
+    Effect.provide(NodeServices.layer),
+    NodeRuntime.runMain,
+  );
+}
