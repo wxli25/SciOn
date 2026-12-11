@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { workflowReferenceThreadId } from "@t3tools/client-runtime/workflows";
 import { EnvironmentId, type WorkflowRunSubject } from "@t3tools/contracts";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { FileCode2Icon } from "lucide-react";
 import {
@@ -380,18 +380,7 @@ export function WorkflowsPage() {
               )}
             />
           ) : turnedOff ? (
-            <WorkflowsEmpty
-              title={gt("Workflows are off")}
-              description={
-                <T>
-                  Turn them on for this server in{" "}
-                  <Link to="/settings/labs" className="underline underline-offset-2">
-                    Settings → Labs
-                  </Link>
-                  .
-                </T>
-              }
-            />
+            <WorkflowsEmpty title={gt("Workflows are off")} description={null} />
           ) : environmentId === null ? (
             <WorkflowsEmpty
               title={gt("No environment connected")}

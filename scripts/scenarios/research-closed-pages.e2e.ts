@@ -11,6 +11,7 @@ const CLOSED_SETTINGS = [
   "connections",
   "access",
   "labs",
+  "beta",
   "scheduled-tasks",
   "secrets",
   "keybindings",

@@ -41,7 +41,6 @@ export type SettingsPath =
   | "/settings/access"
   | "/settings/secrets"
   | "/settings/maintenance"
-  | "/settings/labs"
   | "/settings/about"
   | "/settings/archived";
 
@@ -124,7 +123,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
-  "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
   "/settings/archived": msg("Archive"),
@@ -182,7 +180,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
     heading: msg("More"),
     headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    paths: ["/settings/maintenance", "/settings/about", "/settings/archived"],
   },
 ];
 
@@ -570,20 +568,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/general",
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
   },
-  {
-    id: "boring-sidebar",
-    title: msg("Boring sidebar (group by subject)"),
-    to: "/settings/labs",
-    searchTerms: [msg("beta folders subject tree classic sidebar")],
-  },
-  {
-    id: "boring-sidebar-multiline",
-    title: msg("Two-line folder rows"),
-    to: "/settings/labs",
-    // Shown inside the boring sidebar row only while it is on, so search lands on the parent.
-    targetId: "boring-sidebar",
-    searchTerms: [msg("beta boring sidebar folder rows multiline branch pull request details")],
-  },
 
   {
     id: "tool-call-visibility",
@@ -614,60 +598,6 @@ export const SETTINGS_SEARCH_ITEMS = [
         "accessibility a11y screen reader nvda jaws voiceover orca narrator window title tab title alt tab taskbar thread status order working approval",
       ),
     ],
-  },
-  {
-    id: "guest-links",
-    title: msg("Guest links"),
-    to: "/settings/labs",
-    scope: "environment",
-    searchTerms: [msg("beta share guest invite link teammate watch t3 connect tunnel")],
-  },
-  {
-    id: "linked-environments-beta",
-    title: msg("Linked environments"),
-    to: "/settings/labs",
-    scope: "environment",
-    searchTerms: [msg("beta link another machine vps peer agents work there delegate")],
-  },
-  {
-    id: "workflows-beta",
-    title: msg("Workflows"),
-    to: "/settings/labs",
-    scope: "environment",
-    searchTerms: [msg("beta workflow durable runs automation steps schedule webhook folder")],
-  },
-  {
-    id: "workflow-skipped-runs",
-    title: msg("Skipped runs kept"),
-    to: "/settings/labs",
-    // Shown only while workflows are on, so search lands on the switch that turns them on.
-    targetId: "workflows-beta",
-    scope: "environment",
-    searchTerms: [msg("workflow history retention delete old skipped runs webhook")],
-  },
-  {
-    id: "prompt-suggestions-beta",
-    title: msg("Suggest next prompt"),
-    to: "/settings/labs",
-    scope: "environment",
-    searchTerms: [msg("beta tab autocomplete predict next message claude codex ghost text")],
-  },
-  {
-    id: "simlock-hosts",
-    title: msg("Simlock device hosts (alpha)"),
-    to: "/settings/labs",
-    scope: "environment",
-    searchTerms: [
-      msg("beta alpha simlock callstack simulator emulator ios android pool lease gateway"),
-    ],
-  },
-  {
-    id: "worktree-fast-checkout",
-    title: msg("Fast worktree checkout"),
-    to: "/settings/labs",
-    scope: "environment",
-    fastWorktreeCheckoutOnly: true,
-    searchTerms: [msg("beta fast worktree checkout clone apfs copy-on-write cache macos speed")],
   },
   {
     id: "voice-transcription-destination",
@@ -1128,17 +1058,6 @@ export const SETTINGS_SEARCH_ITEMS = [
       msg("Most Common Failures"),
       msg("Slowest Spans"),
       msg("Top Span Names"),
-    ],
-  },
-  {
-    id: "agent-feedback",
-    title: msg("Agent feedback"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    agentFeedbackOnly: true,
-    upstreamOnly: true,
-    searchTerms: [
-      msg("report bug problem t3 team send feedback agents tools automatic when i ask"),
     ],
   },
   {
@@ -1673,7 +1592,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,
   "/settings/maintenance": null,
-  "/settings/labs": null,
   "/settings/about": null,
   "/settings/archived": "project-defaults",
 };
@@ -1681,7 +1599,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
 const RENAMED_SETTINGS_PATHS: Readonly<Record<string, SettingsPath>> = {
   "/settings/integrations": "/settings/browser",
   "/settings/storage": "/settings/maintenance",
-  "/settings/beta": "/settings/labs",
 };
 const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",

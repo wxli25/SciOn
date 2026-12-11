@@ -292,7 +292,6 @@ describe("searchSettings", () => {
       "mobile-app",
       "welcome-page",
       "privacy-policy",
-      "agent-feedback",
     ]);
     for (const item of upstream) {
       expect(
@@ -403,9 +402,7 @@ describe("settings search targets", () => {
     for (const scope of ["all", "environment", "project"] as const) {
       expect(isSettingsSearchScopeAvailable("project-defaults", scope)).toBe(true);
     }
-    for (const id of ["tool-call-visibility", "boring-sidebar"]) {
-      expect(getSettingsSearchTargetScope(id)!.scope).toBeNull();
-    }
+    expect(getSettingsSearchTargetScope("tool-call-visibility")!.scope).toBeNull();
   });
 });
 
@@ -517,7 +514,6 @@ describe("movedSettingsPath", () => {
     expect(movedSettingsPath("/settings/storage", "storage-worktrees")).toBe("/settings/worktrees");
     expect(movedSettingsPath("/settings/storage", "")).toBe("/settings/maintenance");
     expect(movedSettingsPath("/settings/integrations", "devices")).toBe("/settings/devices");
-    expect(movedSettingsPath("/settings/beta", "")).toBe("/settings/labs");
   });
 
   it("leaves current pages alone", () => {

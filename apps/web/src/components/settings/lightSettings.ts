@@ -95,7 +95,6 @@ export const LIGHT_SETTINGS_LEFT_OUT = {
    * shortcuts, and the capture of other windows, which waits for the trial to say whether it stays.
    */
   pages: [
-    "/settings/labs",
     "/settings/scheduled-tasks",
     "/settings/secrets",
     "/settings/keybindings",
