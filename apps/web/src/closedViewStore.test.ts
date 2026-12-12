@@ -41,6 +41,18 @@ describe("closedViewStore", () => {
     { id: "bad", kind: "panel-tab", threadRef: refA },
     { id: "bad", kind: "panel-tab", threadRef: {}, surface: { kind: "diff", id: "diff" } },
     { id: "bad", kind: "panel-tab", threadRef: refA, surface: {} },
+    {
+      id: "bad",
+      kind: "panel-tab",
+      threadRef: refA,
+      surface: {
+        kind: "workflow-run",
+        id: "workflow-run:env-1:run",
+        environmentId: "env-1",
+        runId: "run",
+        title: "Old run",
+      },
+    },
     { id: "bad", kind: "panel-tab", threadRef: refA, surface: { kind: "file", id: "file:x" } },
     {
       id: "bad",

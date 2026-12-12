@@ -86,6 +86,13 @@ test(
     const state = await setup().finally(() => server.stop());
     const reserved = ThreadId.make(await runPromise(uuid));
     {
+      // Checkpoint the stopped server's WAL before writing the crash-boundary binding directly.
+      using checkpoint = new NodeSqlite.DatabaseSync(dbPath);
+      const result = checkpoint.prepare("PRAGMA wal_checkpoint(PASSIVE)").get();
+      expect(result?.busy).toBe(0);
+      expect(result?.checkpointed).toBe(result?.log);
+    }
+    {
       // At this exact crash boundary the binding is on disk and the orchestrator has no receipt yet.
       using db = new NodeSqlite.DatabaseSync(dbPath);
       db.prepare("INSERT INTO research_subjects(project_id, main_thread_id) VALUES (?, ?)").run(

@@ -41,6 +41,31 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it("drops saved workflow runs while keeping research and browser tabs", () => {
+    const migrated = migratePersistedRightPanelState({
+      byThreadKey: {
+        "env-1:thread-A": {
+          isOpen: true,
+          activeSurfaceId: "workflow-run:env-1:old-run",
+          surfaces: [
+            {
+              id: "workflow-run:env-1:old-run",
+              kind: "workflow-run",
+              environmentId: "env-1",
+              runId: "old-run",
+              title: "Old run",
+            },
+            { id: "notes", kind: "notes" },
+            { id: "browser:page", kind: "preview", resourceId: "page" },
+          ],
+        },
+      },
+    });
+    const panel = migrated.byThreadKey["env-1:thread-A"];
+    expect(panel?.surfaces.map((surface) => surface.id)).toEqual(["notes", "browser:page"]);
+    expect(panel?.activeSurfaceId).toBe("notes");
+  });
+
   it("drops saved device tabs while retaining research and browser tabs", () => {
     const migrated = migratePersistedRightPanelState({
       byThreadKey: {

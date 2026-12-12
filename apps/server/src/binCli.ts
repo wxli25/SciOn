@@ -15,7 +15,6 @@ import { sharedServerCommandFlags } from "./cli/config.ts";
 import { projectCommand } from "./cli/project.ts";
 import { feedbackCommand } from "./cli/feedback.ts";
 import { threadCommand } from "./cli/thread.ts";
-import { workflowCommand } from "./cli/workflow.ts";
 import { runDefaultServerCommand, serveCommand, startCommand } from "./cli/server.ts";
 import { speechWorkerCommand } from "./cli/speechWorker.ts";
 import { claudeHistoryCommand } from "./cli/claudeHistory.ts";
@@ -42,7 +41,6 @@ export const makeCli = () =>
       projectCommand,
       threadCommand,
       feedbackCommand,
-      workflowCommand,
       claudeHistoryCommand,
       speechWorkerCommand,
     ]),

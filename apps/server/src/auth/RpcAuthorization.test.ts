@@ -97,6 +97,9 @@ describe("RPC authorization scopes", () => {
       "device.open",
       "device.configure",
       "subscribeDeviceState",
+      "workflows.get",
+      "workflows.subscribe",
+      "workflows.saveDefinition",
       "toString",
       "constructor",
     ]) {

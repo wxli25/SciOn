@@ -18,11 +18,10 @@ const CLOSED_SETTINGS = [
   "snap-shot",
 ] as const;
 
-/** Pages for code repositories, workflows and reaching this computer from elsewhere. */
+/** Pages for repository management and reaching this computer from elsewhere. */
 const CLOSED_PAGES = [
   "/pull-requests",
   "/issues",
-  "/workflows",
   "/linked/a/b/c",
   "/connect",
   "/connect-agent",
@@ -31,7 +30,7 @@ const CLOSED_PAGES = [
 ] as const;
 
 const OFF_EVERY_CLOSED_PAGE =
-  /^https?:\/\/[^/]+\/(?!(pull-requests|issues|workflows|linked|connect|connect-agent|approve-agent|guest)([/?#]|$))/;
+  /^https?:\/\/[^/]+\/(?!(pull-requests|issues|linked|connect|connect-agent|approve-agent|guest)([/?#]|$))/;
 
 test(
   "The address of a page SciOn leaves out opens the app, not that page",

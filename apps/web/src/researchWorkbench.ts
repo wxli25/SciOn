@@ -18,6 +18,4 @@ export const researchWorkbench = {
   fullSettings: false,
   /** Capturing another app's window into the composer with a system-wide shortcut. */
   windowCapture: false,
-  /** The page of multi-step workflow runs, which Labs turns on. */
-  workflows: false,
 };

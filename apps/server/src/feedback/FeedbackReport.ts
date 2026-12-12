@@ -156,20 +156,6 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 thread show",
   "t3 feedback",
   "t3 feedback list",
-  "t3 workflow",
-  "t3 workflow start",
-  "t3 workflow list",
-  "t3 workflow show",
-  "t3 workflow resume",
-  "t3 workflow cancel",
-  "t3 workflow signal",
-  "t3 workflow withdraw",
-  "t3 workflow questions",
-  "t3 workflow hooks",
-  "t3 workflow store",
-  "t3 workflow store list",
-  "t3 workflow store set",
-  "t3 workflow store delete",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;
