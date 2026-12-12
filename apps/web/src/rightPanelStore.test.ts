@@ -66,6 +66,49 @@ describe("rightPanelStore", () => {
     expect(panel?.activeSurfaceId).toBe("notes");
   });
 
+  it("drops saved issue tabs and the retired global issue panel", () => {
+    const migrated = migratePersistedRightPanelState({
+      byThreadKey: {
+        "env-1:issues-panel": {
+          isOpen: true,
+          activeSurfaceId: "issue:global",
+          surfaces: [{ id: "issue:global", kind: "issue" }],
+        },
+        "env-1:thread-A": {
+          isOpen: true,
+          activeSurfaceId: "issue:env-1:project:github.com:owner/repo:42",
+          surfaces: [
+            {
+              id: "issue:env-1:project:github.com:owner/repo:42",
+              kind: "issue",
+              environmentId: "env-1",
+              projectId: "project",
+              tracker: "github",
+              host: "github.com",
+              scope: "owner/repo",
+              key: "42",
+            },
+            {
+              id: "pull-request:project:owner/repo:43",
+              kind: "pull-request",
+              projectId: "project",
+              repository: "owner/repo",
+              number: 43,
+            },
+          ],
+        },
+      },
+    });
+
+    expect(Object.keys(migrated.byThreadKey)).toEqual(["env-1:thread-A"]);
+    expect(migrated.byThreadKey["env-1:thread-A"]?.surfaces.map((surface) => surface.kind)).toEqual(
+      ["pull-request"],
+    );
+    expect(migrated.byThreadKey["env-1:thread-A"]?.activeSurfaceId).toBe(
+      "pull-request:project:owner%2Frepo:43",
+    );
+  });
+
   it("drops saved device tabs while retaining research and browser tabs", () => {
     const migrated = migratePersistedRightPanelState({
       byThreadKey: {

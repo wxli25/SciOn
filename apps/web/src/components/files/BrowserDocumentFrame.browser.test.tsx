@@ -16,7 +16,6 @@ import { BrowserDocumentFrame, HtmlRenderDocument } from "./BrowserDocumentFrame
 const links = vi.hoisted(() => ({
   openLink: vi.fn(async () => undefined),
   openChangeRequestLink: vi.fn(() => false),
-  openIssueLink: vi.fn(() => true),
   openCitationLink: vi.fn(() => true),
 }));
 vi.mock("~/lib/openCitationLink", () => ({ useOpenCitationLink: () => links.openCitationLink }));
@@ -24,7 +23,6 @@ vi.mock("~/browser/useOpenLink", () => ({ useOpenLink: () => links.openLink }));
 vi.mock("~/lib/openPullRequestLink", () => ({
   useOpenChangeRequestLink: () => links.openChangeRequestLink,
 }));
-vi.mock("~/lib/openIssueLink", () => ({ useOpenIssueLink: () => links.openIssueLink }));
 
 const sizeChanged = (height: number) => ({
   jsonrpc: "2.0",
@@ -77,7 +75,7 @@ describe("HtmlRenderDocument", () => {
     await expect.element(viewer.getByRole("button", { name: "Previous media" })).toBeVisible();
   });
 
-  it("opens a clicked issue link beside the thread, as chat Markdown does", async () => {
+  it("opens an issue URL as an ordinary browser link", async () => {
     const issueUrl = "https://github.com/pingdotgg/t3code/issues/41939";
     const html = injectHtmlRenderBootstrap(
       `<!doctype html><html><body><a href="${issueUrl}">Issue #41939</a></body></html>`,
@@ -91,14 +89,9 @@ describe("HtmlRenderDocument", () => {
 
     await page.frameLocator(screen.getByTitle("Links")).getByRole("link").click();
 
-    // The frame tries the pull request handler first, then settles the click in the same call.
+    // The pull request handler checks first, then the ordinary link handler opens the URL.
     await vi.waitFor(() => expect(links.openChangeRequestLink).toHaveBeenCalled());
-    expect(links.openLink).not.toHaveBeenCalled();
-    expect(links.openIssueLink).toHaveBeenCalledWith(
-      expect.anything(),
-      issueUrl,
-      threadRef.environmentId,
-    );
+    expect(links.openLink).toHaveBeenCalledWith(issueUrl, expect.anything());
   });
 
   it("opens the source a chart names under a value, and never as a web link", async () => {

@@ -286,8 +286,6 @@ import {
 import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
-import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
-import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -1183,8 +1181,7 @@ function OpenCommandPaletteDialog(props: {
               </Button>
             }
             label={
-              disabledHint ??
-              gt("Open Settings -> Source control & issues to configure this provider.")
+              disabledHint ?? gt("Open Settings -> Source control to configure this provider.")
             }
             side="left"
             align="end"
@@ -1530,11 +1527,9 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:open-thread-pull-requests",
-      searchTerms: ["pull requests", "issues", "linked", "stack", "prs"],
+      searchTerms: ["pull requests", "linked", "stack", "prs"],
       title: gt("Show linked items"),
-      disabled:
-        visibleThreadPullRequests(activeThread.pullRequests).length === 0 &&
-        !activeThread.issues?.length,
+      disabled: visibleThreadPullRequests(activeThread.pullRequests).length === 0,
       icon: <PullRequestGlyph.link className={ITEM_ICON_CLASS} />,
       run: async () => {
         useRightPanelStore.getState().open(threadRef, "pull-requests");
@@ -1697,24 +1692,6 @@ function OpenCommandPaletteDialog(props: {
       icon: <PullRequestGlyph.pullRequest className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/pull-requests", search: readPullRequestListPreferences() });
-      },
-    });
-  }
-
-  if (
-    researchWorkbench.sourceControl &&
-    environments.some(
-      (environment) => environment.serverConfig?.environment.capabilities.issues === true,
-    )
-  ) {
-    actionItems.push({
-      kind: "action",
-      value: "action:issues",
-      searchTerms: ["issues", "issue", "bugs", "tracker", "github", "triage"],
-      title: gt("Open issues"),
-      icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        await navigate({ to: "/issues", search: readIssueListPreferences() });
       },
     });
   }

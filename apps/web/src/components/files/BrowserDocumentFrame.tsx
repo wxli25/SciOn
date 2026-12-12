@@ -48,7 +48,6 @@ import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePrevie
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { shortcutConflictKey } from "~/keybindings";
 import { useOpenCitationLink } from "~/lib/openCitationLink";
-import { useOpenIssueLink } from "~/lib/openIssueLink";
 import { useOpenChangeRequestLink } from "~/lib/openPullRequestLink";
 import { readLocalApi } from "~/localApi";
 import { cn } from "~/lib/utils";
@@ -379,7 +378,6 @@ export function HtmlRenderDocument(props: {
     },
   );
   const openChangeRequestLink = useOpenChangeRequestLink(props.threadRef);
-  const openIssueLink = useOpenIssueLink(props.threadRef);
   const openCitationLink = useOpenCitationLink();
   const openLink = useOpenLink(props.threadRef);
   const open = useEffectEvent((url: string, modifiers: { metaKey: boolean; ctrlKey: boolean }) => {
@@ -396,8 +394,7 @@ export function HtmlRenderDocument(props: {
     };
     if (
       props.threadRef !== undefined &&
-      (openChangeRequestLink(event, url, undefined, props.threadRef.environmentId) ||
-        openIssueLink(event, url, props.threadRef.environmentId))
+      openChangeRequestLink(event, url, undefined, props.threadRef.environmentId)
     ) {
       return;
     }

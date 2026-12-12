@@ -64,6 +64,15 @@ describe("pull requests route search", () => {
     ).toMatchObject({ author, labels: [label] });
   });
 
+  it("cuts a long query before an emoji the limit would split", () => {
+    const query = "c".repeat(199);
+    expect(
+      matchedSearch(
+        `/pull-requests?${new URLSearchParams({ q: query + String.fromCodePoint(0x1f600) + " rest" })}`,
+      )?.q,
+    ).toBe(query);
+  });
+
   it("drops invalid filter, sort, number, selectedUrl, and id params instead of leaking raw search values", () => {
     const matched = matchedSearch(
       "/pull-requests?draft=bogus&review=bogus&checks=bogus&sort=bogus&number=abc&selectedUrl=123&host=%20&projectId=123&environmentId=true&selectedProjectId=%20&selectedEnvironmentId=456",

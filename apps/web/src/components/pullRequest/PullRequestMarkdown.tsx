@@ -32,8 +32,7 @@ export const PullRequestMarkdownContext = createContext<{
 } | null>(null);
 
 /** The list page panel that links in thread-less markdown open in; the Issues page provides its own. */
-export const PullRequestMarkdownPanelContext =
-  createContext<ScopedThreadRef>(PULL_REQUESTS_PANEL_REF);
+const PullRequestMarkdownPanelContext = createContext<ScopedThreadRef>(PULL_REQUESTS_PANEL_REF);
 
 const pullRequestMediaKind = makePullRequestMediaKindAtom((url, options) => fetch(url, options));
 

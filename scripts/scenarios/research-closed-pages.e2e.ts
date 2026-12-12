@@ -21,7 +21,6 @@ const CLOSED_SETTINGS = [
 /** Pages for repository management and reaching this computer from elsewhere. */
 const CLOSED_PAGES = [
   "/pull-requests",
-  "/issues",
   "/linked/a/b/c",
   "/connect",
   "/connect-agent",
