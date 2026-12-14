@@ -1,6 +1,7 @@
 import {
   ConnectionTransientError,
   PrimaryConnectionTarget,
+  RelayConnectionTarget,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { ConnectionCatalogDocument, Persistence } from "@t3tools/client-runtime/platform";
@@ -31,6 +32,27 @@ afterEach(() => {
 });
 
 describe("ConnectionStorage.makeCatalogStore", () => {
+  it.effect("leaves old remote registrations on disk without reconnecting them", () =>
+    Effect.gen(function* () {
+      const environmentId = EnvironmentId.make("old-host");
+      const catalog = encodeCatalog({
+        ...emptyCatalog,
+        targets: [new RelayConnectionTarget({ environmentId, label: "Remote" })],
+        disabledEnvironmentIds: [EnvironmentId.make("disabled")],
+      });
+      const setConnectionCatalog = vi.fn();
+      vi.stubGlobal("window", {
+        desktopBridge: { getConnectionCatalog: async () => catalog, setConnectionCatalog },
+      });
+      yield* Effect.gen(function* () {
+        const targets = yield* Persistence.ConnectionTargetStore;
+        expect(yield* targets.list).toEqual([]);
+        expect(yield* targets.listDisabled).toEqual([EnvironmentId.make("disabled")]);
+        expect(setConnectionCatalog).not.toHaveBeenCalled();
+      }).pipe(Effect.provide(ConnectionStorage.layer));
+    }),
+  );
+
   it.effect("quarantines malformed catalogs and starts from an empty document", () =>
     Effect.gen(function* () {
       const writes: string[] = [];

@@ -36,7 +36,7 @@ import { useEnvironments } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { accessConfig } from "../auth/ConnectAgentSurface";
+import { accessConfig } from "../auth/accessConfig";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -239,7 +239,7 @@ export interface LinkEnvironmentPrefill {
  * The one link flow. When this client is connected to the picked machine and may create pairing
  * links there, it mints the code itself; otherwise it asks for one.
  */
-export function LinkEnvironmentDialog({
+function LinkEnvironmentDialog({
   environmentId,
   open,
   onOpenChange,
@@ -648,7 +648,7 @@ export function LinkEnvironmentDialog({
 }
 
 /** What a link's health means for the user, in a sentence. */
-export function peerLinkStatusText(health: PeerLinkHealth, gt: ReturnType<typeof useGT>): string {
+function peerLinkStatusText(health: PeerLinkHealth, gt: ReturnType<typeof useGT>): string {
   return health.kind === "expired"
     ? gt("Expired. Link it again with a new pairing code.")
     : health.kind === "unreachable"
@@ -664,7 +664,7 @@ export function peerLinkStatusText(health: PeerLinkHealth, gt: ReturnType<typeof
 }
 
 /** Forgets `link` from `environmentId` after the user confirms. */
-export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSummary) {
+function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSummary) {
   const gt = useGT();
   const unlink = useAtomCommand(peerLinkEnvironment.unlink, { label: UNLINK_COMMAND_LABEL });
   const [busy, setBusy] = useState(false);

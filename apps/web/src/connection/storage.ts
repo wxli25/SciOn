@@ -762,10 +762,9 @@ export const layer = Layer.effectContext(
     const threadWriteOrder = makeThreadCacheWriteOrder();
 
     const targetStore = Persistence.ConnectionTargetStore.of({
-      list: catalog.read.pipe(
-        Effect.map((document) => document.targets),
-        Effect.mapError((cause) => persistenceError("list-targets", cause)),
-      ),
+      // The desktop bridge supplies fresh local and WSL registrations at startup.
+      // Never resume an old remote route or erase it from a previous installation.
+      list: Effect.succeed([]),
       listDisabled: catalog.read.pipe(
         Effect.map((document) => document.disabledEnvironmentIds),
         Effect.mapError((cause) => persistenceError("list-disabled-targets", cause)),

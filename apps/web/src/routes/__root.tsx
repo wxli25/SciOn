@@ -19,14 +19,11 @@ import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost } from "../components/CustomSnoozeDialog";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
-import { UseInAnotherAppDialogHost } from "../components/mcp/UseInAnotherAppDialog";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
 import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
 import { DevReplayHost } from "../components/DevReplayHost";
 import { FirstRunGate } from "../components/onboarding/FirstRunGate";
-import { ConnectOnboardingDialog } from "../components/cloud/ConnectOnboardingDialog";
-import { RelayClientInstallDialog } from "../components/cloud/RelayClientInstallDialog";
 import { SnapShotCoordinator } from "../components/desktop/SnapShotCoordinator";
 import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
 import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
@@ -50,8 +47,6 @@ import {
 import { useUiStateStore } from "../uiStateStore";
 import { configureClientTracing } from "../observability/clientTracing";
 import { resolveInitialServerAuthGateState } from "../environments/primary";
-import { hasHostedPairingRequest, isHostedStaticApp } from "../hostedPairing";
-import { useHostedPromptLinkLanding } from "../components/promptLinks/HostedPromptLinkLanding";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { researchWorkbench } from "../researchWorkbench";
 import { useAtomValue } from "@effect/atom-react";
@@ -68,18 +63,10 @@ export const Route = createRootRoute({
       throw redirect({ to: "/", replace: true });
     }
 
-    if (location.pathname === "/pair" && hasHostedPairingRequest(new URL(window.location.href))) {
+    if (isLocalEnvironmentDisabled()) {
       return {
         authGateState: {
-          status: "hosted-pairing",
-        } as const,
-      };
-    }
-
-    if (isLocalEnvironmentDisabled() || isHostedStaticApp(new URL(window.location.href))) {
-      return {
-        authGateState: {
-          status: "hosted-static",
+          status: "local-disabled",
         } as const,
       };
     }
@@ -156,9 +143,6 @@ function RootRouteBranch() {
   // Once true, stays true: a visit to /welcome means the bootstrap already chose a route.
   const [returningFromWelcome, setReturningFromWelcome] = useState(pathname === "/welcome");
   if (pathname === "/welcome" && !returningFromWelcome) setReturningFromWelcome(true);
-  const hostedPromptLinkLanding = useHostedPromptLinkLanding(
-    authGateState.status === "hosted-static",
-  );
 
   if (
     pathname === "/pair" ||
@@ -169,13 +153,8 @@ function RootRouteBranch() {
     return <Outlet />;
   }
 
-  // Handle links before onboarding redirects lose them.
-  if (hostedPromptLinkLanding !== null) {
-    return hostedPromptLinkLanding;
-  }
-
   const isWelcome = pathname === "/welcome";
-  if (authGateState.status !== "authenticated" && authGateState.status !== "hosted-static") {
+  if (authGateState.status !== "authenticated" && authGateState.status !== "local-disabled") {
     return <Outlet />;
   }
 
@@ -196,11 +175,8 @@ function RootRouteBranch() {
       {/* SciOn mounts none of the hosts below: what opens each of them is switched off. */}
       {researchWorkbench.remoteConnections ? (
         <>
-          <RelayClientInstallDialog />
-          <ConnectOnboardingDialog />
           <ThreadHandoffDialogHost />
           <AddProjectToMachineDialogHost />
-          <UseInAnotherAppDialogHost />
         </>
       ) : null}
       {researchWorkbench.sourceControl ? (
@@ -234,7 +210,7 @@ function RootRouteBranch() {
         <FirstRunGate
           // SciOn opens on the workbench: T3's setup page imports code projects and offers its phone app.
           enabled={researchWorkbench.upstreamServices && primaryEnvironmentAuthenticated}
-          hostedStatic={authGateState.status === "hosted-static"}
+          hostedStatic={authGateState.status === "local-disabled"}
         >
           {appHosts}
           {primaryEnvironmentAuthenticated ? (

@@ -6,6 +6,8 @@ const CLI_RUNTIME_EXTERNAL_PREFIXES = [
   // Playwright reads package.json and browsers.json beside its runtime modules.
   "playwright-core",
   "pdfjs-dist",
+  // PDF.js loads the canvas binding and its platform binary at runtime.
+  "@napi-rs/canvas",
   "node-pty",
   "ffi-rs",
   "@yuuang/",
@@ -15,7 +17,6 @@ const CLI_RUNTIME_EXTERNAL_PREFIXES = [
   "koffi",
   "@koromix/",
   "@napi-rs/keyring",
-  "@clerk/electron-passkeys",
   "node-gyp-build",
   "node-addon-api",
   "bufferutil",

@@ -1,6 +1,4 @@
-import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { formatDateTimeTimestamp } from "../../timestampFormat";
-import { type DesktopBridge, type DesktopWslState, type EnvironmentId } from "@t3tools/contracts";
+import { type DesktopBridge, type DesktopWslState } from "@t3tools/contracts";
 
 type WslEnableBridge = Pick<DesktopBridge, "setWslBackendEnabled" | "setWslDistro" | "setWslOnly">;
 
@@ -26,26 +24,4 @@ export async function applyWslEnableSelection(input: {
     await bridge.setWslDistro(nextDistro);
   }
   return await bridge.setWslBackendEnabled(true);
-}
-
-export function formatAccessTimestamp(value: string, timestampFormat: TimestampFormat): string {
-  return formatDateTimeTimestamp(value, timestampFormat) || value;
-}
-
-export function resolveAccessEnvironmentId(input: {
-  readonly primaryEnvironmentId: EnvironmentId | null;
-  readonly environments: ReadonlyArray<{
-    readonly environmentId: EnvironmentId;
-    readonly connected: boolean;
-  }>;
-  readonly selected: EnvironmentId | null;
-}): EnvironmentId | null {
-  const isListed = (environmentId: EnvironmentId | null) =>
-    input.environments.some((environment) => environment.environmentId === environmentId);
-  if (isListed(input.selected)) return input.selected;
-  if (isListed(input.primaryEnvironmentId)) return input.primaryEnvironmentId;
-  return (
-    (input.environments.find((environment) => environment.connected) ?? input.environments[0])
-      ?.environmentId ?? null
-  );
 }
