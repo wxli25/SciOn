@@ -343,19 +343,14 @@ it.effect(
         const expected = shell.threads.find((thread) => thread.id === candidate.id)!;
         assert.deepEqual(candidate.pendingBackgroundTasks, expected.pendingBackgroundTasks);
         const settings = {
-          pullRequest: null,
           nowMs: DateTime.toEpochMillis(now),
           autoSettleAfterDays: 7,
-          autoSettleOnMerge: false,
         };
         assert.deepEqual(
           resolveAutoSettlementAt({ ...settings, thread: candidate }),
           resolveAutoSettlementAt({
             ...settings,
-            thread: {
-              ...expected,
-              latestResumingMessageAt: candidate.latestResumingMessageAt,
-            },
+            thread: expected,
           }),
         );
       }
@@ -370,55 +365,56 @@ it.effect(
     }).pipe(Effect.provide(layerSql)),
 );
 
-it.effect("sql: the resuming message time counts MCP sends and ignores agent notifications", () =>
-  Effect.gen(function* () {
-    const store = yield* ProjectionStore.ProjectionStoreV2;
-    const threadId = yield* createThread("agent-woken");
-    yield* createRun(threadId);
-    const message = (
-      id: string,
-      createdBy: "user" | "agent",
-      creationSource: "web" | "mcp" | "provider",
-      at: DateTime.Utc,
-    ) =>
-      store.apply({
-        id: EventId.make(`event:settlement:${id}`),
-        type: "message.updated",
-        threadId,
-        occurredAt: at,
-        payload: {
-          createdBy,
-          creationSource,
-          id: MessageId.make(`message:settlement:${id}`),
+it.effect(
+  "sql: activity counts notifications and the sidebar distinguishes user-authored messages",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const threadId = yield* createThread("agent-woken");
+      yield* createRun(threadId);
+      const message = (
+        id: string,
+        createdBy: "user" | "agent",
+        creationSource: "web" | "mcp" | "provider",
+        at: DateTime.Utc,
+      ) =>
+        store.apply({
+          id: EventId.make(`event:settlement:${id}`),
+          type: "message.updated",
           threadId,
-          runId: null,
-          nodeId: null,
-          role: "user",
-          text: id,
-          attachments: [],
-          streaming: false,
-          createdAt: at,
-          updatedAt: at,
-        },
-      });
-    const written = DateTime.subtract(now, { hours: 2 });
-    const sent = DateTime.subtract(now, { hours: 1 });
-    yield* message("written", "user", "web", written);
-    yield* message("sent", "agent", "mcp", sent);
-    yield* message("notification", "agent", "provider", now);
+          occurredAt: at,
+          payload: {
+            createdBy,
+            creationSource,
+            id: MessageId.make(`message:settlement:${id}`),
+            threadId,
+            runId: null,
+            nodeId: null,
+            role: "user",
+            text: id,
+            attachments: [],
+            streaming: false,
+            createdAt: at,
+            updatedAt: at,
+          },
+        });
+      const written = DateTime.subtract(now, { hours: 2 });
+      const sent = DateTime.subtract(now, { hours: 1 });
+      yield* message("written", "user", "web", written);
+      yield* message("sent", "agent", "mcp", sent);
+      yield* message("notification", "agent", "provider", now);
 
-    const [candidate] = yield* store.getSettlementCandidates(threadId);
-    assert.isDefined(candidate);
-    assert.equal(DateTime.formatIso(candidate.latestUserMessageAt!), DateTime.formatIso(now));
-    assert.equal(DateTime.formatIso(candidate.latestResumingMessageAt!), DateTime.formatIso(sent));
-    const shellThread = (yield* store.getShellSnapshot()).threads.find(
-      (thread) => thread.id === threadId,
-    );
-    assert.equal(
-      DateTime.formatIso(shellThread!.latestUserAuthoredMessageAt!),
-      DateTime.formatIso(written),
-    );
-  }).pipe(Effect.provide(layerSql)),
+      const [candidate] = yield* store.getSettlementCandidates(threadId);
+      assert.isDefined(candidate);
+      assert.equal(DateTime.formatIso(candidate.latestUserMessageAt!), DateTime.formatIso(now));
+      const shellThread = (yield* store.getShellSnapshot()).threads.find(
+        (thread) => thread.id === threadId,
+      );
+      assert.equal(
+        DateTime.formatIso(shellThread!.latestUserAuthoredMessageAt!),
+        DateTime.formatIso(written),
+      );
+    }).pipe(Effect.provide(layerSql)),
 );
 
 const pullRequestLink = (number: number) => ({

@@ -54,8 +54,6 @@ export const LIGHT_SETTINGS_LEFT_OUT = {
     "compact-idle-threads",
     "provider-health-check-interval",
     // Conversations: pull requests, worktrees, snoozing and how titles are written.
-    "auto-settle-merged-threads",
-    "keep-threads-with-pull-requests",
     "new-threads",
     "snooze-options",
     "snooze-limited-threads",
