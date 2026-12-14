@@ -2,20 +2,16 @@ import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
 import { researchWorkbench } from "~/researchWorkbench";
-import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import {
   sourceControlClients,
   type SourceControlDefinition,
 } from "@t3tools/client-runtime/source-control-clients";
-import { DEFAULT_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import * as Schema from "effect/Schema";
 import { decodeMsg, msg, useMessages } from "gt-react";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
-import type { MessageResolver } from "../../i18n/messages";
-import { commandLabel } from "./KeybindingsSettings.logic";
 import { isSettingLeftOut } from "./lightSettings";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
@@ -28,7 +24,6 @@ export type SettingsPath =
   | "/settings/appearance"
   | "/settings/chat"
   | "/settings/diffs"
-  | "/settings/keybindings"
   | "/settings/providers"
   | "/settings/threads"
   | "/settings/browser"
@@ -105,7 +100,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
   "/settings/diffs": msg("Diffs & pull requests"),
-  "/settings/keybindings": msg("Keybindings"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
@@ -146,7 +140,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/appearance",
       "/settings/chat",
       "/settings/diffs",
-      "/settings/keybindings",
       "/settings/voice",
     ],
   },
@@ -216,28 +209,6 @@ const SETTINGS_NAV_GROUPS = listedNavGroups(ALL_SETTINGS_NAV_GROUPS);
 export function settingsNavGroups() {
   return SETTINGS_NAV_GROUPS;
 }
-
-export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
-  return `keybinding-${command}` as const;
-}
-
-const untranslated = ((message) => message) as MessageResolver;
-
-const KEYBINDING_SEARCH_ITEMS = STATIC_KEYBINDING_COMMANDS.toSorted((left, right) =>
-  commandLabel(left).localeCompare(commandLabel(right)),
-).map((command) => {
-  const defaultKeys = DEFAULT_KEYBINDINGS.filter((binding) => binding.command === command).map(
-    (binding) => binding.key,
-  );
-  return {
-    id: keybindingSearchAnchorId(command),
-    title: commandLabel(command, untranslated),
-    to: "/settings/keybindings" as const,
-    searchTerms: [command, ...defaultKeys],
-    secondary: true,
-    ...(defaultKeys.length === 0 ? { targetId: "keybindings" } : {}),
-  };
-});
 
 export function sourceControlHostSettingsSearchId(kind: string) {
   return `source-control-host-${kind}` as const;
@@ -1040,13 +1011,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("Third-party notices")],
   },
   {
-    id: "keybindings",
-    title: msg("Keybindings"),
-    to: "/settings/keybindings",
-    searchTerms: [msg("keyboard shortcuts hotkeys commands bindings json")],
-  },
-  ...KEYBINDING_SEARCH_ITEMS,
-  {
     id: "providers",
     title: msg("Providers"),
     to: "/settings/providers",
@@ -1460,7 +1424,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/appearance": null,
   "/settings/chat": null,
   "/settings/diffs": null,
-  "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/threads": null,
   "/settings/browser": null,

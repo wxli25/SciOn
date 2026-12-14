@@ -91,7 +91,7 @@ export const LIGHT_SETTINGS_LEFT_OUT = {
     "background",
   ],
   /** Settings pages hidden while their features remain available internally. */
-  pages: ["/settings/scheduled-tasks", "/settings/keybindings"],
+  pages: ["/settings/scheduled-tasks"],
 } as const;
 
 const leftOut: ReadonlySet<string> = new Set([

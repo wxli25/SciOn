@@ -1,10 +1,12 @@
+import { WS_METHODS } from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Schedule from "effect/Schedule";
 
 import { T3_HOME } from "../e2e.config.ts";
-import { runPromise, test, WEB } from "./t3.ts";
+import { rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 // A saved rule that binds Enter to the command palette only while the right panel is closed.
 const panelConditionedEnter = Effect.gen(function* () {
@@ -35,12 +37,26 @@ test(
       const project = await t3.project("demo");
       const thread = await t3.thread({ project, title: "Panel work", messages: ["Start"] });
 
-      // The settings list shows the rule once the server has loaded the saved file.
-      await t3.open("/settings/keybindings");
-      await screen
-        .getByRole("button", "Edit shortcut for Command Palette: Toggle: Enter")
-        .waitFor();
-
+      // Wait until the saved rule is active before testing its panel condition.
+      await runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const client = yield* rpcClient(T3_HOME, app.baseUrl!);
+            yield* client[WS_METHODS.serverGetConfig]({}).pipe(
+              Effect.repeat({
+                until: (config) =>
+                  config.keybindings.some(
+                    (binding) =>
+                      binding.command === "commandPalette.toggle" &&
+                      binding.shortcut.key === "enter",
+                  ),
+                schedule: Schedule.spaced("100 millis"),
+              }),
+              Effect.timeout("15 seconds"),
+            );
+          }),
+        ),
+      );
       await t3.open(thread);
       await screen.getByRole("button", "Toggle right panel").tap();
       await screen.getByRole("button", { name: "Toggle right panel", pressed: true }).waitFor();

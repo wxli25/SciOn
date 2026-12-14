@@ -17,7 +17,6 @@ import { retainThreadOverlaysForThread } from "./components/chat/threadOverlayRe
 import { resolveWindowTitleThreadStatus } from "./components/Sidebar.logic";
 import { startBackgroundThreadAnnouncements } from "./components/BackgroundThreadAnnouncer";
 import { startHostFreezeToasts } from "./components/HostFreezeToastCoordinator";
-import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
 import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrationToast";
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
@@ -300,7 +299,6 @@ export function startAppServices(): AppRouter {
   startThreadVisitedMigration(appAtomRegistry);
 
   // The page that edits keybindings is left out, so a notice about them would lead nowhere.
-  if (researchWorkbench.fullSettings) startKeybindingsUpdateToasts();
   startSlowRpcRequestToasts();
   startHostFreezeToasts();
   startLegacyThreadMigrationToast();

@@ -38,7 +38,6 @@ it("finds no row on a page it leaves out", () => {
       "/settings/connections",
       "/settings/access",
       "/settings/scheduled-tasks",
-      "/settings/keybindings",
     ]),
   );
   for (const item of unlisted) {
@@ -78,7 +77,6 @@ it("opens no page the sidebar leaves out, except a subject's settings", () => {
     "/settings/connections",
     "/settings/access",
     "/settings/scheduled-tasks",
-    "/settings/keybindings",
   ])
     expect(isSettingsPageOpen(path), path).toBe(false);
   // Pages reached from a link on another page.
