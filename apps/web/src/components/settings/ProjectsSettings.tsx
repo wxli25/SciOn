@@ -4,7 +4,6 @@ import { T, useGT } from "gt-react";
 import { LayersIcon } from "lucide-react";
 
 import { Button } from "../ui/button";
-import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
@@ -70,9 +69,8 @@ export function ProjectsSettings() {
         unavailable
       ) : (
         <SettingsPageContainer className="gap-6">
-          <ProjectActionsSettings />
           <SettingsScopeNotice inline target="project">
-            {gt("Choose a subject to manage its name, icon, checkouts and actions.")}
+            {gt("Choose a subject to manage its name, icon and checkouts.")}
           </SettingsScopeNotice>
         </SettingsPageContainer>
       )}

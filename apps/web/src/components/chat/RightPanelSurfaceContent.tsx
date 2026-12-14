@@ -69,7 +69,6 @@ export function RightPanelSurfaceContent(props: {
   readonly visible: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly keybindings: ResolvedKeybindingsConfig;
-  readonly configuredPreviewUrls: ReadonlyArray<string>;
   readonly workspaceMutationId: string | null;
   /** What the diff is read under, as the Changes totals are; see `useWorkspaceRevision`. */
   readonly workspaceRevision: string | null;
@@ -110,7 +109,6 @@ export function RightPanelSurfaceContent(props: {
             mode="embedded"
             threadRef={threadRef}
             tabId={surface.resourceId}
-            configuredUrls={props.configuredPreviewUrls}
             visible={visible}
             onSendAnnotation={props.onSendAnnotation}
           />

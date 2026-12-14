@@ -3,7 +3,6 @@ import {
   isPullRequestWatchTask,
   turnItemUpdateCanEndBackgroundWork,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { resolveProjectScripts, settleProjectScript } from "@t3tools/shared/projectScripts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import {
@@ -20,10 +19,8 @@ import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FiberSet from "effect/FiberSet";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
@@ -31,7 +28,6 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as GitManager from "../git/GitManager.ts";
-import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -45,7 +41,6 @@ import {
 } from "../sourceControl/threadPullRequests.ts";
 import { makeNoPullRequestRechecks } from "./noPullRequestRechecks.ts";
 import * as Orchestrator from "./Orchestrator.ts";
-import * as PendingSettleScripts from "./PendingSettleScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
 
@@ -56,7 +51,6 @@ export interface SettlementPullRequest {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
-const SETTLE_SCRIPT_SLOT_TIMEOUT = "5 minutes";
 
 function toMillis(value: DateTime.Utc | null | undefined): number | null {
   return value == null ? null : DateTime.toEpochMillis(value);
@@ -352,9 +346,6 @@ export const make = Effect.gen(function* () {
     quietOpenReadAt.clear();
   });
   const terminals = yield* TerminalManager.TerminalManager;
-  const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
-  // Repeated thread.settled retains settledAt; run the action only once per settlement.
-  const settleActionRunAt = new Map<ThreadId, number>();
   const noPullRequestRechecks = makeNoPullRequestRechecks();
 
   const sweep = Effect.fn("ThreadSettlementServiceV2.sweep")(function* (
@@ -786,96 +777,11 @@ export const make = Effect.gen(function* () {
       return sweepThread(threadId).pipe(FiberSet.run(threadSweeps), Effect.asVoid);
     });
 
-  // Settle scripts run one at a time: a script may clean up across the repository, and a burst of
-  // settlements (a restart sweep, a bulk settle) would otherwise start one shell per thread at once.
-  const settleScriptRuns = yield* FiberSet.make<void>();
-  const settleScriptSlot = yield* Semaphore.make(1);
-  const pendingSettleScripts = yield* PendingSettleScripts.PendingSettleScripts;
-
-  // Skip settle scripts in shared checkouts where other threads may still work.
-  const runSettleScript = Effect.fn("ThreadSettlementServiceV2.runSettleScript")(
-    function* (threadId: ThreadId) {
-      // Read the thread once the slot is held: it may have re-engaged, moved or gone while queued.
-      const queued = yield* projections.getThread(threadId);
-      if (queued.deletedAt !== null || queued.settledOverride !== "settled") return;
-      const worktreePath = queued.worktreePath;
-      if (worktreePath === null) return;
-      if (!(yield* fileSystem.exists(worktreePath))) {
-        // A settle script that tears something down would otherwise be skipped with no trace.
-        const project = Option.getOrUndefined(yield* projectStore.getShell(queued.projectId));
-        if (
-          project !== undefined &&
-          settleProjectScript(resolveProjectScripts(yield* settingsService.getSettings, project))
-        ) {
-          yield* Effect.logWarning(
-            "settle script skipped: the thread's worktree no longer exists",
-            { threadId, worktreePath },
-          );
-        }
-        return;
-      }
-      // Recheck after worktree I/O; only live, settled threads may run scripts.
-      const thread = yield* projections.getThread(threadId);
-      if (thread.deletedAt !== null || thread.settledOverride !== "settled") return;
-      if (thread.worktreePath !== worktreePath) return;
-      const settledAtMs = toMillis(thread.settledAt);
-      if (settledAtMs === null || settleActionRunAt.get(threadId) === settledAtMs) return;
-      // The parent's worktree belongs to the parent; shared-worktree children
-      // (subagents, forks, side chats) skip duplicate cleanup there.
-      if (thread.lineage.parentThreadId !== null) {
-        const parent = yield* projections.getThread(thread.lineage.parentThreadId).pipe(
-          Effect.catchTags({
-            ProjectionStoreThreadNotFoundError: () => Effect.succeed(null),
-          }),
-        );
-        if (parent?.worktreePath === worktreePath) return;
-      }
-      const run = yield* projectScripts.runForThread({
-        threadId,
-        projectId: thread.projectId,
-        worktreePath,
-        trigger: "settle",
-        observeCompletion: {},
-      });
-      settleActionRunAt.set(threadId, settledAtMs);
-      if (run.status === "started" && run.completion) {
-        // Interrupting the completion closes the script's terminal, so only the wait is bounded:
-        // a script that never finishes keeps running but stops holding back later settlements.
-        const completion = yield* run.completion.pipe(Effect.forkDetach);
-        const finished = yield* Fiber.await(completion).pipe(
-          Effect.timeoutOption(SETTLE_SCRIPT_SLOT_TIMEOUT),
-        );
-        if (Option.isNone(finished)) {
-          yield* Effect.logWarning("settle script still running; starting the next one", {
-            threadId,
-            worktreePath,
-            terminalId: run.terminalId,
-          });
-        }
-      }
-    },
-    (effect, threadId) =>
-      effect.pipe(
-        settleScriptSlot.withPermits(1),
-        pendingSettleScripts.track(threadId),
-        Effect.catchCauseIf(
-          (cause) => !Cause.hasInterruptsOnly(cause),
-          (cause) =>
-            Effect.logWarning("running a settle script failed", {
-              threadId,
-              cause: Cause.pretty(cause),
-            }),
-        ),
-      ),
-  );
-
   const cleanUpSettledThread = Effect.fn("ThreadSettlementServiceV2.cleanUpSettledThread")(
     function* (threadId: ThreadId) {
       const settled = yield* projections.getThread(threadId);
       if (settled.deletedAt !== null || settled.settledOverride !== "settled") return;
       yield* terminals.closeOnSettle({ threadId });
-      if (settled.worktreePath === null) return;
-      yield* runSettleScript(threadId).pipe(FiberSet.run(settleScriptRuns));
     },
     (effect, threadId) =>
       effect.pipe(

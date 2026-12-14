@@ -23,7 +23,6 @@ import {
 } from "@t3tools/shared/keybindings";
 import { isElectron } from "./env";
 import { isEditableFocused } from "./lib/editableFocus";
-import { projectScriptIdFromCommand } from "./projectScripts";
 import { getKeyboardLayoutMap } from "./keyboardLayout";
 
 export type { ShortcutModifierStateLike } from "@t3tools/shared/keybindings";
@@ -220,23 +219,6 @@ export function resolveShortcutCommand(
     return binding.command;
   }
   return null;
-}
-
-export function resolveChatShortcutCommand(
-  event: ShortcutEventLike,
-  primaryKeybindings: ResolvedKeybindingsConfig,
-  activeKeybindings: ResolvedKeybindingsConfig,
-  options?: ShortcutMatchOptions,
-): KeybindingCommand | null {
-  const primaryCommand = resolveShortcutCommand(event, primaryKeybindings, options);
-  if (primaryCommand !== null && projectScriptIdFromCommand(primaryCommand) === null) {
-    return primaryCommand;
-  }
-
-  const activeCommand = resolveShortcutCommand(event, activeKeybindings, options);
-  return activeCommand !== null && projectScriptIdFromCommand(activeCommand) !== null
-    ? activeCommand
-    : null;
 }
 
 function formatShortcutKeyLabel(key: string): string {

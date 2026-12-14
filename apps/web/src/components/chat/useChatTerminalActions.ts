@@ -15,11 +15,9 @@ import {
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
   type EnvironmentId,
-  type ProjectScript,
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
-import { projectScriptTerminalInput } from "@t3tools/shared/projectScripts";
 import { type SetStateAction } from "react";
 import {
   isAtomCommandInterrupted,
@@ -31,13 +29,9 @@ import {
   type RightPanelSurface,
   useRightPanelStore,
 } from "../../rightPanelStore";
-import { openUrlInPreview } from "../../browser/openFileInPreview";
-import { isPreviewAvailableFor } from "../../browser/previewRuntime";
-import { resolveDiscoveredServerUrl } from "../../browser/browserTargetResolver";
-import { stackedThreadToast, toastManager } from "../ui/toast";
 import { cycleThreadTerminal } from "../../lib/cycleThreadTerminal";
 import { confirmTerminalClose } from "../../lib/terminalCloseConfirm";
-import { findReusableProjectScriptTerminal } from "../../lib/projectScriptTerminal";
+import { findIdleDrawerTerminal } from "../../lib/idleDrawerTerminal";
 import { closingTerminalIds } from "../terminal/closingTerminals";
 import { type TerminalContextSelection } from "../../lib/terminalContext";
 import {
@@ -46,15 +40,8 @@ import {
   focusTerminal,
 } from "../../lib/terminalFocus";
 import { useTerminalUiStateStore } from "../../terminalUiStateStore";
-import {
-  LAST_INVOKED_SCRIPT_BY_PROJECT_KEY,
-  LastInvokedScriptByProjectSchema,
-  makeThreadErrorSetter,
-} from "../ChatView.logic";
-import { useLocalStorage } from "~/hooks/useLocalStorage";
-import { previewEnvironment } from "../../state/preview";
+import { makeThreadErrorSetter } from "../ChatView.logic";
 import { readEnvironmentScope } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
 const SCRIPT_TERMINAL_COLS = 120;
 const SCRIPT_TERMINAL_ROWS = 30;
@@ -85,7 +72,7 @@ interface ChatTerminalActionsInput {
 }
 
 /**
- * The thread's terminals: the drawer's and the right panel's, and project scripts and chat
+ * The drawer, right panel and chat
  * code blocks, which run in a reused or new drawer terminal.
  */
 export function useChatTerminalActions(input: ChatTerminalActionsInput) {
@@ -107,15 +94,9 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     setTerminalUiLaunchContext,
     setThreadError,
   } = input;
-  const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
 
   const hasTerminalWriteAccess = () =>
     readEnvironmentScope(environmentId, AuthTerminalOperateScope);
-  const [lastInvokedScriptByProjectId, setLastInvokedScriptByProjectId] = useLocalStorage(
-    LAST_INVOKED_SCRIPT_BY_PROJECT_KEY,
-    {},
-    LastInvokedScriptByProjectSchema,
-  );
   const storeSetTerminalOpen = useTerminalUiStateStore((s) => s.setTerminalOpen);
   const storeEnsureTerminal = useTerminalUiStateStore((state) => state.ensureTerminal);
   const storeSplitTerminal = useTerminalUiStateStore((s) => s.splitTerminal);
@@ -205,34 +186,13 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     storeCloseTerminal(activeThreadRef, terminalId);
     focusActiveDrawerTerminal(activeThreadRef);
   };
-  const runProjectScript = async (
-    script: ProjectScript,
-    options?: {
-      cwd?: string;
-      env?: Record<string, string>;
-      worktreePath?: string | null;
-      preferNewTerminal?: boolean;
-      rememberAsLastInvoked?: boolean;
-      shellHistory?: "preserve" | "suppress";
-    },
-  ) => {
+  const runShellCommand = async (command: string) => {
     if (!hasTerminalWriteAccess() || !activeThreadId || !activeProject || !activeThread) return;
-    if (options?.rememberAsLastInvoked !== false) {
-      setLastInvokedScriptByProjectId((current) => {
-        if (current[activeProject.id] === script.id) return current;
-        return { ...current, [activeProject.id]: script.id };
-      });
-    }
-    const targetCwd = options?.cwd ?? gitCwd ?? activeProject.workspaceRoot;
+    const targetCwd = gitCwd ?? activeProject.workspaceRoot;
     const reusableTerminalId =
-      script.stopOnSettle ||
-      options?.preferNewTerminal ||
-      !canReuseTerminal ||
-      !readEnvironmentScope(environmentId, AuthTerminalReadScope)
+      !canReuseTerminal || !readEnvironmentScope(environmentId, AuthTerminalReadScope)
         ? null
-        : findReusableProjectScriptTerminal({
-            // Server sessions cover drawer terminals this client has not opened yet, such as a
-            // worktree setup shell; the helper drops the panel-owned ones.
+        : findIdleDrawerTerminal({
             drawerTerminalIds: [
               ...new Set([...terminalUiState.terminalIds, ...activeServerOrderedTerminalIds]),
             ],
@@ -241,7 +201,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
             runningTerminalIds,
             closingTerminalIds: activeThreadRef ? closingTerminalIds(activeThreadRef) : [],
           });
-    const targetWorktreePath = options?.worktreePath ?? activeThread.worktreePath ?? null;
+    const targetWorktreePath = activeThread.worktreePath ?? null;
 
     setTerminalUiLaunchContext({
       threadId: activeThreadId,
@@ -263,8 +223,6 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
         ? { size: { cols: SCRIPT_TERMINAL_COLS, rows: SCRIPT_TERMINAL_ROWS } }
         : { terminalId: reusableTerminalId }),
       location: { cwd: targetCwd, worktreePath: targetWorktreePath },
-      stopOnSettle: script.stopOnSettle ?? false,
-      ...(options?.env ? { extraEnv: options.env } : {}),
     });
     if (!launched) return;
     const targetTerminalId = launched.terminalId;
@@ -276,18 +234,13 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
         setThreadError(
           activeThreadId,
           thrownErrorMessage(error, m) ??
-            m(msg('Failed to run script "{name}".', { name: script.name })),
+            m(msg('Failed to run script "{name}".', { name: m(msg("Chat code block")) })),
         );
       }
       return;
     }
 
-    const writeResult = await terminalActions.writeToTerminal(
-      targetTerminalId,
-      options?.shellHistory === "preserve"
-        ? `${script.command}\r`
-        : projectScriptTerminalInput(script.command),
-    );
+    const writeResult = await terminalActions.writeToTerminal(targetTerminalId, command + "\r");
     if (!writeResult) return;
     if (writeResult._tag === "Failure") {
       if (!isAtomCommandInterrupted(writeResult)) {
@@ -295,46 +248,11 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
         setThreadError(
           activeThreadId,
           thrownErrorMessage(error, m) ??
-            m(msg('Failed to run script "{name}".', { name: script.name })),
+            m(msg('Failed to run script "{name}".', { name: m(msg("Chat code block")) })),
         );
       }
       return;
     }
-    if (
-      script.autoOpenPreview &&
-      script.previewUrl &&
-      isPreviewAvailableFor(activeThreadRef.environmentId)
-    ) {
-      const previewResult = await openUrlInPreview({
-        threadRef: activeThreadRef,
-        url: resolveDiscoveredServerUrl(activeThreadRef.environmentId, script.previewUrl),
-        openPreview,
-      });
-      if (previewResult._tag === "Failure" && !isAtomCommandInterrupted(previewResult)) {
-        const error = squashAtomCommandFailure(previewResult);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: m(msg("Could not open preview")),
-            description: thrownErrorMessage(error, m) ?? m(msg("An unexpected error occurred.")),
-          }),
-        );
-      }
-    }
-  };
-  const runProjectScriptStable = useStableCallback(runProjectScript);
-
-  const runShellCommand = (command: string) => {
-    void runProjectScript(
-      {
-        id: "chat-code-block",
-        name: m(msg("Chat code block")),
-        command,
-        icon: "play",
-        runOnWorktreeCreate: false,
-      },
-      { rememberAsLastInvoked: false, shellHistory: "preserve" },
-    );
   };
   const runShellCommandStable = useStableCallback(runShellCommand);
   const addTerminalSurface = () => {
@@ -469,10 +387,8 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     addTerminalSurfaceStable,
     closePanelTerminalStable,
     createNewTerminalStable,
-    lastInvokedScriptByProjectId,
     requestClosePanelTerminalStable,
     requestCloseTerminalStable,
-    runProjectScriptStable,
     runShellCommandStable,
     setTerminalOpenStable,
     splitPanelTerminalStable,

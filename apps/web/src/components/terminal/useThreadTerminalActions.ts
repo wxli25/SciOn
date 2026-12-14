@@ -5,7 +5,7 @@ import {
 } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
-import { projectScriptCwd, projectScriptRuntimeEnv } from "@t3tools/shared/projectScripts";
+import { workspaceCwd, terminalRuntimeEnv } from "~/lib/terminalWorkspace";
 import { nextTerminalId } from "@t3tools/shared/terminalLabels";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -75,7 +75,7 @@ export function useThreadTerminalActions(threadRef: ScopedThreadRef | null) {
   const defaultLaunchLocation = (): TerminalLaunchLocation | null =>
     project
       ? {
-          cwd: projectScriptCwd({
+          cwd: workspaceCwd({
             project: { cwd: project.workspaceRoot },
             worktreePath: threadWorktreePath,
           }),
@@ -104,7 +104,7 @@ export function useThreadTerminalActions(threadRef: ScopedThreadRef | null) {
         terminalId,
         cwd: location.cwd,
         ...(location.worktreePath !== null ? { worktreePath: location.worktreePath } : {}),
-        env: projectScriptRuntimeEnv({
+        env: terminalRuntimeEnv({
           project: { cwd: project.workspaceRoot },
           worktreePath: location.worktreePath,
           ...(input.extraEnv ? { extraEnv: input.extraEnv } : {}),

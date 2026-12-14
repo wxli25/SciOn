@@ -3,12 +3,12 @@
  * are excluded even when drawer state lists them: reusing one renders a single PTY in both
  * surfaces, and closing the drawer copy kills the panel shell.
  */
-export function findReusableProjectScriptTerminal(input: {
+export function findIdleDrawerTerminal(input: {
   readonly drawerTerminalIds: ReadonlyArray<string>;
   readonly activeTerminalId: string;
   readonly panelTerminalIds: ReadonlySet<string>;
   readonly runningTerminalIds: ReadonlyArray<string>;
-  /** A pending close would end the script's shell once the reopen runs. */
+  /** A pending close would end the shell once the reopen runs. */
   readonly closingTerminalIds: ReadonlyArray<string>;
 }): string | null {
   const idleDrawerTerminalIds = input.drawerTerminalIds.filter(

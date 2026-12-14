@@ -47,11 +47,9 @@ import * as TestClock from "effect/testing/TestClock";
 import { expect, vi } from "vite-plus/test";
 
 import * as ServerConfig from "../config.ts";
-import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as TerminalManager from "./Manager.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import { makePrepareTerminalLaunch } from "../workspace/restoreMissingWorktree.ts";
@@ -1709,101 +1707,6 @@ it.layer(
     }),
   );
 
-  it.effect.each([
-    ["zsh", "\r\x1b[0m\x1b[27m\x1b[24m\x1b[J% \x1b[K", "\x1b[?1h\x1b=\x1b[?2004h"],
-    ["bash", "\x1b[?2004h", "$ "],
-    ["bash with a colored prompt", "\x1b[?2004h\x1b[0", "m$ "],
-    ["bash with a window title", "\x1b[?2004h\x1b]0;~", "\x07$ "],
-  ] as const)(
-    "closes a successful %s setup shell whose prompt redraw ends in a separate write",
-    ([, firstWrite, lastWrite]) =>
-      Effect.gen(function* () {
-        // An idle check that starts before the last write sees it arrive during the check.
-        let duringCheck: Effect.Effect<void> = Effect.void;
-        const { manager, ptyAdapter, baseDir } = yield* createManager(5, {
-          shellResolver: () => "/bin/zsh",
-          subprocessPollIntervalMs: 60_000,
-          subprocessInspector: () =>
-            Effect.suspend(() => duringCheck).pipe(
-              Effect.as({ hasRunningSubprocess: false, childCommand: null, processIds: [] }),
-            ),
-        }).pipe(Effect.provide(layerWithHostPlatform("linux")));
-        const written = yield* Deferred.make<void>();
-        const redrawSeen = yield* Deferred.make<void>();
-        const unsubscribe = yield* manager.subscribe((event) =>
-          event.type === "output" && event.data === lastWrite
-            ? Deferred.succeed(redrawSeen, undefined).pipe(Effect.asVoid)
-            : Effect.void,
-        );
-        yield* Effect.addFinalizer(() => Effect.sync(unsubscribe));
-        const runner = yield* ProjectSetupScriptRunner.make.pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              Layer.succeed(
-                TerminalManager.TerminalManager,
-                TerminalManager.TerminalManager.of({
-                  ...manager,
-                  write: (input) =>
-                    manager
-                      .write(input)
-                      .pipe(Effect.tap(() => Deferred.succeed(written, undefined))),
-                }),
-              ),
-              Layer.mock(ProjectService.ProjectService)({}),
-              Layer.mock(ProjectionStore.ProjectionStoreV2)({
-                getThreadShell: () => Effect.succeed(null),
-              }),
-              ServerSettings.layerTest(),
-            ),
-          ),
-        );
-        const result = yield* runner.runForThread({
-          threadId: "thread-1",
-          worktreePath: baseDir,
-          project: {
-            id: ProjectId.make("project-setup"),
-            workspaceRoot: baseDir,
-            scripts: [
-              {
-                id: "setup",
-                name: "Setup",
-                command: "echo setup-ready",
-                icon: "play",
-                runOnWorktreeCreate: true,
-              },
-            ],
-          },
-          observeCompletion: {},
-        });
-        if (result.status !== "started" || !result.completion) {
-          return yield* Effect.die("setup did not start an observed run");
-        }
-        const shell = ptyAdapter.processes[0]!;
-        shell.onKill = () => shell.emitExit({ exitCode: 0, signal: 0 });
-        shell.emitData(`${firstWrite}${lastWrite}`);
-        yield* Deferred.await(written);
-        const sentinel = String(shell.writes[0]).match(/__T3_SETUP_DONE___[a-f0-9]+:/)?.[0];
-        let redrawEnded = false;
-        const endRedraw = Effect.suspend(() => {
-          if (redrawEnded) return Effect.void;
-          redrawEnded = true;
-          shell.emitData(lastWrite);
-          return Deferred.await(redrawSeen);
-        });
-        duringCheck = endRedraw;
-        shell.emitData(`\x1b[?2004l\r\n\r\n${sentinel}0\r\n`);
-        shell.emitData(firstWrite);
-        const done = yield* result.completion.pipe(Effect.forkChild({ startImmediately: true }));
-        yield* TestClock.adjust("500 millis");
-        yield* endRedraw;
-        // Closing flushes history, which waits out its debounce; this stays inside the 1 s prompt wait.
-        yield* TestClock.adjust("250 millis");
-
-        expect(yield* Fiber.join(done)).toMatchObject({ exitCode: 0 });
-        expect(shell.killed).toBe(true);
-      }).pipe(Effect.provide(TestClock.layer())),
-  );
-
   it.effect("caps incrementally appended history without losing partial or empty lines", () =>
     Effect.gen(function* () {
       const { manager, ptyAdapter } = yield* createManager(3);
@@ -2797,61 +2700,6 @@ it.layer(
     }),
   );
 
-  it.effect(
-    "writes completion syntax for the fallback shell instead of the configured fish shell",
-    () =>
-      Effect.gen(function* () {
-        const env = { SHELL: "/missing/fish" };
-        const { manager, ptyAdapter, baseDir } = yield* createManager(5, { env }).pipe(
-          Effect.provide(layerWithHostPlatform("linux")),
-        );
-        ptyAdapter.spawnFailures.push(new Error("spawn fish ENOENT"));
-        const written = yield* Deferred.make<void>();
-        const terminals = TerminalManager.TerminalManager.of({
-          ...manager,
-          write: (input) =>
-            manager.write(input).pipe(Effect.tap(() => Deferred.succeed(written, undefined))),
-        });
-        const runner = yield* ProjectSetupScriptRunner.make.pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              Layer.succeed(TerminalManager.TerminalManager, terminals),
-              Layer.mock(ProjectService.ProjectService)({}),
-              Layer.mock(ProjectionStore.ProjectionStoreV2)({
-                getThreadShell: () => Effect.succeed(null),
-              }),
-              ServerSettings.layerTest(),
-              Layer.succeed(HostProcess.Platform, "linux"),
-              Layer.succeed(HostProcess.Environment, env),
-            ),
-          ),
-        );
-        yield* runner.runForThread({
-          threadId: "thread-setup-fallback",
-          worktreePath: baseDir,
-          project: {
-            id: ProjectId.make("project-setup-fallback"),
-            workspaceRoot: baseDir,
-            scripts: [
-              {
-                id: "setup",
-                name: "Setup",
-                command: "echo setup-ready",
-                icon: "play",
-                runOnWorktreeCreate: true,
-              },
-            ],
-          },
-          observeCompletion: {},
-        });
-        const process = ptyAdapter.processes[0]!;
-        process.emitData("\x1b[?2004h");
-        yield* Deferred.await(written);
-        const command = process.writes[0]!;
-        expect(command).toContain('"$?"');
-      }),
-  );
-
   it.effect.each([
     { platform: "win32", shell: String.raw`C:\Program Files\Git\bin\bash.exe` },
     { platform: "linux", shell: "/opt/custom shell/bin/bash" },
@@ -3027,62 +2875,6 @@ it.layer(
       ]);
       expect(ptyAdapter.spawnInputs[1]?.args).toEqual(POWERSHELL_ARGS);
       expect(ptyAdapter.spawnInputs[2]?.args).toEqual(POWERSHELL_ARGS);
-    }),
-  );
-
-  it.effect("closes an idle cmd fallback before rejecting its completion wrapper", () =>
-    Effect.gen(function* () {
-      const { manager, ptyAdapter, baseDir } = yield* createManager(5, {
-        env: { SystemRoot: "C:\\Windows" },
-        subprocessInspector: () =>
-          Effect.succeed({
-            hasRunningSubprocess: false,
-            childCommand: null,
-            processIds: [],
-          }),
-      }).pipe(Effect.provide(layerWithHostPlatform("win32")));
-      ptyAdapter.spawnFailures.push(
-        new Error("spawn pwsh ENOENT"),
-        new Error("spawn WindowsPowerShell ENOENT"),
-        new Error("spawn powershell ENOENT"),
-      );
-      const runner = yield* ProjectSetupScriptRunner.make.pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            Layer.succeed(TerminalManager.TerminalManager, manager),
-            Layer.mock(ProjectService.ProjectService)({}),
-            Layer.mock(ProjectionStore.ProjectionStoreV2)({
-              getThreadShell: () => Effect.succeed(null),
-            }),
-            ServerSettings.layerTest(),
-          ),
-        ),
-      );
-      const error = yield* runner
-        .runForThread({
-          threadId: "thread-cmd-fallback",
-          worktreePath: baseDir,
-          project: {
-            id: ProjectId.make("project-cmd-fallback"),
-            workspaceRoot: baseDir,
-            scripts: [
-              {
-                id: "setup",
-                name: "Setup",
-                command: "echo setup-ready",
-                icon: "play",
-                runOnWorktreeCreate: true,
-              },
-            ],
-          },
-          observeCompletion: {},
-        })
-        .pipe(Effect.flip);
-
-      expect(error._tag).toBe("ProjectSetupScriptUnsupportedShellError");
-      expect(ptyAdapter.spawnInputs.at(-1)?.shell).toBe("C:\\Windows\\System32\\cmd.exe");
-      expect(ptyAdapter.processes[0]?.writes).toEqual([]);
-      expect(ptyAdapter.processes[0]?.killed).toBe(true);
     }),
   );
 

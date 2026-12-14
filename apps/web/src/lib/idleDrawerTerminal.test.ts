@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { findReusableProjectScriptTerminal } from "./projectScriptTerminal";
+import { findIdleDrawerTerminal } from "./idleDrawerTerminal";
 
-describe("findReusableProjectScriptTerminal", () => {
+describe("findIdleDrawerTerminal", () => {
   it.each([
     {
       name: "never reuses a right-panel terminal, even when stale in drawer state",
@@ -47,7 +47,7 @@ describe("findReusableProjectScriptTerminal", () => {
     },
   ])("$name", ({ panelTerminalIds, closingTerminalIds = [], expected, ...input }) => {
     expect(
-      findReusableProjectScriptTerminal({
+      findIdleDrawerTerminal({
         ...input,
         panelTerminalIds: new Set(panelTerminalIds),
         closingTerminalIds,

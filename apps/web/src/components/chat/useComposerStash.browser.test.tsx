@@ -232,7 +232,6 @@ function SideChatPane(props: { input: StashInput }) {
     embedded: true,
     composerElement,
     keybindings: [],
-    scriptKeybindings: [],
     getShortcutContext: () => ({
       terminalFocus: false,
       terminalOpen: false,
@@ -247,7 +246,6 @@ function SideChatPane(props: { input: StashInput }) {
     branchToolbarRef: { current: null },
     closeThreadFind: () => {},
     commands: {},
-    fallback: () => undefined,
   });
   return (
     <BackgroundThreadContext value>

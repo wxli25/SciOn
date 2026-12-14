@@ -396,7 +396,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
     searchTerms: [
       msg(
-        "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
+        "customize show hide panel card environment editor branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
       ),
     ],
   },
@@ -1245,13 +1245,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("pull request pr guided review guide preferences taste prompt custom")],
     environmentOnly: true,
     scope: "project-defaults",
-  },
-  {
-    id: "project-actions",
-    title: msg("Actions"),
-    to: "/settings/projects",
-    scope: "project-defaults",
-    searchTerms: [msg("commands scripts setup run dev server checkout worktree t3.json import")],
   },
   {
     id: "project-repositories",

@@ -154,7 +154,6 @@ function ChatBeside({
   useChatShortcuts({
     enabled: true,
     keybindings: [],
-    scriptKeybindings: [],
     getShortcutContext: () => ({
       terminalFocus: false,
       terminalOpen: false,
@@ -176,7 +175,6 @@ function ChatBeside({
     branchToolbarRef: { current: null },
     closeThreadFind: () => {},
     commands: {},
-    fallback: () => undefined,
   });
   return <div data-chat-column-maximized-away={maximizedAway ? "true" : "false"} />;
 }

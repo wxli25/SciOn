@@ -949,7 +949,7 @@ it.effect("a client launches with the fallback for an exhausted default", () =>
 it.effect("creating a project through MCP refuses a model default instead of dropping it", () =>
   Effect.gen(function* () {
     const harness = clientLaunchHarness({ runtimeModeCeiling: "full-access", launched: [] });
-    const named: Array<{ readonly scripts?: readonly unknown[] }> = [];
+    const named: Array<{ readonly name: string }> = [];
     const dependencies = Layer.merge(
       harness.dependencies,
       Layer.mergeAll(
@@ -999,14 +999,11 @@ it.effect("creating a project through MCP refuses a model default instead of dro
       defaultModelSelection: null,
     });
 
-    // An empty scripts list is an override (no scripts), not a request for the defaults.
-    for (const empty of [{ scripts: [] }, { trackedFolders: [] }]) {
-      const created = yield* toolkit
-        .handle("t3_project_create", { title: "client-target", ...empty })
-        .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
-      expect(created.at(-1)?.result).toMatchObject({ id: harness.projectId });
-    }
-    expect(named.slice(-2).map((input) => input.scripts)).toEqual([[], undefined]);
+    const created = yield* toolkit
+      .handle("t3_project_create", { title: "client-target", trackedFolders: [] })
+      .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+    expect(created.at(-1)?.result).toMatchObject({ id: harness.projectId });
+    expect(named.at(-1)).toEqual({ name: "client-target" });
   }),
 );
 
@@ -1094,7 +1091,7 @@ it.effect("an agent cannot delete the built-in scratch project, even with force"
   }),
 );
 
-it.effect("reading a project shows the default model and actions saved in Settings", () =>
+it.effect("reading a project shows its model without exposing historical scripts", () =>
   Effect.gen(function* () {
     const overrideModel = {
       instanceId: ProviderInstanceId.make("claudeAgent"),
@@ -1145,7 +1142,7 @@ it.effect("reading a project shows the default model and actions saved in Settin
 
     expect(read.at(-1)?.result).toMatchObject({
       defaultModelSelection: overrideModel,
-      scripts: overrideScripts,
+      scripts: [],
     });
   }),
 );

@@ -203,10 +203,6 @@
       "types": "./src/String.ts",
       "import": "./src/String.ts"
     },
-    "./projectScripts": {
-      "types": "./src/projectScripts.ts",
-      "import": "./src/projectScripts.ts"
-    },
     "./projectSettings": {
       "types": "./src/projectSettings.ts",
       "import": "./src/projectSettings.ts"
@@ -662,10 +658,6 @@
     "./terminalLabelsCopy": {
       "types": "./src/terminalLabelsCopy.ts",
       "import": "./src/terminalLabelsCopy.ts"
-    },
-    "./projectScriptsCopy": {
-      "types": "./src/projectScriptsCopy.ts",
-      "import": "./src/projectScriptsCopy.ts"
     },
     "./orchestrationTimingCopy": {
       "types": "./src/orchestrationTimingCopy.ts",

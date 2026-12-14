@@ -8,7 +8,6 @@ import { researchWorkbench } from "../../researchWorkbench";
 export const THREAD_DETAILS_ITEMS = [
   { id: "environment", label: msg("Environment and worktree"), defaultVisible: false },
   { id: "openIn", label: msg("Open in editor"), defaultVisible: false },
-  { id: "scripts", label: msg("Subject scripts"), defaultVisible: false },
   { id: "branch", label: msg("Branch and pull request"), defaultVisible: false },
   { id: "gitActions", label: msg("Git actions"), defaultVisible: false },
   {
@@ -43,15 +42,13 @@ export type ThreadDetailsVisibility = Readonly<Record<ThreadDetailsItemId, boole
 
 type ThreadDetailsItem = (typeof THREAD_DETAILS_ITEMS)[number];
 
-/** An item for a code repository, a project's scripts or another machine follows the switch of that feature. */
+/** Hide repository and remote controls when their features are disabled. */
 function isThreadDetailsItemOffered(id: ThreadDetailsItemId): boolean {
   switch (id) {
     case "branch":
     case "gitActions":
     case "changes":
       return researchWorkbench.sourceControl;
-    case "scripts":
-      return researchWorkbench.terminalLauncher;
     case "environment":
       return researchWorkbench.sourceControl || researchWorkbench.remoteConnections;
     default:
@@ -106,7 +103,6 @@ export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibi
 export const THREAD_DETAILS_BLOCKS = [
   { id: "environment", group: "workspace", label: msg("Environment and worktree") },
   { id: "openIn", group: "workspace", label: msg("Open in editor") },
-  { id: "scripts", group: "workspace", label: msg("Subject scripts") },
   { id: "branch", group: "versionControl", label: msg("Branch and pull request") },
   { id: "git", group: "versionControl", label: msg("Git actions") },
   { id: "repositories", group: "versionControl", label: msg("Repositories") },

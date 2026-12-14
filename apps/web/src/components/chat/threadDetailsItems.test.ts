@@ -42,7 +42,7 @@ describe("thread details items", () => {
     });
     expect(visibility).toMatchObject({
       environment: false,
-      scripts: false,
+
       branch: false,
       gitActions: false,
       changes: false,
@@ -74,7 +74,14 @@ describe("thread details items", () => {
   it("orders blocks from the saved list, keeping unknown ids out and missing ones near their default neighbor", () => {
     expect(
       resolveThreadDetailsOrder({
-        threadDetailsOrder: ["relationships", "retired", "environment", "branch", "relationships"],
+        threadDetailsOrder: [
+          "relationships",
+          "retired",
+          "scripts",
+          "environment",
+          "branch",
+          "relationships",
+        ],
       }),
     ).toEqual([
       "relationships",
@@ -84,7 +91,6 @@ describe("thread details items", () => {
       "machineLoad",
       "environment",
       "openIn",
-      "scripts",
       "branch",
       "git",
       "repositories",

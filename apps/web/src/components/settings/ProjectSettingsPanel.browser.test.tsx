@@ -122,10 +122,6 @@ vi.mock(import("./ProjectDefaultsSettings"), async (original) => ({
   ...(await original()),
   ProjectDefaultsSettings: (() => null) as never,
 }));
-vi.mock(import("./ProjectActionsSettings"), async (original) => ({
-  ...(await original()),
-  ProjectActionsSettings: (() => <div data-testid="project-actions" />) as never,
-}));
 
 vi.mock(import("../files/projectFilesQueryState"), async (original) => ({
   ...(await original()),
@@ -667,11 +663,13 @@ describe("project settings scope", () => {
     await expect.element(remoteOption()).toBeVisible();
   });
 
-  it("shows the machine-wide Actions while no project is selected", async () => {
+  it("explains how to choose a subject when none is selected", async () => {
     setup();
     await using _screen = await mountSettings({});
 
-    await expect.element(page.getByTestId("project-actions")).toBeInTheDocument();
+    await expect
+      .element(page.getByText("Choose a subject to manage its name, icon and checkouts."))
+      .toBeInTheDocument();
   });
 
   it("lists only the selected environment's projects and keeps it when one is opened", async () => {

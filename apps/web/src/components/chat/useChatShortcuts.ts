@@ -1,7 +1,7 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts";
 import { useEffect, useEffectEvent } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
-import { resolveChatShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
+import { resolveShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
 import { isTerminalCloseConfirmPending } from "../../lib/terminalCloseConfirm";
 import {
   preventRepeatedTerminalCloseShortcut,
@@ -79,7 +79,6 @@ interface ChatShortcutsInput {
   readonly embedded?: boolean;
   readonly composerElement?: HTMLElement | null;
   readonly keybindings: ResolvedKeybindingsConfig;
-  readonly scriptKeybindings: ResolvedKeybindingsConfig;
   readonly getShortcutContext: (target: EventTarget | null) => ShortcutMatchContext & {
     readonly modelPickerOpen: boolean;
   };
@@ -90,7 +89,6 @@ interface ChatShortcutsInput {
   readonly closeThreadFind: () => void;
   readonly commands: ChatShortcutCommands;
   /** Handles commands not in `commands`, such as project scripts. */
-  readonly fallback: (command: KeybindingCommand) => ChatShortcutHandler | undefined;
 }
 
 /**
@@ -133,7 +131,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       return;
     }
 
-    const command = resolveChatShortcutCommand(event, keybindings, input.scriptKeybindings, {
+    const command = resolveShortcutCommand(event, keybindings, {
       context: shortcutContext,
     });
     if (!command || (inSideChatPane && !SIDE_CHAT_PANE_COMMANDS.has(command))) return;
@@ -145,8 +143,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     if (isBlockedByOpenLayer && document.querySelector(OPEN_LAYER) !== null) return;
     const run =
       input.commands[command] ??
-      composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command] ??
-      input.fallback(command);
+      composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command];
     if (!run) return;
     if (!inSideChatPane) popupOwner = null;
     const handled = run({ event, terminalFocusOwner });
@@ -180,7 +177,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
   const handleSideChatShortcut = useEffectEvent((event: KeyboardEvent, pane: HTMLElement) => {
     if (event.defaultPrevented || isCommandPaletteOpen()) return;
     if (sideChatOwnerFor(event.target) !== pane) return;
-    const command = resolveChatShortcutCommand(event, input.keybindings, input.scriptKeybindings, {
+    const command = resolveShortcutCommand(event, input.keybindings, {
       context: input.getShortcutContext(event.target),
     });
     let run: ChatShortcutHandler | undefined;

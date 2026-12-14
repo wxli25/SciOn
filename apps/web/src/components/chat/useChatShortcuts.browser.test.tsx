@@ -66,8 +66,6 @@ function Chat(props: {
   toggles?: string[];
   stops?: string[];
   findCloses?: string[];
-  scriptKeybindings?: ResolvedKeybindingsConfig;
-  scriptsRan?: string[];
 }) {
   useChatShortcuts({
     enabled: true,
@@ -76,7 +74,6 @@ function Chat(props: {
       ctrl("m", "modelPicker.toggle", true),
       ctrl("x", "thread.stop", true),
     ],
-    scriptKeybindings: props.scriptKeybindings ?? [],
     getShortcutContext: () => shortcutContext,
     threadFindActive: props.findCloses !== undefined,
     // The stand-in composer implements only the methods these shortcut tests invoke.
@@ -95,8 +92,6 @@ function Chat(props: {
       "chat.find": () => void props.finds?.push("main"),
       "thread.stop": () => void props.stops?.push("main"),
     },
-    fallback: (command) =>
-      props.scriptsRan ? () => void props.scriptsRan?.push(command) : undefined,
   });
   return props.launcher ? <Launcher {...props.launcher} /> : null;
 }
@@ -176,14 +171,12 @@ function UnavailableTerminalCommand({
     keybindings: compileResolvedKeybindingsConfig([
       { key: command === "terminal.previous" ? "cmd+shift+[" : "cmd+shift+]", command },
     ]),
-    scriptKeybindings: [],
     getShortcutContext: () => ({ ...shortcutContext, terminalFocus: owner !== null }),
     threadFindActive: false,
     composerRef: { current: null },
     branchToolbarRef: { current: null },
     closeThreadFind: () => {},
     commands: { [command]: () => false },
-    fallback: () => undefined,
   });
   return (
     <div data-terminal-owner={owner ?? undefined}>
@@ -246,7 +239,6 @@ function SideChat(props: {
     embedded: true,
     composerElement,
     keybindings: sideChatKeybindings,
-    scriptKeybindings: [],
     getShortcutContext: () => ({ ...shortcutContext, previewFocus: isPreviewFocused() }),
     threadFindActive: props.findCloses !== undefined,
     composerRef: {
@@ -260,7 +252,6 @@ function SideChat(props: {
       "thread.stop": () => void props.stops.push("stop"),
       "chat.find": () => void props.finds?.push("side"),
     },
-    fallback: () => undefined,
   });
   return (
     <>
@@ -429,7 +420,6 @@ function ChatWithSideChatPane(props: { ran: string[] }) {
       ctrl("j", "terminal.toggle"),
       ctrl("x", "thread.stop", true),
     ],
-    scriptKeybindings: [],
     getShortcutContext: () => shortcutContext,
     threadFindActive: false,
     composerRef: {
@@ -448,7 +438,6 @@ function ChatWithSideChatPane(props: { ran: string[] }) {
       "terminal.toggle": () => void props.ran.push("terminal"),
       "thread.stop": () => void props.ran.push("stop"),
     },
-    fallback: () => undefined,
   });
   return (
     <div data-side-chat-pane>
@@ -566,23 +555,19 @@ it("leaves keys alone while a fallback context menu is open", async () => {
   expect(composerKeys).toEqual(["a"]);
 });
 
-it("leaves project-script shortcuts alone inside a keybinding capture field", async () => {
-  const scriptsRan: string[] = [];
+it("leaves chat shortcuts alone inside a keybinding capture field", async () => {
+  const stops: string[] = [];
   const prevented: boolean[] = [];
   await using screen = await render(
     <>
-      <Chat
-        composerKeys={[]}
-        scriptKeybindings={[ctrl("y", "script.build.run", true)]}
-        scriptsRan={scriptsRan}
-      />
+      <Chat composerKeys={[]} stops={stops} />
       <input
         ref={focusOnMount}
         aria-label="Keybinding"
         data-keybinding-capture=""
         readOnly
         onKeyDown={(event) => {
-          if (event.key.toLowerCase() === "y") prevented.push(event.defaultPrevented);
+          if (event.key.toLowerCase() === "x") prevented.push(event.defaultPrevented);
         }}
       />
       <button type="button">Outside</button>
@@ -590,11 +575,11 @@ it("leaves project-script shortcuts alone inside a keybinding capture field", as
     options,
   );
 
-  await userEvent.keyboard("{Control>}{Shift>}Y{/Shift}{/Control}");
-  expect(scriptsRan).toEqual([]);
+  await userEvent.keyboard("{Control>}{Shift>}X{/Shift}{/Control}");
+  expect(stops).toEqual([]);
   expect(prevented).toEqual([false]);
 
   await userEvent.click(screen.getByRole("button", { name: "Outside" }));
-  await userEvent.keyboard("{Control>}{Shift>}Y{/Shift}{/Control}");
-  expect(scriptsRan).toEqual(["script.build.run"]);
+  await userEvent.keyboard("{Control>}{Shift>}X{/Shift}{/Control}");
+  expect(stops).toEqual(["main"]);
 });

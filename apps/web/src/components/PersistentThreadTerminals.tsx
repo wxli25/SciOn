@@ -6,7 +6,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { projectScriptCwd, projectScriptRuntimeEnv } from "@t3tools/shared/projectScripts";
+import { workspaceCwd, terminalRuntimeEnv } from "~/lib/terminalWorkspace";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useMessages } from "gt-react";
 import { memo, useEffect } from "react";
@@ -110,7 +110,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
     terminalLaunchLocationsById.set(session.target.terminalId, {
       cwd: launchContext?.cwd ?? summary.cwd,
       worktreePath: worktreePathForLaunch,
-      runtimeEnv: projectScriptRuntimeEnv({
+      runtimeEnv: terminalRuntimeEnv({
         project: { cwd: project.workspaceRoot },
         worktreePath: worktreePathForLaunch,
       }),
@@ -139,13 +139,13 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   const cwd =
     launchContext?.cwd ??
     (project
-      ? projectScriptCwd({
+      ? workspaceCwd({
           project: { cwd: project.workspaceRoot },
           worktreePath: effectiveWorktreePath,
         })
       : null);
   const runtimeEnv = project
-    ? projectScriptRuntimeEnv({
+    ? terminalRuntimeEnv({
         project: { cwd: project.workspaceRoot },
         worktreePath: effectiveWorktreePath,
       })
@@ -303,9 +303,9 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
   const cwd =
     launchContext?.cwd ??
     activeSummary?.cwd ??
-    (project ? projectScriptCwd({ project: { cwd: project.workspaceRoot }, worktreePath }) : null);
+    (project ? workspaceCwd({ project: { cwd: project.workspaceRoot }, worktreePath }) : null);
   const runtimeEnv = project
-    ? projectScriptRuntimeEnv({ project: { cwd: project.workspaceRoot }, worktreePath })
+    ? terminalRuntimeEnv({ project: { cwd: project.workspaceRoot }, worktreePath })
     : {};
   const terminalLabelsById = new Map<string, string>();
   const terminalLaunchLocationsById = new Map<string, TerminalLaunchLocationWithEnv>();
@@ -324,12 +324,12 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
       cwd:
         launchContext?.cwd ??
         summary?.cwd ??
-        projectScriptCwd({
+        workspaceCwd({
           project: { cwd: project.workspaceRoot },
           worktreePath: terminalWorktreePath,
         }),
       worktreePath: terminalWorktreePath,
-      runtimeEnv: projectScriptRuntimeEnv({
+      runtimeEnv: terminalRuntimeEnv({
         project: { cwd: project.workspaceRoot },
         worktreePath: terminalWorktreePath,
       }),
