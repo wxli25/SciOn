@@ -12,7 +12,6 @@ import { ChevronDownIcon } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { Collapsible, CollapsibleTrigger, CollapsiblePanel } from "../ui/collapsible";
 import { EnvironmentSubagentAvatar, SubagentElapsed, V2LifecycleRow } from "./V2LifecycleRow";
-import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
@@ -42,12 +41,11 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     );
   }
   if (item.type === "feedback_request") {
+    // Historical reports have no active approval or submission action.
     return (
-      <FeedbackRequestCard
-        environmentId={ctx.activeThreadEnvironmentId}
-        item={item}
-        visibility={visibility}
-      />
+      <p className="text-sm text-muted-foreground">
+        {item.title} · {item.preview.subject}
+      </p>
     );
   }
   if (item.type === "handoff_request") {

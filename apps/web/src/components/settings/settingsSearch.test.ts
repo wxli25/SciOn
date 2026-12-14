@@ -217,7 +217,6 @@ describe("searchSettings", () => {
       "auto-settle-merged-threads",
       "days-before-auto-settle",
       "linked-environments",
-      "agent-feedback",
     ]);
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
   });
@@ -268,12 +267,8 @@ describe("searchSettings", () => {
   it("leaves rows about T3's own services out of search", () => {
     const items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS;
     const upstream = items.filter((item) => item.upstreamOnly === true);
-    expect(upstream.map((item) => item.id)).toEqual([
-      "update-track",
-      "mobile-app",
-      "welcome-page",
-      "privacy-policy",
-    ]);
+    expect(upstream.map((item) => item.id)).toEqual(["update-track", "mobile-app", "welcome-page"]);
+    expect(items.some((item) => item.id === "privacy-policy")).toBe(false);
     for (const item of upstream) {
       expect(
         searchSettings(decodeMsg(item.title)).map((found) => found.id),
@@ -359,7 +354,8 @@ describe("settings search targets", () => {
     expect(isSettingsSearchScopeAvailable(fallback.scope, "environment")).toBe(true);
     expect(isSettingsSearchScopeAvailable(fallback.scope, "all")).toBe(true);
     expect(isSettingsSearchScopeAvailable(fallback.scope, "project")).toBe(false);
-    for (const id of ["response-streaming", "speech-project-dictionary", "project-actions"]) {
+    expect(getSettingsSearchTargetScope("project-actions")).toBeNull();
+    for (const id of ["response-streaming", "speech-project-dictionary"]) {
       expect(getSettingsSearchTargetScope(id)?.scope).toBe("project-defaults");
     }
     for (const scope of ["all", "environment", "project"] as const) {

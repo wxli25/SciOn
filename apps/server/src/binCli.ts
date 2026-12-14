@@ -13,7 +13,6 @@ import { authCommand } from "./cli/auth.ts";
 import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
 import { sharedServerCommandFlags } from "./cli/config.ts";
 import { projectCommand } from "./cli/project.ts";
-import { feedbackCommand } from "./cli/feedback.ts";
 import { threadCommand } from "./cli/thread.ts";
 import { runDefaultServerCommand, serveCommand, startCommand } from "./cli/server.ts";
 import { speechWorkerCommand } from "./cli/speechWorker.ts";
@@ -21,7 +20,7 @@ import { claudeHistoryCommand } from "./cli/claudeHistory.ts";
 
 const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
 
-export const makeCli = () =>
+const makeCli = () =>
   Command.make("t3", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription("Run the SciOn server in this terminal and open it in your browser."),
     Command.withHandler(runDefaultServerCommand),
@@ -40,7 +39,6 @@ export const makeCli = () =>
       authCommand,
       projectCommand,
       threadCommand,
-      feedbackCommand,
       claudeHistoryCommand,
       speechWorkerCommand,
     ]),
