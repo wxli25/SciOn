@@ -2,48 +2,18 @@ import { assert, describe, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import type * as Electron from "electron";
 import { beforeEach, vi } from "vite-plus/test";
 
-const {
-  activateWindowsForegroundMock,
-  appFocusMock,
-  browserWindowMock,
-  foregroundWindowMock,
-  getAllWindowsMock,
-  getFocusedWindowMock,
-  loadWindowsForegroundApiMock,
-  shellHostedForegroundMock,
-  startWindowsForegroundFocusThreadMock,
-  windowsForegroundFocusMock,
-  windowsForegroundPrepareMock,
-  windowsForegroundCloseMock,
-} = vi.hoisted(() => ({
-  activateWindowsForegroundMock: vi.fn(),
-  appFocusMock: vi.fn(),
-  browserWindowMock: vi.fn(function BrowserWindowMock() {}),
-  foregroundWindowMock: vi.fn<() => bigint>(),
-  getAllWindowsMock: vi.fn(),
-  getFocusedWindowMock: vi.fn(),
-  loadWindowsForegroundApiMock: vi.fn<() => Promise<{ getForegroundWindow: () => bigint }>>(),
-  shellHostedForegroundMock: vi.fn(),
-  startWindowsForegroundFocusThreadMock: vi.fn(),
-  windowsForegroundFocusMock: vi.fn(),
-  windowsForegroundPrepareMock: vi.fn(),
-  windowsForegroundCloseMock: vi.fn(),
-}));
-
-vi.mock("./WindowsForeground.ts", () => ({
-  activateWindowsForeground: activateWindowsForegroundMock,
-  isWindowsShellHostedForeground: shellHostedForegroundMock,
-  loadWindowsForegroundApi: loadWindowsForegroundApiMock,
-}));
-
-vi.mock("./WindowsForegroundFocusThread.ts", () => ({
-  startWindowsForegroundFocusThread: startWindowsForegroundFocusThreadMock,
-}));
+const { appFocusMock, browserWindowMock, getAllWindowsMock, getFocusedWindowMock } = vi.hoisted(
+  () => ({
+    appFocusMock: vi.fn(),
+    browserWindowMock: vi.fn(function BrowserWindowMock() {}),
+    getAllWindowsMock: vi.fn(),
+    getFocusedWindowMock: vi.fn(),
+  }),
+);
 
 vi.mock("electron", () => ({
   app: {
@@ -75,79 +45,36 @@ function makeWindowsRevealWindow() {
   return {
     id: 41,
     isDestroyed: vi.fn(() => false),
-    isFocused: vi.fn(() => false),
     isMinimized: vi.fn(() => false),
     isVisible: vi.fn(() => true),
     show: vi.fn(),
-    moveTop: vi.fn(),
     focus: vi.fn(),
-    getTitle: vi.fn(() => "SciOn (Dev)"),
-    getBounds: vi.fn(() => ({ x: 100, y: 50, width: 1_200, height: 800 })),
-    getContentBounds: vi.fn(() => ({ x: 108, y: 50, width: 1_184, height: 792 })),
-    getNativeWindowHandle: vi.fn(() => Buffer.from([41, 0, 0, 0])),
     restore: vi.fn(),
   };
 }
 
 describe("ElectronWindow", () => {
   beforeEach(() => {
-    activateWindowsForegroundMock.mockReset().mockResolvedValue(undefined);
     appFocusMock.mockReset();
     browserWindowMock.mockReset();
-    foregroundWindowMock.mockReset().mockReturnValue(0n);
     getAllWindowsMock.mockReset();
     getFocusedWindowMock.mockReset();
-    loadWindowsForegroundApiMock
-      .mockReset()
-      .mockImplementation(() => Promise.resolve({ getForegroundWindow: foregroundWindowMock }));
-    shellHostedForegroundMock.mockReset().mockResolvedValue(false);
-    startWindowsForegroundFocusThreadMock.mockReset().mockReturnValue({
-      prepare: windowsForegroundPrepareMock,
-      focus: windowsForegroundFocusMock,
-      close: windowsForegroundCloseMock,
-    });
-    windowsForegroundFocusMock.mockReset().mockResolvedValue(false);
-    windowsForegroundPrepareMock.mockReset().mockResolvedValue(false);
-    windowsForegroundCloseMock.mockReset();
   });
 
-  it.effect("cancels native focus when destroyed during the foreground query", () =>
+  it.effect("restores and focuses the local window on Windows, ignoring closed windows", () =>
     Effect.gen(function* () {
       const window = makeWindowsRevealWindow();
-      activateWindowsForegroundMock.mockRejectedValueOnce(
-        new Error("Windows initially refused foreground activation"),
-      );
-      const queryStarted = Promise.withResolvers<void>();
-      const foreground = Promise.withResolvers<{ getForegroundWindow: () => bigint }>();
-      loadWindowsForegroundApiMock.mockImplementation(() => {
-        queryStarted.resolve();
-        return foreground.promise;
-      });
-      const electronWindow = yield* ElectronWindow.ElectronWindow;
-      yield* electronWindow.prepareReveal(window as unknown as Electron.BrowserWindow);
-      assert.deepEqual(windowsForegroundPrepareMock.mock.calls[0]?.[0], {
-        windowId: 41,
-        processId: process.pid,
-        title: "SciOn (Dev)",
-        bounds: { x: 200, y: 100, width: 2_400, height: 1_600 },
-        contentBounds: { x: 216, y: 100, width: 2_368, height: 1_584 },
-      });
-      window.getTitle.mockClear();
-
-      const revealFiber = yield* electronWindow
-        .reveal(window as unknown as Electron.BrowserWindow)
-        .pipe(Effect.forkChild({ startImmediately: true }));
-      yield* Effect.promise(() => queryStarted.promise);
+      const service = yield* ElectronWindow.ElectronWindow;
+      window.isMinimized.mockReturnValue(true);
+      window.isVisible.mockReturnValue(false);
+      yield* service.reveal(window as unknown as Electron.BrowserWindow);
       window.isDestroyed.mockReturnValue(true);
-      foreground.resolve({ getForegroundWindow: foregroundWindowMock });
-      yield* Fiber.join(revealFiber);
-
-      assert.lengthOf(windowsForegroundFocusMock.mock.calls, 0);
-      assert.lengthOf(window.getNativeWindowHandle.mock.calls, 1);
-      assert.lengthOf(window.getTitle.mock.calls, 0);
+      yield* service.reveal(window as unknown as Electron.BrowserWindow);
+      assert.equal(window.restore.mock.calls.length, 1);
+      assert.equal(window.show.mock.calls.length, 1);
+      assert.equal(window.focus.mock.calls.length, 1);
     }).pipe(Effect.provide(layerTestFor("win32"))),
   );
-
   it.effect("reports which windows were created with a title bar overlay", () =>
     Effect.gen(function* () {
       const framed = { isDestroyed: () => false };

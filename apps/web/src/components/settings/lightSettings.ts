@@ -90,11 +90,8 @@ export const LIGHT_SETTINGS_LEFT_OUT = {
     "updates",
     "background",
   ],
-  /**
-   * T3's trial features, its scheduled runs and its vault of keys; the editor of keyboard
-   * shortcuts, and the capture of other windows, which waits for the trial to say whether it stays.
-   */
-  pages: ["/settings/scheduled-tasks", "/settings/keybindings", "/settings/snap-shot"],
+  /** Settings pages hidden while their features remain available internally. */
+  pages: ["/settings/scheduled-tasks", "/settings/keybindings"],
 } as const;
 
 const leftOut: ReadonlySet<string> = new Set([
