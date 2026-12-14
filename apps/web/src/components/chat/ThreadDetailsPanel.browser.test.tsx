@@ -291,14 +291,15 @@ function Panel({
   );
 }
 
-it("offers no git controls in a No project thread, but shows its linked pull request", async () => {
+it("keeps a legacy No project thread free of pull request and Git controls", async () => {
   using fixture = setup({
     workspaceRoot: SCRATCH_ROOT,
     folder: `${SCRATCH_ROOT}/thread`,
     pullRequests: [linkedPullRequest],
   });
   await using _screen = await render(<Panel fixture={fixture} />);
-  await expect.element(page.getByText("#27513")).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "Thread details" })).toBeVisible();
+  await expect.element(page.getByText("#27513")).not.toBeInTheDocument();
   await expect
     .element(page.getByRole("button", { name: "Initialize Git" }))
     .not.toBeInTheDocument();
@@ -321,16 +322,18 @@ it("offers only machines where no worktree can come from and several machines ex
   await expect.element(page.getByText("New worktree")).not.toBeInTheDocument();
 });
 
-it("shows a linked pull request in a folder that is not a git repository", async () => {
+it("opens details for a plain folder without restoring a retired pull request row", async () => {
   using fixture = setup({
     workspaceRoot: "/work/plain",
     folder: "/work/plain",
     pullRequests: [linkedPullRequest],
   });
   await using _screen = await render(<Panel fixture={fixture} />);
-  await expect.element(page.getByRole("region", { name: "Workspace" })).toBeVisible();
-  await expect.element(page.getByText("#27513")).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Initialize Git" })).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "Thread details" })).toBeVisible();
+  await expect.element(page.getByText("#27513")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Initialize Git" }))
+    .not.toBeInTheDocument();
 });
 
 it("offers no Initialize Git before the server config says where No project lives", async () => {

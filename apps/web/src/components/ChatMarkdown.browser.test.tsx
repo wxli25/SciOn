@@ -1356,19 +1356,26 @@ describe("ChatMarkdown file chip tooltips", () => {
   });
 });
 
-describe("ChatMarkdown editor deep links", () => {
+describe("ChatMarkdown link destinations", () => {
   const hrefs = (container: HTMLElement) =>
     [...container.querySelectorAll("a")].map((link) => link.getAttribute("href"));
 
-  it("keeps local editor file links", async () => {
+  it("keeps a historical pull request URL as an ordinary web link", async () => {
+    setup();
+    const url = "https://github.com/example/project/pull/42";
+    await using screen = await renderText("[review](" + url + ")");
+    expect(hrefs(screen.container)).toEqual([url]);
+    expect(screen.container.querySelector("a")?.textContent).toContain("review");
+  });
+
+  it("preserves editor link text without exposing launch URLs", async () => {
     setup();
     await using screen = await renderText(
       "[file.md line 3](cursor://file/Users/me/repo/file.md:3) and [same](vscode://file/Users/me/repo/file.md:3:7)",
     );
-    expect(hrefs(screen.container)).toEqual([
-      "cursor://file/Users/me/repo/file.md:3",
-      "vscode://file/Users/me/repo/file.md:3:7",
-    ]);
+    expect(hrefs(screen.container)).toEqual([null, null]);
+    expect(screen.container.textContent).toContain("file.md line 3");
+    expect(screen.container.textContent).toContain("same");
   });
 
   it("still drops other editor links and unknown schemes", async () => {

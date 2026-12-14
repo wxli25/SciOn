@@ -78,7 +78,6 @@ import { msg, T, useGT, useMessages, Var } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
 
-import { useRightPanelStore } from "../../rightPanelStore";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { useUiStateStore } from "../../uiStateStore";
 import { useThreadSelectionStore } from "../../threadSelectionStore";
@@ -670,7 +669,6 @@ type SidebarThreadRowProps = {
   // subagent: drafts and PR clicks care about which composer is on screen.
   isRouteThread: boolean;
   // Read at click time; a prop would re-render every row on entering or leaving a thread route.
-  readOpensPullRequestsInRightPanel: () => boolean;
   jumpLabel: string | null;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
@@ -787,7 +785,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onUnsettle,
     onUnsnooze,
     onUnpin,
-    readOpensPullRequestsInRightPanel,
     renamingTitle,
     thread,
     variant,
@@ -1115,11 +1112,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const handlePrClick = (event: ReactMouseEvent<HTMLElement>, targetUrl?: string) => {
     const url = targetUrl ?? pr?.url ?? currentLinkedPr?.url;
     if (!url) return;
-    const showInRightPanel = targetUrl !== undefined || readOpensPullRequestsInRightPanel();
-    const openedInRightPanel = openPrLink(event, url, showInRightPanel ? threadRef : undefined);
-    if (openedInRightPanel && showInRightPanel && !props.isRouteThread) {
-      onThreadActivate(threadRef);
-    }
+    openPrLink(event, url, threadRef);
   };
 
   const rowSurfaceClassName = cn(
@@ -1247,10 +1240,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     thread.projectId,
     supportsMultiplePullRequests ? thread.pullRequests : undefined,
   );
-  const openLinkedItems = () => {
-    useRightPanelStore.getState().open(threadRef, "pull-requests");
-    if (!props.isRouteThread) onThreadActivate(threadRef);
-  };
   const prBadge =
     prBadgeShape?.kind === "stack" || pr || currentLinkedPr ? (
       <ThreadPullRequestBadgeControl
@@ -1262,7 +1251,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         number={pr?.number ?? currentLinkedPr?.number}
         url={pr?.url ?? currentLinkedPr?.url}
         status={prStatus}
-        onOpenList={openLinkedItems}
         onOpenPullRequest={handlePrClick}
         side="right"
       />

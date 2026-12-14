@@ -193,9 +193,7 @@ export function DesktopWebLinkCoordinator() {
     // link delivered at launch would miss its project and fall through to the browser. Hold
     // those links until discovery settles; an ordinary link never waits for it.
     const hold =
-      openPullRequestsInApp &&
-      (sourceControlClients.parseChangeRequestUrl(url) !== null ||
-        sourceControlClients.parseCommitUrl(url) !== null)
+      openPullRequestsInApp && sourceControlClients.parseCommitUrl(url) !== null
         ? projectsSettled()
         : Promise.resolve();
     void hold.then(() => {

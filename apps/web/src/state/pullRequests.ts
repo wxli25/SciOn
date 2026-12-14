@@ -9,9 +9,7 @@ import {
   createLinkedPullRequestSummaryAtomFamily,
   newestPullRequestSummary,
   createPullRequestEnvironmentAtoms,
-  createPullRequestStackAtomFamily,
   pullRequestPendingEditsFor,
-  pullRequestHostAnswer,
   type PullRequestPendingEdit,
 } from "@t3tools/client-runtime/state/pull-requests";
 
@@ -26,7 +24,6 @@ import {
   type PullRequestFilesViewedResult,
   type PullRequestListInput,
   type PullRequestFilterOptionsInput,
-  type PullRequestListStatsInput,
   type PullRequestDetail,
   type PullRequestListEntry,
   type PullRequestRef,
@@ -50,7 +47,6 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
   mergePullRequestLists,
-  type EnvironmentPullRequestStat,
   type MergedPullRequestList,
 } from "../components/pullRequest/pullRequestList.logic";
 import {
@@ -58,7 +54,6 @@ import {
   writePullRequestDetailSnapshot,
 } from "../components/pullRequest/pullRequestDetail.logic";
 import { pullRequestChecksState } from "../components/pullRequest/pullRequestPresentation";
-import { useGuideRunStore } from "../components/pullRequest/guide/guideRunStore";
 import { formatEnvironmentQueryError } from "./query";
 import { environmentProjects } from "./projects";
 import { environmentThreadShells } from "./threads";
@@ -87,7 +82,7 @@ export function newestDisplayedPullRequestSummary(
   );
 }
 
-export function pullRequestListEntryToSummary(entry: PullRequestListEntry): PullRequestSummary {
+function pullRequestListEntryToSummary(entry: PullRequestListEntry): PullRequestSummary {
   return {
     provider: entry.provider,
     projectId: entry.projectId,
@@ -117,7 +112,7 @@ function projectRepositoryIdentity(
     ?.repositoryIdentity;
 }
 
-export function pullRequestObservationReference(
+function pullRequestObservationReference(
   reference: PullRequestRef,
   identity: RepositoryIdentity | null | undefined,
 ): PullRequestRef {
@@ -461,20 +456,6 @@ function filesViewedAnswerKey({ environmentId, input }: EnvironmentQueryTarget<P
   ]);
 }
 
-export function subscribePullRequestFilesViewedAnswers(
-  target: EnvironmentQueryTarget<PullRequestRef>,
-  onAnswer: (answer: PullRequestFilesViewedResult) => void,
-) {
-  const key = filesViewedAnswerKey(target);
-  let listeners = filesViewedAnswerListeners.get(key);
-  if (listeners === undefined) filesViewedAnswerListeners.set(key, (listeners = new Set()));
-  listeners.add(onAnswer);
-  return () => {
-    listeners.delete(onAnswer);
-    if (listeners.size === 0) filesViewedAnswerListeners.delete(key);
-  };
-}
-
 // Answers are stamped on arrival: older servers leave no other ordering for same-dated reads.
 export const pullRequestEnvironment = createPullRequestEnvironmentAtoms(connectionAtomRuntime, {
   acceptedEdit: ({ environmentId, input }, edit, registry) =>
@@ -539,20 +520,6 @@ export const pullRequestEnvironment = createPullRequestEnvironmentAtoms(connecti
           }),
       );
     }),
-  // Covers runs started elsewhere (another client, an agent) as well as this client's own.
-  reviewGuide: ({ environmentId, input }, guide) =>
-    Effect.map(Clock.currentTimeMillis, (since) => {
-      if (guide.run?._tag !== "Running") return;
-      useGuideRunStore.getState().watch({
-        environmentId,
-        reference: input,
-        title: null,
-        previousGuideAt: guide.guide?.generatedAt ?? null,
-        previousFailedAt: null,
-        since,
-        answeredRunning: true,
-      });
-    }),
 });
 
 export const linkedPullRequestDetailAtom = createLinkedPullRequestSummaryAtomFamily(
@@ -616,18 +583,6 @@ const savedPullRequestSummaryAtom = Atom.family((key: string) =>
     Atom.setIdleTTL(5 * 60_000),
   ),
 );
-
-export function observedPullRequestTitle(
-  registry: AtomRegistry.AtomRegistry,
-  environmentId: EnvironmentId,
-  reference: PullRequestRef,
-): string | null {
-  return (
-    registry.get(
-      pullRequestObservationsAtom(checkoutObservationKey(registry, environmentId, reference)),
-    ).metadata?.summary.title ?? null
-  );
-}
 
 function restoreSharedPullRequestDetail(
   environmentId: EnvironmentId,
@@ -705,7 +660,7 @@ const sharedPullRequestSummaries = Atom.family((key: string) => {
 });
 
 /** Reconciles list, detail, checks and linked-summary answers with the thread's saved link. */
-export function sharedPullRequestSummaryAtom(
+function sharedPullRequestSummaryAtom(
   environmentId: EnvironmentId | null,
   reference: PullRequestRef | null,
   restoreDetail = false,
@@ -728,7 +683,7 @@ export function useSharedPullRequestSummary(
 }
 type LinkedPullRequestIdentity = Pick<ThreadPullRequestLink, "host" | "repository" | "number">;
 
-export function linkedThreadPullRequestReference(
+function linkedThreadPullRequestReference(
   projects: ReadonlyArray<EnvironmentProject>,
   environmentId: EnvironmentId,
   threadProjectId: ProjectId | null,
@@ -812,11 +767,6 @@ export function useSharedThreadPullRequestBadge(
       : threadPullRequestBadges(JSON.stringify([environmentId, projectId, links])),
   );
 }
-
-export const pullRequestStackAtom = createPullRequestStackAtomFamily(
-  connectionAtomRuntime,
-  pullRequestEnvironment.refreshes,
-);
 
 export interface EnvironmentQueryTarget<Input> {
   readonly environmentId: EnvironmentId;
@@ -934,47 +884,16 @@ function createMergedEnvironmentQuery<Input, A>(
   };
 }
 
-const usePullRequestHostListsQuery = createMergedEnvironmentQuery(
-  "web-pull-requests:host-list",
-  (target: EnvironmentQueryTarget<PullRequestListInput>) =>
-    pullRequestHostAnswer(pullRequestEnvironment.list(target)),
-  observeFailedPullRequestList,
-);
-
 const usePullRequestListsQuery = createMergedEnvironmentQuery(
   "web-pull-requests:list",
   pullRequestEnvironment.list,
   observeFailedPullRequestList,
 );
 
-const usePullRequestStatsQuery = createMergedEnvironmentQuery(
-  "web-pull-requests:list-stats",
-  pullRequestEnvironment.listStats,
-);
-
 const usePullRequestFilterOptionsQuery = createMergedEnvironmentQuery(
   "web-pull-requests:filter-options",
   pullRequestEnvironment.filterOptions,
 );
-
-const usePullRequestTurnRefreshQuery = createMergedEnvironmentQuery(
-  "web-pull-requests:turn-refreshes",
-  ({ environmentId }: EnvironmentQueryTarget<Readonly<Record<string, never>>>) =>
-    pullRequestEnvironment.refreshes({ environmentId, input: {} }),
-);
-
-export function usePullRequestTurnRefreshes(
-  environmentIds: ReadonlyArray<EnvironmentId>,
-): ReadonlyArray<readonly [EnvironmentId, number]> {
-  return usePullRequestTurnRefreshQuery(
-    environmentIds.map((environmentId) => ({ environmentId, input: {} })),
-  ).values;
-}
-
-export function usePullRequestTurnRefresh(environmentId: EnvironmentId): number | null {
-  const result = useAtomValue(pullRequestEnvironment.refreshes({ environmentId, input: {} }));
-  return AsyncResult.getOrElse(result, () => null);
-}
 
 export interface MergedPullRequestListView {
   readonly data: MergedPullRequestList | null;
@@ -1000,40 +919,6 @@ export function usePullRequestList(
     refresh: query.refresh,
     retry: query.retry,
   };
-}
-
-export function usePullRequestHostList(
-  targets: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>>,
-): MergedPullRequestListView {
-  const query = usePullRequestHostListsQuery(targets);
-  const data = mergePullRequestLists(query.values);
-  return {
-    data,
-    error: query.error,
-    isPending: query.isPending,
-    observations: query.observations,
-    refresh: query.refresh,
-    retry: query.retry,
-  };
-}
-
-export function usePullRequestListStats(
-  targets: ReadonlyArray<EnvironmentQueryTarget<PullRequestListStatsInput>>,
-): {
-  readonly stats: ReadonlyArray<EnvironmentPullRequestStat> | null;
-  readonly isPending: boolean;
-  readonly refresh: (
-    targets?: ReadonlyArray<EnvironmentQueryTarget<PullRequestListStatsInput>>,
-  ) => void;
-} {
-  const query = usePullRequestStatsQuery(targets);
-  const stats =
-    query.values.length === 0
-      ? null
-      : query.values.flatMap(([environmentId, result]) =>
-          result.stats.map((stat) => ({ ...stat, environmentId })),
-        );
-  return { stats, isPending: query.isPending, refresh: query.refresh };
 }
 
 export function usePullRequestFilterOptions(

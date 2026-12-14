@@ -41,7 +41,6 @@ import {
   type ReactElement,
 } from "react";
 import { cn } from "../lib/utils";
-import { Button } from "./ui/button";
 import { revealThreadTerminal } from "../lib/revealThreadTerminal";
 
 import { useEnvironmentQuery } from "../state/query";
@@ -133,7 +132,7 @@ function summaryStatus(detail: PullRequestSummary): LinkedThreadPullRequestStatu
   };
 }
 
-export function useLinkedPullRequestStatus(
+function useLinkedPullRequestStatus(
   environmentId: EnvironmentId | null,
   projectId: ProjectId | null,
   link: ThreadPullRequestLink | null,
@@ -430,7 +429,6 @@ export function ThreadPullRequestBadgeControl({
   number,
   url,
   status,
-  onOpenList,
   onOpenPullRequest,
   side,
 }: {
@@ -442,25 +440,22 @@ export function ThreadPullRequestBadgeControl({
   number?: number | undefined;
   url?: string | undefined;
   status: PrStatusIndicator | null;
-  onOpenList: () => void;
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
   side?: ThreadLinkBadgeSide | undefined;
 }) {
   const m = useMessages();
   const presentation = resolveThreadPullRequestBadgePresentation({ badge, number, url, status }, m);
-  if (presentation === null) return null;
+  if (presentation === null || !url) return null;
   return (
     <PullRequestBadge
       render={render}
       presentation={presentation}
-      opensList={badge !== null && (badge.kind === "stack" || badge.others > 0)}
       url={url}
       number={number}
       status={status}
       environmentId={environmentId}
       projectId={projectId}
       pullRequests={pullRequests}
-      onOpenList={onOpenList}
       onOpenPullRequest={onOpenPullRequest}
       side={side}
     />
@@ -470,54 +465,38 @@ export function ThreadPullRequestBadgeControl({
 function PullRequestBadge({
   render,
   presentation,
-  opensList,
   url,
   number,
   status,
   environmentId,
   projectId,
   pullRequests,
-  onOpenList,
   onOpenPullRequest,
   side,
 }: {
   render: ReactElement<{ render?: useRender.RenderProp }>;
   presentation: NonNullable<ReturnType<typeof resolveThreadPullRequestBadgePresentation>>;
-  opensList: boolean;
-  url: string | undefined;
+  url: string;
   number: number | undefined;
   status: PrStatusIndicator | null;
   environmentId: EnvironmentId;
   projectId: ProjectId | null;
   pullRequests: ReadonlyArray<ThreadPullRequestLink>;
-  onOpenList: () => void;
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
   side: ThreadLinkBadgeSide | undefined;
 }) {
-  const onClick = opensList
-    ? (event: MouseEvent<HTMLElement>) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onOpenList();
-      }
-    : onOpenPullRequest;
-  const element = opensList ? (
-    <button type="button" />
-  ) : (
-    <a href={url} target="_blank" rel="noopener noreferrer" />
-  );
+  const element = <a href={url} target="_blank" rel="noopener noreferrer" />;
   const control = useRender({
     render,
     props: {
       render: element,
       "aria-label": presentation.label,
       onPointerDown: (event: MouseEvent<HTMLElement>) => event.stopPropagation(),
-      onClick,
+      onClick: onOpenPullRequest,
     },
   });
   return (
     <ThreadLinkBadge
-      key={opensList ? "list" : "link"}
       control={control}
       Icon={presentation.Icon}
       toneClassName={presentation.toneClassName}
@@ -530,7 +509,6 @@ function PullRequestBadge({
           projectId={projectId}
           pullRequests={pullRequests}
           onOpenPullRequest={onOpenPullRequest}
-          onShowAll={onOpenList}
         />
       ) : number !== undefined && url !== undefined ? (
         <ul className="flex flex-col gap-1">
@@ -591,39 +569,14 @@ function ThreadLinkBadge({
 // filled the screen. The full list lives in the Linked items tab.
 const LINKED_ITEMS_PREVIEW_LIMIT = 8;
 
-function LinkedItemsOverflow({
-  hidden,
-  onShowAll,
-}: {
-  hidden: number;
-  onShowAll?: (() => void) | undefined;
-}) {
+function LinkedItemsOverflow({ hidden }: { hidden: number }) {
   if (hidden <= 0) return null;
-  if (!onShowAll) {
-    return (
-      <div className="px-1 pt-1 text-muted-foreground">
-        <T>
-          +<Var>{hidden}</Var> more
-        </T>
-      </div>
-    );
-  }
   return (
-    <Button
-      variant="ghost-muted"
-      size="xs"
-      className="mt-1 w-full justify-start"
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onShowAll();
-      }}
-    >
+    <div className="px-1 pt-1 text-muted-foreground">
       <T>
-        +<Var>{hidden}</Var> more in Linked items
+        +<Var>{hidden}</Var> more
       </T>
-    </Button>
+    </div>
   );
 }
 
@@ -632,13 +585,11 @@ export function ThreadPullRequestsMiniList({
   projectId,
   pullRequests,
   onOpenPullRequest,
-  onShowAll,
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId | null;
   pullRequests: ReadonlyArray<ThreadPullRequestLink>;
   onOpenPullRequest?: (event: MouseEvent<HTMLAnchorElement>, url: string) => void;
-  onShowAll?: (() => void) | undefined;
 }) {
   const lines = pullRequestListLines(resolveThreadPullRequestChains(pullRequests));
   if (lines.length === 0) return null;
@@ -655,10 +606,7 @@ export function ThreadPullRequestsMiniList({
           />
         ))}
       </ul>
-      <LinkedItemsOverflow
-        hidden={lines.length - LINKED_ITEMS_PREVIEW_LIMIT}
-        onShowAll={onShowAll}
-      />
+      <LinkedItemsOverflow hidden={lines.length - LINKED_ITEMS_PREVIEW_LIMIT} />
     </>
   );
 }
@@ -776,7 +724,7 @@ export function prStatusIndicator(
   };
 }
 
-export function ChangeRequestStatusIcon({
+function ChangeRequestStatusIcon({
   state,
   isDraft = false,
   className,

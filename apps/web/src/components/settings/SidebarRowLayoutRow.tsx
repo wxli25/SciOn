@@ -794,7 +794,6 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 wokeAt={sample.wokeAt}
                 isActive={sample.thread.id === selectedId}
                 isRouteThread={false}
-                readOpensPullRequestsInRightPanel={() => false}
                 jumpLabel={null}
                 environmentLabel={
                   showsEnvironments && sample.remote

@@ -769,11 +769,9 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "proactive-panels",
-    title: msg("Open pull requests and changes panels proactively"),
+    title: msg("Open Changes automatically"),
     to: "/settings/diffs",
-    searchTerms: [
-      msg("proactive automatically open diff pull request pr right panel agent completion"),
-    ],
+    searchTerms: [msg("proactive automatically open diff right panel agent completion")],
   },
   {
     id: "skills-in-slash-menu",
@@ -1099,11 +1097,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("address bar duckduckgo google bing brave kagi ecosia custom url")],
   },
   {
-    id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in SciOn"),
+    id: "commit-links-open-in-app",
+    title: msg("Open commit links in SciOn"),
     to: "/settings/diffs",
     searchTerms: [
-      `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
+      `commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default view panel`,
     ],
   },
   {
