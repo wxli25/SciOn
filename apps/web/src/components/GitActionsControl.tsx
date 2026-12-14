@@ -91,7 +91,7 @@ import { Textarea } from "~/components/ui/textarea";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { useOpenInPreferredEditor } from "~/editorPreferences";
+import { useOpenInFileManager } from "~/fileManager";
 import {
   useGitStackedAction,
   useSourceControlActionRunning,
@@ -1019,7 +1019,7 @@ function CheckoutGitActionsControl({
   );
   const canOperateThread = useEnvironmentScope(activeEnvironmentId, AuthOrchestrationOperateScope);
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(activeEnvironmentId));
-  const openInPreferredEditor = useOpenInPreferredEditor(
+  const openInFileManager = useOpenInFileManager(
     activeEnvironmentId,
     serverConfig?.availableEditors ?? [],
   );
@@ -1439,7 +1439,7 @@ function CheckoutGitActionsControl({
     }
     const target = resolvePathLinkTarget(filePath, workingTreeRoot);
     void (async () => {
-      const result = await openInPreferredEditor(target);
+      const result = await openInFileManager(target);
       if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
         return;
       }

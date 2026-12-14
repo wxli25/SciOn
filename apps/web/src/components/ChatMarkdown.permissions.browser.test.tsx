@@ -135,10 +135,9 @@ vi.mock(import("@t3tools/client-runtime/change-request-links"), async (original)
 import ChatMarkdown from "./ChatMarkdown";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 
-// These tests cover code editors and linking pull requests, which SciOn leaves out.
 vi.mock("~/researchWorkbench", async (original) => {
   const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
-  return { researchWorkbench: { ...researchWorkbench, sourceControl: true, codeEditors: true } };
+  return { researchWorkbench: { ...researchWorkbench, sourceControl: true } };
 });
 
 const threadRef = {
@@ -214,7 +213,7 @@ it("removes host actions after revocation while keeping file preview and copying
   using _setup = setup();
   await using screen = await renderMarkdown("[Readme](docs/readme.md)");
   await screen.openContextMenu();
-  expect(offeredActions()).toEqual(["open", "reveal", "download", "copy-relative", "copy-full"]);
+  expect(offeredActions()).toEqual(["reveal", "download", "copy-relative", "copy-full"]);
   await setAllowed(false);
   state.choose.mockResolvedValue("download");
   await screen.openContextMenu();
@@ -253,7 +252,7 @@ it.each(["[Docs](https://example.com/docs)", "[Readme](docs/readme.md)"])(
   },
 );
 
-it("does not launch an editor after revocation during a native context menu", async () => {
+it("does not reveal a file after revocation during a native context menu", async () => {
   using _setup = setup();
   let choose: (action: string) => void = () => {
     throw new Error("Menu not opened");
@@ -266,10 +265,10 @@ it("does not launch an editor after revocation during a native context menu", as
   );
   await using screen = await renderMarkdown("[Readme](docs/readme.md)");
   await screen.openContextMenu();
-  expect(offeredActions()).toContain("open");
+  expect(offeredActions()).toContain("reveal");
   await act(async () => {
     state.allowed = false;
-    choose("open");
+    choose("reveal");
   });
   expect(state.openEditor).not.toHaveBeenCalled();
 });
@@ -326,20 +325,12 @@ it("preserves keyboard activation of a file-options button", async () => {
   await vi.waitFor(() => expect(state.choose.mock.lastCall?.[2]).toBe("mouse"));
 });
 
-it("opens an editor link over the desktop bridge on a click and on a middle-click", async () => {
+it("does not pass editor deep links to the desktop", async () => {
   using _setup = setup();
   const href = "vscode://file/work/docs/readme.md:3";
-  await using screen = await renderMarkdown(`[Open in editor](${href})`);
-  for (const [type, button] of [
-    ["click", 0],
-    ["auxclick", 1],
-  ] as const) {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true, button });
-    await act(async () => screen.anchor().dispatchEvent(event));
-    expect(event.defaultPrevented).toBe(true);
-    expect(state.openExternal).toHaveBeenLastCalledWith(href);
-  }
-  expect(state.openExternal).toHaveBeenCalledTimes(2);
+  await using screen = await renderMarkdown("[Readme](" + href + ")");
+  expect(screen.container.querySelector("a[href^='vscode:']")).toBeNull();
+  expect(state.openExternal).not.toHaveBeenCalled();
 });
 
 it("cancels middle-click navigation on a file link chip", async () => {

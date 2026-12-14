@@ -7,7 +7,6 @@ import {
   type ThreadActionMenuState,
 } from "./components/threadActionMenu.logic";
 import { detectComposerTrigger } from "./composer-logic";
-import { offeredEditors } from "./editorPreferences";
 import { OFFERED_BUILT_IN_THEMES } from "./themePalette";
 
 const thread: ThreadActionMenuState = {
@@ -53,11 +52,6 @@ describe("what SciOn leaves out of the menus", () => {
   it("reads a number sign as plain text, with no pull request menu", () => {
     expect(detectComposerTrigger("see #12", 7)).toBeNull();
     expect(detectComposerTrigger("@notes", 6)?.kind).toBe("path");
-  });
-
-  it("opens files with the system's file manager only, not a code editor", () => {
-    expect(offeredEditors(["vscode", "cursor", "file-manager"])).toEqual(["file-manager"]);
-    expect(offeredEditors(["vscode"])).toEqual([]);
   });
 
   it("offers no way to put a thread aside or copy its id, yet still wakes one put aside", () => {

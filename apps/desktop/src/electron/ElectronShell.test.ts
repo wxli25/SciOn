@@ -24,36 +24,6 @@ describe("ElectronShell", () => {
     writeTextMock.mockReset();
   });
 
-  it.effect("opens remote SSH editor URLs", () =>
-    Effect.gen(function* () {
-      openExternalMock.mockResolvedValue(undefined);
-
-      const electronShell = yield* ElectronShell.ElectronShell;
-      const result = yield* electronShell.openExternal(
-        "vscode://vscode-remote/ssh-remote+user%40example.com/home/user/project",
-      );
-
-      assert.equal(result, true);
-      assert.deepEqual(openExternalMock.mock.calls, [
-        ["vscode://vscode-remote/ssh-remote+user%40example.com/home/user/project"],
-      ]);
-    }).pipe(Effect.provide(ElectronShell.layer)),
-  );
-
-  it.effect("opens the JetBrains Toolbox ssh deep link", () =>
-    Effect.gen(function* () {
-      openExternalMock.mockResolvedValue(undefined);
-
-      const url =
-        "jetbrains://gateway/ssh/environment?h=example.com&launchIde=true&ideHint=IU&projectHint=%2Fhome%2Fuser%2Fproject&u=user";
-      const electronShell = yield* ElectronShell.ElectronShell;
-      const result = yield* electronShell.openExternal(url);
-
-      assert.equal(result, true);
-      assert.deepEqual(openExternalMock.mock.calls, [[url]]);
-    }).pipe(Effect.provide(ElectronShell.layer)),
-  );
-
   it.effect("opens only the Grok Bot prompt link", () =>
     Effect.gen(function* () {
       openExternalMock.mockResolvedValue(undefined);
@@ -81,46 +51,16 @@ describe("ElectronShell", () => {
     }).pipe(Effect.provide(ElectronShell.layer)),
   );
 
-  it.effect("opens local editor file deep links", () =>
-    Effect.gen(function* () {
-      openExternalMock.mockResolvedValue(undefined);
-
-      const urls = [
-        "cursor://file/Users/me/repo/file.md:186",
-        "vscode://file/Users/me/repo/file.md:3:7",
-        "vscode-insiders://file/Users/me/repo/file.md",
-        "vscodium://file/C:/Users/me/repo/file.md:3",
-      ];
-      const electronShell = yield* ElectronShell.ElectronShell;
-      const results = yield* Effect.forEach(urls, (url) => electronShell.openExternal(url));
-
-      assert.deepEqual(results, [true, true, true, true]);
-      assert.deepEqual(
-        openExternalMock.mock.calls,
-        urls.map((url) => [url]),
-      );
-    }).pipe(Effect.provide(ElectronShell.layer)),
-  );
-
-  it.effect("normalizes the scheme case of local editor file deep links", () =>
-    Effect.gen(function* () {
-      openExternalMock.mockResolvedValue(undefined);
-
-      const electronShell = yield* ElectronShell.ElectronShell;
-      const result = yield* electronShell.openExternal("VSCode://file/Users/me/repo/file.md:3");
-
-      assert.equal(result, true);
-      assert.deepEqual(openExternalMock.mock.calls, [["vscode://file/Users/me/repo/file.md:3"]]);
-    }).pipe(Effect.provide(ElectronShell.layer)),
-  );
-
-  it.effect("does not open editor URLs that are not absolute local file links", () =>
+  it.effect("does not launch local or remote editors through deep links", () =>
     Effect.gen(function* () {
       openExternalMock.mockResolvedValue(undefined);
 
       const electronShell = yield* ElectronShell.ElectronShell;
       const results = yield* Effect.forEach(
         [
+          "cursor://file/Users/me/repo/file.md",
+          "vscode://vscode-remote/ssh-remote+host/home/project",
+          "zed://ssh/host/home/project",
           "cursor://user@file/Users/me/repo/file.md",
           "cursor://:secret@file/Users/me/repo/file.md",
           "cursor://file:8080/Users/me/repo/file.md",
@@ -137,7 +77,7 @@ describe("ElectronShell", () => {
         (url) => electronShell.openExternal(url),
       );
 
-      assert.deepEqual(results, Array(12).fill(false));
+      assert.deepEqual(results, Array(15).fill(false));
       assert.equal(openExternalMock.mock.calls.length, 0);
     }).pipe(Effect.provide(ElectronShell.layer)),
   );

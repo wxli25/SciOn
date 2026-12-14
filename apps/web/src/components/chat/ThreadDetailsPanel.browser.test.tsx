@@ -269,10 +269,8 @@ function Panel({
         }
         isServerThread={draftEnvMode === undefined}
         activeProjectName={state.workspaceRoot === SCRATCH_ROOT ? "No project" : "plain"}
-        keybindings={[]}
         availableEditors={[]}
-        showOpenInPicker={false}
-        openInShortcutEnabled={false}
+        showFileManager={false}
         gitCwd={state.folder}
         workspaceMutationId={null}
         isGitRepo={isGitRepo}

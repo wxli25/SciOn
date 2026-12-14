@@ -1,9 +1,9 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { fileManagerActionForPath, shouldShowOpenInPicker } from "./OpenInPicker.logic";
+import { fileManagerActionForPath, shouldShowFileManager } from "./fileManagerAction";
 
-describe("shouldShowOpenInPicker", () => {
+describe("shouldShowFileManager", () => {
   it("shows both local environments when the primary has a separate WSL home", () => {
     const primaryEnvironmentId = EnvironmentId.make("wsl");
     const hostEnvironmentId = EnvironmentId.make("host");
@@ -13,12 +13,11 @@ describe("shouldShowOpenInPicker", () => {
       [EnvironmentId.make("other"), false],
     ] as const) {
       expect(
-        shouldShowOpenInPicker({
+        shouldShowFileManager({
           activeProjectName: "Project",
           activeThreadEnvironmentId,
           primaryEnvironmentId,
           hostEnvironmentId,
-          remoteOpenMode: "local-exec",
         }),
       ).toBe(visible);
     }

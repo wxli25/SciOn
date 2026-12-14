@@ -7,7 +7,6 @@ import type {
   EnvironmentId,
   PreviewAnnotationPayload,
   ProjectId,
-  ResolvedKeybindingsConfig,
   ScopedThreadRef,
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
@@ -68,7 +67,6 @@ export function RightPanelSurfaceContent(props: {
   readonly environmentId: EnvironmentId;
   readonly visible: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
-  readonly keybindings: ResolvedKeybindingsConfig;
   readonly workspaceMutationId: string | null;
   /** What the diff is read under, as the Changes totals are; see `useWorkspaceRevision`. */
   readonly workspaceRevision: string | null;
@@ -233,9 +231,7 @@ export function RightPanelSurfaceContent(props: {
             projectId={files.projectId}
             threadRef={threadRef}
             composerDraftTarget={props.composerDraftTarget}
-            keybindings={props.keybindings}
             availableEditors={files.availableEditors}
-            openInShortcutEnabled={visible}
             relativePath={surface.kind === "file" ? surface.relativePath : null}
             {...(attachment ? { attachment } : {})}
             revealLine={surface.kind === "file" ? (surface.revealLine ?? null) : null}

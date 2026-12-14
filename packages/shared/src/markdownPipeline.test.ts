@@ -494,7 +494,7 @@ it("builds the tree rehype-raw builds for markdown without HTML", () => {
   }
 });
 
-it("keeps local editor file links but not other schemes through the shared Markdown sanitizer", () => {
+it("strips editor schemes from rendered Markdown", () => {
   const processor = unified()
     .use(remarkParse)
     .use(CHAT_MARKDOWN_REMARK_PLUGINS)
@@ -515,16 +515,10 @@ it("keeps local editor file links but not other schemes through the shared Markd
   const hrefs = ((tree.children[0] as Node).children ?? [])
     .filter((node) => node.tagName === "a")
     .map((node) => node.properties?.href);
-  expect(hrefs).toEqual([
-    "cursor://file/Users/me/repo/file.md:3",
-    "vscode://file/Users/me/repo/file.md:3:7",
-    "vscode-insiders://file/Users/me/repo/file.md",
-    undefined,
-    undefined,
-  ]);
+  expect(hrefs).toEqual([undefined, undefined, undefined, undefined, undefined]);
 });
 
-it("keeps mixed-case local editor file links by lowercasing the scheme before sanitizing", () => {
+it("also strips mixed-case editor schemes", () => {
   const processor = unified()
     .use(remarkParse)
     .use(CHAT_MARKDOWN_REMARK_PLUGINS)
@@ -543,11 +537,7 @@ it("keeps mixed-case local editor file links by lowercasing the scheme before sa
   const hrefs = ((tree.children[0] as Node).children ?? [])
     .filter((node) => node.tagName === "a")
     .map((node) => node.properties?.href);
-  expect(hrefs).toEqual([
-    "vscode://file/Users/me/repo/file.md:3:7",
-    "cursor://file/Users/me/repo/file.md:3",
-    undefined,
-  ]);
+  expect(hrefs).toEqual([undefined, undefined, undefined]);
 });
 
 it("keeps uppercase HTTP(S) link and image URLs by lowercasing the scheme before sanitizing", () => {

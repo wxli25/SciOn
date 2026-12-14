@@ -1,6 +1,5 @@
 import {
   AuthOrchestrationOperateScope,
-  EDITORS,
   EditorId,
   EnvironmentAuthorizationError,
   EnvironmentId,
@@ -16,17 +15,13 @@ import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-react";
-import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
 import { m } from "./i18n/messages";
 import { shellEnvironment } from "./state/shell";
 import { useAtomCommand } from "./state/use-atom-command";
 import { readEnvironmentScope } from "./state/session";
-import { researchWorkbench } from "./researchWorkbench";
 
-const LAST_EDITOR_KEY = "t3code:last-editor";
-
-export class PreferredEditorEnvironmentRequiredError extends Schema.TaggedError<PreferredEditorEnvironmentRequiredError>()(
-  "PreferredEditorEnvironmentRequiredError",
+export class FileManagerEnvironmentRequiredError extends Schema.TaggedError<FileManagerEnvironmentRequiredError>()(
+  "FileManagerEnvironmentRequiredError",
   {
     targetPath: Schema.String,
   },
@@ -40,8 +35,8 @@ export class PreferredEditorEnvironmentRequiredError extends Schema.TaggedError<
   }
 }
 
-export class PreferredEditorUnavailableError extends Schema.TaggedError<PreferredEditorUnavailableError>()(
-  "PreferredEditorUnavailableError",
+export class FileManagerUnavailableError extends Schema.TaggedError<FileManagerUnavailableError>()(
+  "FileManagerUnavailableError",
   {
     environmentId: EnvironmentId,
     targetPath: Schema.String,
@@ -50,52 +45,14 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
 ) {
   override get message(): string {
     return m(
-      msg("No available editor can open {targetPath} in environment {environmentId}.", {
+      msg("The file manager cannot open {targetPath} in environment {environmentId}.", {
         targetPath: this.targetPath,
         environmentId: this.environmentId,
       }),
     );
   }
 }
-
-/** The editors a file or folder can be opened in: all the server found, or only the file manager. */
-export const offeredEditors = (editors: ReadonlyArray<EditorId>): ReadonlyArray<EditorId> =>
-  researchWorkbench.codeEditors ? editors : editors.filter((editor) => editor === "file-manager");
-
-export function usePreferredEditor(editors: ReadonlyArray<EditorId>) {
-  const availableEditors = offeredEditors(editors);
-  const [lastEditor, setLastEditor] = useLocalStorage(LAST_EDITOR_KEY, null, EditorId);
-
-  const effectiveEditor =
-    lastEditor && availableEditors.includes(lastEditor)
-      ? lastEditor
-      : (EDITORS.find((editor) => availableEditors.includes(editor.id))?.id ?? null);
-
-  return [effectiveEditor, setLastEditor] as const;
-}
-
-function resolveAndPersistPreferredEditor(editors: readonly EditorId[]): EditorId | null {
-  const availableEditors = offeredEditors(editors);
-  const availableEditorIds = new Set(availableEditors);
-  let stored: EditorId | null = null;
-  try {
-    stored = getLocalStorageItem(LAST_EDITOR_KEY, EditorId);
-  } catch (error) {
-    console.warn("Could not read the preferred editor.", error);
-  }
-  if (stored && availableEditorIds.has(stored)) return stored;
-  const editor = EDITORS.find((editor) => availableEditorIds.has(editor.id))?.id ?? null;
-  if (editor) {
-    try {
-      setLocalStorageItem(LAST_EDITOR_KEY, editor, EditorId);
-    } catch (error) {
-      console.warn("Could not save the preferred editor.", error);
-    }
-  }
-  return editor ?? null;
-}
-
-export function useOpenInPreferredEditor(
+export function useOpenInFileManager(
   environmentId: EnvironmentId | null,
   availableEditors: readonly EditorId[],
   projectRoot?: string,
@@ -111,15 +68,15 @@ export function useOpenInPreferredEditor(
     AtomCommandResult<
       EditorId,
       | OpenInEditorError
-      | PreferredEditorEnvironmentRequiredError
-      | PreferredEditorUnavailableError
+      | FileManagerEnvironmentRequiredError
+      | FileManagerUnavailableError
       | EnvironmentAuthorizationError
     >
   > => {
     if (environmentId === null) {
       return AsyncResult.failure(
         Cause.fail(
-          new PreferredEditorEnvironmentRequiredError({
+          new FileManagerEnvironmentRequiredError({
             targetPath,
           }),
         ),
@@ -130,16 +87,16 @@ export function useOpenInPreferredEditor(
         Cause.fail(
           new EnvironmentAuthorizationError({
             requiredScope: AuthOrchestrationOperateScope,
-            message: m(msg("This connection cannot open an editor on this environment.")),
+            message: m(msg("This connection cannot open the file manager.")),
           }),
         ),
       );
     }
-    const editor = resolveAndPersistPreferredEditor(availableEditors);
+    const editor = availableEditors.includes("file-manager") ? ("file-manager" as const) : null;
     if (!editor) {
       return AsyncResult.failure(
         Cause.fail(
-          new PreferredEditorUnavailableError({
+          new FileManagerUnavailableError({
             environmentId,
             targetPath,
             availableEditorIds: availableEditors,

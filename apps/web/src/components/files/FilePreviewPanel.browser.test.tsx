@@ -64,7 +64,6 @@ vi.mock(import("~/state/server"), async (original) => {
 });
 vi.mock(import("~/remoteOpen"), async (original) => ({
   ...(await original()),
-  useRemoteOpenState: () => ({ mode: "local-exec" }) as never,
   useRemoteOpenResolution: () => ({ state: { mode: "local-exec" }, isResolved: true }) as never,
 }));
 vi.mock(import("~/hooks/useTheme"), async (original) => ({
@@ -266,9 +265,7 @@ function filePreview(
       relativePath={relativePath}
       threadRef={thread}
       composerDraftTarget={thread}
-      keybindings={[]}
       availableEditors={[]}
-      openInShortcutEnabled={false}
       revealLine={reveal?.line ?? null}
       revealRequestId={reveal?.requestId ?? 0}
       onOpenFile={vi.fn()}

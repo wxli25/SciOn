@@ -1,7 +1,6 @@
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as NodePath from "@effect/platform-node/NodePath";
 import {
-  EDITORS,
   ExternalLauncherError,
   ExternalLauncherBrowserSpawnError,
   ExternalLauncherCommandNotFoundError,
@@ -10,11 +9,10 @@ import {
   ExternalLauncherUnknownEditorError,
   ExternalLauncherUnsupportedEditorError,
   ExternalLauncherUnsupportedTargetError,
-  type EditorId,
+  EditorId,
   type FileManagerRevealKind,
   type LaunchEditorInput,
 } from "@t3tools/contracts";
-import { resolveEditorCommand } from "@t3tools/shared/editor";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isCommandAvailable, resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Config from "effect/Config";
@@ -61,15 +59,8 @@ interface ProcessLaunch {
   readonly waitForExit?: boolean;
 }
 
-interface TargetPathAndPosition {
-  readonly path: string;
-  readonly line: string;
-  readonly column: Option.Option<string>;
-}
-
 // cmd shims reparse %* after escaping is gone; newlines and quotes can expose shell operators.
 const WINDOWS_SHIM_UNSAFE_ARG_PATTERN = /[\u0000-\u001f\u007f"]/;
-const TARGET_WITH_POSITION_PATTERN = /^(.*?):(\d+)(?::(\d+))?$/;
 const POWERSHELL_ARGUMENTS_PREFIX = [
   "-NoProfile",
   "-NonInteractive",
@@ -125,74 +116,6 @@ const CommandLookupEnvConfig = Config.all({
 
 const readBrowserLaunchEnv = BrowserLaunchEnvConfig.pipe(Effect.orElseSucceed(() => ({})));
 const readCommandLookupEnv = CommandLookupEnvConfig.pipe(Effect.orElseSucceed(() => ({})));
-
-function parseTargetPathAndPosition(target: string): Option.Option<TargetPathAndPosition> {
-  const match = TARGET_WITH_POSITION_PATTERN.exec(target);
-  if (!match?.[1] || !match[2]) {
-    return Option.none();
-  }
-
-  return Option.some({
-    path: match[1],
-    line: match[2],
-    column: Option.fromUndefinedOr(match[3]),
-  });
-}
-
-function resolveCommandEditorArgs(
-  editor: (typeof EDITORS)[number],
-  target: string,
-  isDirectory: boolean,
-  projectRoot: string | undefined,
-  position: LaunchEditorInput["position"],
-): ReadonlyArray<string> {
-  const parsedTarget =
-    position === undefined
-      ? parseTargetPathAndPosition(target)
-      : Option.fromUndefinedOr(position.line).pipe(
-          Option.map((line) => ({
-            path: target,
-            line: String(line),
-            column: Option.fromUndefinedOr(position.column).pipe(Option.map(String)),
-          })),
-        );
-  const positionedTarget = Option.match(parsedTarget, {
-    onNone: () => target,
-    onSome: ({ path, line, column }) => [path, line, ...Option.toArray(column)].join(":"),
-  });
-
-  switch (editor.launchStyle) {
-    case "direct-path":
-      return [positionedTarget];
-    case "goto":
-      // An existing folder wins over a position: `build:2026` is a legal folder name.
-      // Without a window flag, VS Code's window settings may replace the user's last active window.
-      if (isDirectory) return ["--new-window", target];
-      // VS Code splits every numeric colon segment, including ones inside the filename.
-      if (
-        position !== undefined &&
-        target.split(":").some((segment) => !Number.isNaN(Number(segment)))
-      )
-        return [target];
-      return Option.isSome(parsedTarget) ? ["--goto", positionedTarget] : [target];
-    case "line-column":
-      return Option.match(parsedTarget, {
-        onNone: () => [target],
-        onSome: ({ path, line, column }) => [
-          // Only positioned targets get the root: a folder target would open as a second project.
-          ...(projectRoot === undefined ? [] : [projectRoot]),
-          "--line",
-          line,
-          // JetBrains IDEs count `--column` from 0; targets count columns from 1.
-          ...Option.match(column, {
-            onNone: () => [],
-            onSome: (value) => ["--column", String(Math.max(0, Number(value) - 1))],
-          }),
-          path,
-        ],
-      });
-  }
-}
 
 function encodeUtf16LeBase64(input: string): string {
   const bytes = new Uint8Array(input.length * 2);
@@ -468,23 +391,9 @@ const buildAvailableEditors = Effect.fn("externalLauncher.buildAvailableEditors"
   never,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const available: EditorId[] = [];
-
-  for (const editor of EDITORS) {
-    if (editor.commands === null) {
-      if ((yield* resolveUsableFileManagerCommand(platform, env)) !== undefined) {
-        available.push(editor.id);
-      }
-      continue;
-    }
-
-    const command = yield* resolveEditorCommand(editor, env);
-    if (Option.isSome(command)) {
-      available.push(editor.id);
-    }
-  }
-
-  return available;
+  return (yield* resolveUsableFileManagerCommand(platform, env)) === undefined
+    ? []
+    : ["file-manager"];
 });
 
 const resolveBrowserLaunch = Effect.fn("externalLauncher.resolveBrowserLaunch")(function* (
@@ -495,7 +404,7 @@ const resolveBrowserLaunch = Effect.fn("externalLauncher.resolveBrowserLaunch")(
   return { launch: buildBrowserLaunch(target, platform, env), env };
 });
 
-// Editors and the file manager open on the desktop session, so a boot-started
+// The file manager opens on the desktop session, so a boot-started
 // server discovers and launches them with that session's display.
 const readEditorEnv = Effect.fn("externalLauncher.readEditorEnv")(function* () {
   const env = { ...(yield* readBrowserLaunchEnv), ...(yield* readCommandLookupEnv) };
@@ -529,6 +438,8 @@ export class ExternalLauncher extends Context.Service<
   }
 >()("t3/process/externalLauncher") {}
 
+const isEditorId = Schema.is(EditorId);
+
 const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
   input: LaunchEditorInput,
 ): Effect.fn.Return<
@@ -543,50 +454,12 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
     "externalLauncher.cwd": input.cwd,
     "externalLauncher.platform": platform,
   });
-  const editorDef = EDITORS.find((editor) => editor.id === input.editor);
-  if (!editorDef) {
+  if (!isEditorId(input.editor)) {
     return yield* new ExternalLauncherUnknownEditorError({ editor: input.editor });
   }
 
   const target = input.cwd;
-  let position = input.position;
-  if (editorDef.id === "zed" && position?.line !== undefined) {
-    // Zed resolves existing paths before positions, so ambiguous spellings must stay literal.
-    const collision =
-      /:\d+(?=:|$)/.test(target) ||
-      (yield* (yield* FileSystem.FileSystem)
-        .exists(`${target}:${position.line}${position.column ? `:${position.column}` : ""}`)
-        .pipe(Effect.orElseSucceed(() => true)));
-    if (collision) position = {};
-  }
-
-  if (editorDef.commands) {
-    const resolved = yield* resolveEditorCommand(editorDef, env);
-    if (Option.isNone(resolved)) {
-      return yield* new ExternalLauncherCommandNotFoundError({
-        editor: editorDef.id,
-        command: editorDef.commands[0],
-      });
-    }
-    const { command, baseArgs } = resolved.value;
-    const isDirectory =
-      editorDef.launchStyle === "goto" &&
-      (yield* (yield* FileSystem.FileSystem).stat(target).pipe(
-        Effect.map((info) => info.type === "Directory"),
-        Effect.orElseSucceed(() => false),
-      ));
-    return {
-      editor: editorDef.id,
-      target: input.cwd,
-      command,
-      args: [
-        ...baseArgs,
-        ...resolveCommandEditorArgs(editorDef, target, isDirectory, input.projectRoot, position),
-      ],
-    };
-  }
-
-  if (editorDef.id !== "file-manager") {
+  if (input.editor !== "file-manager") {
     return yield* new ExternalLauncherUnsupportedEditorError({ editor: input.editor });
   }
 
@@ -601,7 +474,7 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
       .exists(target)
       .pipe(Effect.orElseSucceed(() => true));
     if (!exists) {
-      return yield* new ExternalLauncherRevealTargetMissingError({ editor: editorDef.id, target });
+      return yield* new ExternalLauncherRevealTargetMissingError({ editor: input.editor, target });
     }
     return yield* resolveFileManagerRevealLaunch(target, platform, env, command);
   }
@@ -619,7 +492,7 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
   }
 
   return {
-    editor: editorDef.id,
+    editor: input.editor,
     target,
     command,
     args:
@@ -823,9 +696,7 @@ const launchEditor = Effect.fn("externalLauncher.launchEditor")(function* (
   // Clients send `~/` host paths as written, and launches run without a shell to expand them.
   const home = yield* HostProcess.HomeDirectory;
   const cwd = expandHomePath(input.cwd, home);
-  const projectRoot =
-    input.projectRoot === undefined ? undefined : expandHomePath(input.projectRoot, home);
-  const launch = yield* resolveEditorLaunch({ ...input, cwd, projectRoot });
+  const launch = yield* resolveEditorLaunch({ ...input, cwd });
   if (input.editor === "file-manager" && input.reveal === true) {
     const platform = yield* HostProcess.Platform;
     if (

@@ -1,4 +1,3 @@
-import { isLocalEditorFileUrl } from "@t3tools/contracts";
 import { fileBasename, isAbsolutePath, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import {
   inlineCodeFilePathCandidate,
@@ -41,14 +40,6 @@ export function rewriteMarkdownFileUriHref(href: string | undefined): string | n
   return parseMarkdownFileLink(rewritten) || !parseMarkdownFileLink(normalized)
     ? rewritten
     : normalized;
-}
-
-export function isLocalEditorFileHref(href: string): boolean {
-  try {
-    return isLocalEditorFileUrl(new URL(href));
-  } catch {
-    return false;
-  }
 }
 
 // Every message resolves its links and code spans more than once while rendering.

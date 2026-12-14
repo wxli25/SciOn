@@ -11,7 +11,6 @@ import {
   type EditorId,
   type EnvironmentId,
   type ProjectId,
-  type ResolvedKeybindingsConfig,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { filePreviewDelimiter } from "@t3tools/shared/delimitedPreview";
@@ -64,11 +63,10 @@ import {
 
 import { isBrowserPreviewFile, openFileInPreview } from "~/browser/openFileInPreview";
 import { useAssetUrlRefresh, useAssetUrlState } from "~/assets/assetUrls";
-import { OpenInPicker } from "~/components/chat/OpenInPicker";
-import { fileManagerActionForPath } from "~/components/chat/OpenInPicker.logic";
+import { FileManagerButton } from "~/components/chat/FileManagerButton";
+import { fileManagerActionForPath } from "~/components/chat/fileManagerAction";
 import { MediaVideoPlayer } from "~/components/media/MediaVideoPlayer";
 import { MediaActions, type MediaActionSource } from "~/components/media/MediaActions";
-import { useRemoteOpenState } from "~/remoteOpen";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useTheme } from "~/hooks/useTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -161,9 +159,7 @@ interface FilePreviewPanelProps {
   attachment?: ChatFileAttachment;
   threadRef: ScopedThreadRef;
   composerDraftTarget: ScopedThreadRef | DraftId;
-  keybindings: ResolvedKeybindingsConfig;
   availableEditors: ReadonlyArray<EditorId>;
-  openInShortcutEnabled: boolean;
   revealLine: number | null;
   revealRequestId: number;
   onOpenFile: (relativePath: string) => void;
@@ -1291,9 +1287,7 @@ function FilePreviewPanelContent({
   attachment,
   threadRef,
   composerDraftTarget,
-  keybindings,
   availableEditors,
-  openInShortcutEnabled,
   revealLine,
   revealRequestId,
   onOpenFile,
@@ -1316,7 +1310,6 @@ function FilePreviewPanelContent({
   const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
-  const remoteOpenState = useRemoteOpenState(environmentId);
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const environmentHttpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
   const previewAvailable = usePreviewAvailable(environmentId);
@@ -1673,16 +1666,11 @@ function FilePreviewPanelContent({
             </div>
           </ScrollArea>
           {absolutePath &&
-          (environmentId === primaryEnvironmentId ||
-            environmentId === hostEnvironmentId ||
-            remoteOpenState.mode !== "local-exec") ? (
-            <OpenInPicker
+          (environmentId === primaryEnvironmentId || environmentId === hostEnvironmentId) ? (
+            <FileManagerButton
               environmentId={environmentId}
-              keybindings={keybindings}
               availableEditors={availableEditors}
-              enableShortcut={openInShortcutEnabled}
               openInCwd={absolutePath}
-              openInCwdIsFile={file.isFile}
               compact
               fileManagerAction={fileManagerAction}
             />
