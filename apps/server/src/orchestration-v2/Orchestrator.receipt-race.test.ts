@@ -111,27 +111,38 @@ it.effect("a command id reused concurrently for two threads succeeds for only on
     assert.equal(models[winner], "gpt-6");
     assert.equal(models[loser], "gpt-5.1-codex");
 
+    // A repeated visit is a no-op, but still needs a unique command receipt.
+    const visitedAt = "2026-01-01T00:00:00.000Z";
+    for (const threadId of threadIds) {
+      yield* orchestrator.dispatch({
+        type: "thread.visit",
+        commandId: CommandId.make("visit:" + threadId),
+        threadId,
+        visitedAt,
+      });
+    }
     const noOpArrived = yield* Ref.make(0);
     const bothNoOpsArrived = yield* Deferred.make<void>();
-    const getThreadRecords = projections.getThreadRecords;
-    using _records = vi.spyOn(projections, "getThreadRecords").mockImplementation((...args) =>
+    const getThread = projections.getThread;
+    using _records = vi.spyOn(projections, "getThread").mockImplementation((...args) =>
       Effect.gen(function* () {
         if ((yield* Ref.updateAndGet(noOpArrived, (count) => count + 1)) === 2) {
           yield* Deferred.succeed(bothNoOpsArrived, undefined);
         }
         yield* Deferred.await(bothNoOpsArrived);
-        return yield* getThreadRecords(...args);
+        return yield* getThread(...args);
       }),
     );
-    const closeShare = (threadId: ThreadId) =>
+    const repeatVisit = (threadId: ThreadId) =>
       orchestrator.dispatch({
-        type: "thread.guest-share.close",
+        type: "thread.visit",
+        visitedAt,
         commandId: CommandId.make("command:shared-noop"),
         threadId,
       });
     const noOpExits = yield* Effect.forEach(
       threadIds,
-      (threadId) => Effect.exit(closeShare(threadId)),
+      (threadId) => Effect.exit(repeatVisit(threadId)),
       {
         concurrency: "unbounded",
       },
@@ -148,7 +159,7 @@ it.effect("a command id reused concurrently for two threads succeeds for only on
         assert.equal(error.value._tag, "OrchestratorCommandIdConflictError");
       }
     }
-    const noOpReplay = yield* closeShare(threadIds[noOpWinner]!);
+    const noOpReplay = yield* repeatVisit(threadIds[noOpWinner]!);
     const noOpSuccess = noOpExits[noOpWinner]!;
     if (Exit.isSuccess(noOpSuccess)) {
       assert.equal(noOpReplay.sequence, noOpSuccess.value.sequence);
