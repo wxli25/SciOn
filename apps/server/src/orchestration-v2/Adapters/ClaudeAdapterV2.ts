@@ -201,7 +201,6 @@ import {
 } from "../../claudeModelOptions.ts";
 import * as ServerConfig from "../../config.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
-import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -1668,7 +1667,6 @@ export const layerQueryRunner: Layer.Layer<
   | ChildProcessSpawner.ChildProcessSpawner
   | SecureRandom.SecureRandom
   | Path.Path
-  | PortScanner.PortDiscovery
   | ProviderEventLoggers.ProviderEventLoggers
 > = Layer.effect(
   ClaudeAgentSdkQueryRunner,
@@ -1684,7 +1682,6 @@ export const layerQueryRunner: Layer.Layer<
     // On Linux the server's spawner is the process launcher, so the CLI never forks the server.
     const launchChild = platform === "linux" ? LaunchedChild.makeLaunch(spawner) : undefined;
     const hostEnvironment = yield* HostProcess.Environment;
-    const portDiscovery = yield* PortScanner.PortDiscovery;
     const processRunner = yield* ProcessRunner.make();
     const psProcessTable = processRunner
       .run({
@@ -1810,7 +1807,7 @@ export const layerQueryRunner: Layer.Layer<
                 CLAUDE_CODE_RESUME_REASON: "user_resume",
               }
             : {}),
-          [PortScanner.AGENT_THREAD_ENV]: input.threadId,
+          T3CODE_THREAD_ID: input.threadId,
         },
       };
       // The SDK can prepend a scope wrapper to native binaries; script entries run through node.
@@ -1888,10 +1885,6 @@ export const layerQueryRunner: Layer.Layer<
       const spawnClaudeCodeProcess = (spawnOptions: ClaudeSpawnOptions) => {
         const child = spawnProcess(spawnOptions);
         spawnedProcess = child;
-        // A spawn that fails emits only "error".
-        const releaseAgent = portDiscovery.trackAgent();
-        child.once("exit", releaseAgent);
-        child.on("error", releaseAgent);
         processExited = child.exitCode !== null || child.signalCode != null;
         processExit = new Promise<void>((resolve) => {
           if (processExited) resolve();

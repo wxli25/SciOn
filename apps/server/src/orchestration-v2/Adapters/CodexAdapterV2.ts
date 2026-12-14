@@ -124,7 +124,6 @@ import { FetchHttpClient, HttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { resolveAttachmentPath, resolveAttachmentPathById } from "../../attachmentStore.ts";
-import * as PortScanner from "../../preview/PortScanner.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -1786,11 +1785,11 @@ function codexThreadRuntimeParams(input: {
       ...(input.threadId === null
         ? {}
         : {
-            [`shell_environment_policy.set.${PortScanner.AGENT_THREAD_ENV}`]: input.threadId,
+            [CODEX_THREAD_ENV_CONFIG_KEY]: input.threadId,
             // Codex starts the user's stdio MCP servers per thread, outside the shell policy.
             ...Object.fromEntries(
               (input.stdioMcpServers ?? []).map((name) => [
-                `mcp_servers.${name}.env.${PortScanner.AGENT_THREAD_ENV}`,
+                `mcp_servers.${name}.env.T3CODE_THREAD_ID`,
                 input.threadId,
               ]),
             ),
@@ -1923,9 +1922,7 @@ function readCodexProtocolPath(value: unknown, ...path: ReadonlyArray<string>): 
   return current;
 }
 
-/** Codex sets this on every command it starts, to that command's item id. */
-const CODEX_COMMAND_ITEM_ENV = "CODEX_TOOL_CALL_ID";
-const CODEX_THREAD_ENV_CONFIG_KEY = `shell_environment_policy.set.${PortScanner.AGENT_THREAD_ENV}`;
+const CODEX_THREAD_ENV_CONFIG_KEY = "shell_environment_policy.set.T3CODE_THREAD_ID";
 
 /**
  * One app-server serves every Codex thread on an instance, so each frame is routed to the
@@ -2080,16 +2077,13 @@ function isSensitiveCodexProtocolKey(key: string): boolean {
 export const layerAppServerClientFactory: Layer.Layer<
   CodexAppServerClientFactory,
   never,
-  | ChildProcessSpawner.ChildProcessSpawner
-  | PortScanner.PortDiscovery
-  | ProviderEventLoggers.ProviderEventLoggers
+  ChildProcessSpawner.ChildProcessSpawner | ProviderEventLoggers.ProviderEventLoggers
 > = Layer.effect(
   CodexAppServerClientFactory,
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const { native: nativeEventLogger } = yield* ProviderEventLoggers.ProviderEventLoggers;
     const agentScope = yield* AgentScope;
-    const portDiscovery = yield* PortScanner.PortDiscovery;
 
     return CodexAppServerClientFactory.of({
       open: Effect.fn("CodexAdapterV2.open")(function* (input) {
@@ -2124,10 +2118,6 @@ export const layerAppServerClientFactory: Layer.Layer<
               }),
           ),
         );
-        // Its shells carry each thread's T3CODE_THREAD_ID, so port discovery reads listeners' threads.
-        yield* Effect.acquireRelease(Effect.sync(portDiscovery.trackAgent), (release) =>
-          Effect.sync(release),
-        );
         const protocolLogger = makeCodexAppServerProtocolLogger({
           nativeEventLogger,
           providerSessionId: input.providerSessionId,
@@ -2156,7 +2146,6 @@ export type CodexAdapterV2DriverEnv =
   | IdAllocator.IdAllocatorV2
   | McpProviderSessions.McpProviderSessions
   | Path.Path
-  | PortScanner.PortDiscovery
   | ServerConfig;
 
 export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapterV2")(function* (
@@ -2172,7 +2161,6 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   const fileSystem = yield* FileSystem.FileSystem;
   const hostEnvironment = yield* HostProcess.Environment;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
-  const portDiscovery = yield* PortScanner.PortDiscovery;
   const serverConfig = yield* ServerConfig;
   const homeLayout = yield* resolveCodexHomeLayout(config);
 
@@ -2206,7 +2194,6 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
     idAllocator,
     serverConfig,
     continuationRequests,
-    watchCommandStops: portDiscovery.watchAgentCommandStops,
     ...hooks,
   });
 });
@@ -2234,7 +2221,6 @@ export interface CodexAdapterV2Options {
     ) => Effect.Effect<void>;
   };
   /** Omitting this reports a command the user stopped as one that finished by itself. */
-  readonly watchCommandStops?: PortScanner.PortDiscovery["Service"]["watchAgentCommandStops"];
 }
 
 export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
@@ -2593,26 +2579,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           new Map<string, Map<string, CodexDynamicToolItem>>(),
         );
         const interruptingNativeTurns = yield* Ref.make(new Set<string>());
-        // Running commands the user is stopping outside a turn interrupt; their exit wakes nobody.
-        const userStoppedCommandItemIds = yield* Ref.make(new Set<string>());
-        if (adapterOptions.watchCommandStops !== undefined) {
-          yield* adapterOptions.watchCommandStops({
-            variable: CODEX_COMMAND_ITEM_ENV,
-            onStop: Effect.fn("CodexAdapterV2.onCommandStop")(function* (itemId) {
-              const running = yield* Ref.get(runningCommandItemsByTurn);
-              if (![...running.values()].some((items) => items.has(itemId))) return;
-              yield* Ref.update(userStoppedCommandItemIds, (current) =>
-                new Set(current).add(itemId),
-              );
-            }),
-            onStopAbandoned: (itemId) =>
-              Ref.update(userStoppedCommandItemIds, (current) => {
-                const updated = new Set(current);
-                updated.delete(itemId);
-                return updated;
-              }),
-          });
-        }
         // Commands settled as cancelled, by turn, while their item/completed may still arrive.
         const unknownOutcomeCommandItemsByTurn = yield* Ref.make(new Map<string, Set<string>>());
         const terminalizedNonCompletedNativeTurns = yield* Ref.make(new Set<string>());
@@ -6251,10 +6217,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               // Other tools can retain the context after thread closure.
               if (context.closedCommandItemIds?.has(payload.item.id)) return;
               const turnDrained = yield* clearRunningCommandItem(payload.turnId, payload.item.id);
-              const userStopped = yield* Ref.modify(userStoppedCommandItemIds, (current) => {
-                const updated = new Set(current);
-                return [updated.delete(payload.item.id), updated] as const;
-              });
               // Its run stopped listening once the command settled, so the result is session-scoped.
               const settledUnknown = yield* Ref.modify(
                 unknownOutcomeCommandItemsByTurn,
@@ -6287,7 +6249,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 if (
                   context.subagent === null &&
                   continuationRequests !== undefined &&
-                  !userStopped &&
                   !(yield* Ref.get(interruptingNativeTurns)).has(payload.turnId)
                 ) {
                   const alreadyOffered = yield* Ref.modify(

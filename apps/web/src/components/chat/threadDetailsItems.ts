@@ -15,11 +15,6 @@ export const THREAD_DETAILS_ITEMS = [
     label: msg("Changes", { $context: "thread details item: version control changes" }),
     defaultVisible: false,
   },
-  {
-    id: "servers",
-    label: msg("Servers", { $context: "thread details item: running dev servers" }),
-    defaultVisible: false,
-  },
   { id: "automations", label: msg("Automations"), defaultVisible: true },
   {
     id: "lineage",
@@ -106,11 +101,6 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "branch", group: "versionControl", label: msg("Branch and pull request") },
   { id: "git", group: "versionControl", label: msg("Git actions") },
   { id: "repositories", group: "versionControl", label: msg("Repositories") },
-  {
-    id: "servers",
-    group: null,
-    label: msg("Servers", { $context: "thread details item: running dev servers" }),
-  },
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },

@@ -10,7 +10,7 @@ import {
 } from "./threadDetailsItems";
 
 const usage = THREAD_DETAILS_ITEMS.find((item) => item.id === "usage")!;
-const servers = THREAD_DETAILS_ITEMS.find((item) => item.id === "servers")!;
+const tasks = THREAD_DETAILS_ITEMS.find((item) => item.id === "tasks")!;
 
 describe("thread details items", () => {
   it.each([
@@ -25,7 +25,7 @@ describe("thread details items", () => {
     });
     expect(visibility.usage).toBe(row.usage);
     expect(visibility.context).toBe(row.context);
-    expect(visibility.servers).toBe(false);
+    expect(visibility).not.toHaveProperty("servers");
   });
 
   it("keeps the items of switched-off features hidden, whatever was saved", () => {
@@ -46,11 +46,10 @@ describe("thread details items", () => {
       branch: false,
       gitActions: false,
       changes: false,
-      servers: true,
     });
+    expect(visibility).not.toHaveProperty("servers");
     expect(OFFERED_THREAD_DETAILS_ITEMS.map((item) => item.id)).toEqual([
       "openIn",
-      "servers",
       "automations",
       "lineage",
       "sideChats",
@@ -66,9 +65,9 @@ describe("thread details items", () => {
     expect(setThreadDetailsItem(legacyOn, usage, false)).toEqual({ usage: false });
     expect(setThreadDetailsItem(legacyOn, usage, true)).toEqual({});
 
-    const hidden = { threadDetailsItems: { servers: false }, threadDetailsUsageEnabled: false };
-    expect(setThreadDetailsItem(hidden, servers, true)).toEqual({ servers: true });
-    expect(setThreadDetailsItem(hidden, servers, false)).toEqual({});
+    const hidden = { threadDetailsItems: { tasks: false }, threadDetailsUsageEnabled: false };
+    expect(setThreadDetailsItem(hidden, tasks, true)).toEqual({ tasks: true });
+    expect(setThreadDetailsItem(hidden, tasks, false)).toEqual({});
   });
 
   it("orders blocks from the saved list, keeping unknown ids out and missing ones near their default neighbor", () => {
@@ -94,7 +93,6 @@ describe("thread details items", () => {
       "branch",
       "git",
       "repositories",
-      "servers",
       "automations",
     ]);
   });

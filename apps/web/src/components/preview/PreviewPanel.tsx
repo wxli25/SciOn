@@ -16,7 +16,6 @@ interface Props {
   mode: PreviewPanelMode;
   threadRef: ScopedThreadRef;
   tabId?: string | null;
-  configuredUrls?: ReadonlyArray<string> | undefined;
   visible: boolean;
   onSendAnnotation?: (
     annotation: PreviewAnnotationPayload,
@@ -24,14 +23,7 @@ interface Props {
   ) => void;
 }
 
-export function PreviewPanel({
-  mode,
-  threadRef,
-  tabId,
-  configuredUrls,
-  visible,
-  onSendAnnotation,
-}: Props) {
+export function PreviewPanel({ mode, threadRef, tabId, visible, onSendAnnotation }: Props) {
   const available = usePreviewAvailable(threadRef.environmentId);
   const gt = useGT();
   const canOperatePreview = useEnvironmentScope(threadRef.environmentId, AuthPreviewOperateScope);
@@ -54,7 +46,6 @@ export function PreviewPanel({
       <PreviewView
         threadRef={threadRef}
         {...(tabId !== undefined ? { tabId } : {})}
-        configuredUrls={configuredUrls}
         visible={visible}
         {...(onSendAnnotation ? { onSendAnnotation } : {})}
       />

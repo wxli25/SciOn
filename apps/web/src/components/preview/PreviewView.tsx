@@ -127,7 +127,6 @@ type SavedCaptureArtifact = Pick<
 interface Props {
   threadRef: ScopedThreadRef;
   tabId?: string | null;
-  configuredUrls?: ReadonlyArray<string> | undefined;
   visible: boolean;
   onSendAnnotation?: (
     annotation: PreviewAnnotationPayload,
@@ -192,7 +191,6 @@ function focusPreviewPage(runtimeTabId: string) {
 export function PreviewView({
   threadRef,
   tabId: requestedTabId,
-  configuredUrls,
   visible,
   onSendAnnotation,
 }: Props) {
@@ -1120,8 +1118,6 @@ export function PreviewView({
         {showEmptyState ? (
           <PreviewEmptyState
             threadRef={threadRef}
-            environmentId={threadRef.environmentId}
-            configuredUrls={configuredUrls}
             recentEntries={recentHistoryEntries}
             onRemoveRecent={(url) => removeUrlForThread(threadRef, url)}
             onOpenUrl={(next) => void handleOpenServerUrl(next)}

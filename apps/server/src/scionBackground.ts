@@ -15,8 +15,6 @@ export const scionBackground: Readonly<Record<ScionBackgroundWork, boolean>> = {
   linkedEnvironments: false,
   /** T3 Connect: restoring the tunnel and checking that other devices can reach this server. */
   cloudLink: false,
-  /** Looking for local web servers to offer in the browser panel. */
-  portScanning: false,
   /** Sending usage statistics to T3's server. */
   usageStatistics: false,
   /** Fetching the model list from T3's repository. The list shipped with the build is used. */
@@ -30,6 +28,5 @@ type ScionBackgroundWork =
   | "scheduledTasks"
   | "linkedEnvironments"
   | "cloudLink"
-  | "portScanning"
   | "usageStatistics"
   | "remoteModelManifest";

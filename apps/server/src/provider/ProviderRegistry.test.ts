@@ -68,7 +68,6 @@ import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCod
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistryHydration from "./ProviderInstanceRegistryHydration.ts";
-import * as PortScanner from "../preview/PortScanner.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettingsModule from "../serverSettings.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -4507,11 +4506,7 @@ it.layer(
           Layer.provideMerge(
             ProviderInstanceRegistryHydration.layer.pipe(
               Layer.provide(
-                Layer.mergeAll(
-                  PortScanner.layerTest,
-                  ProviderInstallationGate.layer,
-                  SqlitePersistence.layerMemory,
-                ),
+                Layer.mergeAll(ProviderInstallationGate.layer, SqlitePersistence.layerMemory),
               ),
             ),
           ),
@@ -4634,11 +4629,7 @@ it.layer(
           Layer.provideMerge(
             ProviderInstanceRegistryHydration.layer.pipe(
               Layer.provide(
-                Layer.mergeAll(
-                  PortScanner.layerTest,
-                  ProviderInstallationGate.layer,
-                  SqlitePersistence.layerMemory,
-                ),
+                Layer.mergeAll(ProviderInstallationGate.layer, SqlitePersistence.layerMemory),
               ),
             ),
           ),
@@ -4793,11 +4784,7 @@ it.layer(
       const services = yield* Layer.build(
         ProviderInstanceRegistryHydration.layer.pipe(
           Layer.provide(
-            Layer.mergeAll(
-              PortScanner.layerTest,
-              ProviderInstallationGate.layer,
-              SqlitePersistence.layerMemory,
-            ),
+            Layer.mergeAll(ProviderInstallationGate.layer, SqlitePersistence.layerMemory),
           ),
         ),
       ).pipe(Effect.provide(dependencies));
