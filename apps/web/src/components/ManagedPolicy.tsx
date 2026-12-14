@@ -1,5 +1,3 @@
-import type { ManagedPolicySummary } from "@t3tools/contracts";
-import { T, Var } from "gt-react";
 import { BuildingIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -43,29 +41,5 @@ export function ManagedNotice({ children }: { children: ReactNode }) {
       <BuildingIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
       <span>{children}</span>
     </p>
-  );
-}
-
-/** "This environment is managed by <organization>", linking the support page when there is one. */
-export function ManagedByOrganization({ policy }: { policy: ManagedPolicySummary }) {
-  return (
-    <ManagedNotice>
-      <T>
-        This environment is managed by <Var>{policy.organization}</Var>.
-      </T>
-      {policy.supportUrl ? (
-        <>
-          {" "}
-          <a
-            href={policy.supportUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="text-foreground underline underline-offset-2"
-          >
-            <T>Get help</T>
-          </a>
-        </>
-      ) : null}
-    </ManagedNotice>
   );
 }

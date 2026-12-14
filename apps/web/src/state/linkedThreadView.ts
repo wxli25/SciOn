@@ -159,7 +159,7 @@ export interface AddEnvironmentPrefill {
   readonly host: string | null;
 }
 
-export const addEnvironmentPrefillAtom = Atom.make<AddEnvironmentPrefill | null>(null).pipe(
+const addEnvironmentPrefillAtom = Atom.make<AddEnvironmentPrefill | null>(null).pipe(
   Atom.withLabel("add-environment-prefill"),
 );
 
