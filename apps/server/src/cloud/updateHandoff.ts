@@ -11,7 +11,7 @@ import {
   SERVICE_STATE_FILE,
   SERVICE_STOP_MARKER_FILE,
   serviceStateHasPendingUpdate,
-} from "./serviceProtocol.ts";
+} from "../localRuntime/serviceProtocol.ts";
 
 const DESKTOP_UPDATE_RESTART_MARKER_TTL = Duration.minutes(1);
 

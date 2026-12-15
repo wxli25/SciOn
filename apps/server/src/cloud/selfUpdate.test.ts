@@ -19,9 +19,9 @@ import * as ServerConfig from "../config.ts";
 import * as DesktopAppUpdate from "../desktopUpdate/DesktopAppUpdate.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
-import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
-import * as ServerSelfUpdate from "./selfUpdate.ts";
+import * as ServiceLauncherClient from "../localRuntime/serviceLauncherClient.ts";
+import { SERVICE_LAUNCHER_PROTOCOL } from "../localRuntime/serviceProtocol.ts";
+import * as ServerSelfUpdate from "../localRuntime/serverUpdate.ts";
 
 interface HarnessOptions {
   readonly mode?: "web" | "desktop";

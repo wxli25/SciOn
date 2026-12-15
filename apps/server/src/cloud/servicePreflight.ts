@@ -7,17 +7,13 @@ import { BUILD_MIGRATION_HEAD, recordedMigrations } from "../persistence/databas
 import { skippedV2Migrations } from "../persistence/Migrations.ts";
 import { reconciledV2PreviewHistory } from "../persistence/reconcileV2PreviewMigration.ts";
 import type * as ProcessRunner from "../processRunner.ts";
-import {
-  pinnedRuntimeCommand,
-  PinnedRuntimeInstallError,
-  type PinnedRuntimePaths,
-  PinnedRuntimePreflightBlockedError,
-} from "./pinnedRuntime.ts";
+import { pinnedRuntimeCommand, type PinnedRuntimePaths } from "../localRuntime/pinnedRuntime.ts";
+import { PinnedRuntimeInstallError, PinnedRuntimePreflightBlockedError } from "./pinnedRuntime.ts";
 import {
   isSupportedLauncherProtocol,
   SERVICE_LAUNCHER_PROTOCOL,
   type SupportedLauncherProtocol,
-} from "./serviceProtocol.ts";
+} from "../localRuntime/serviceProtocol.ts";
 
 // A staged runtime's cold start can take over a minute on a loaded, swapping host.
 const PREFLIGHT_TIMEOUT = Duration.minutes(3);

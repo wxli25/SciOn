@@ -17,22 +17,31 @@ import * as Schema from "effect/Schema";
 import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { acquireServiceSelectionLock } from "./serviceSelectionLock.ts";
-import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
+import {
+  BOOT_SERVICE_LAUNCHD_LABEL,
+  BOOT_SERVICE_PLIST_FILE,
+  BOOT_SERVICE_TASK_FILE,
+  BOOT_SERVICE_UNIT_FILE,
+  defaultSystemdUnitDir,
+  launchdPlistPath,
+  readSystemdUnitDirectory,
+  scheduledTaskPath,
+} from "../localRuntime/bootServiceLocation.ts";
+import { acquireServiceSelectionLock } from "../localRuntime/serviceSelectionLock.ts";
+import { RESTORE_OOMD_WATCH_SCRIPT } from "../localRuntime/userManagerOom.ts";
 import {
   serviceLauncherIsRunning,
   serviceLauncherLockPath,
   serviceTaskName,
   waitForServiceLauncherExit,
 } from "../serviceLauncher.ts";
+import { ensurePinnedRuntimeInstalled, PinnedRuntimeInstallError } from "./pinnedRuntime.ts";
 import {
-  ensurePinnedRuntimeInstalled,
   launcherOwnsVersionsDir,
   pinnedRuntimeCommand,
   pinnedRuntimePaths,
   pinnedRuntimeVersionsDir,
-  PinnedRuntimeInstallError,
-} from "./pinnedRuntime.ts";
+} from "../localRuntime/pinnedRuntime.ts";
 import {
   SERVICE_LAUNCHER_PROTOCOL,
   SERVICE_RESTART_PENDING_FILE,
@@ -48,26 +57,18 @@ import {
   parseServiceState,
   serviceStateActiveVersion,
   serviceStateHasPendingUpdate,
-  systemdUnitDirectoryOf,
   type ServiceState,
-} from "./serviceProtocol.ts";
+} from "../localRuntime/serviceProtocol.ts";
 
+export { BOOT_SERVICE_LAUNCHD_LABEL };
 export {
   serviceUnitBaseDirOf as bootServiceBaseDirOf,
   serviceUnitProgramOf as bootServiceProgramOf,
-} from "./serviceProtocol.ts";
+} from "../localRuntime/serviceProtocol.ts";
 
-const BOOT_SERVICE_NAME = "t3code";
-export const BOOT_SERVICE_UNIT_FILE = `${BOOT_SERVICE_NAME}.service`;
-// `.service` suffix keeps the label distinct from the desktop app's bundle id
-// (com.t3tools.t3code), so launchd and TCC records never collide.
-export const BOOT_SERVICE_LAUNCHD_LABEL = "com.t3tools.t3code.service";
-export const BOOT_SERVICE_PLIST_FILE = `${BOOT_SERVICE_LAUNCHD_LABEL}.plist`;
 const BOOT_SERVICE_LOG_FILE = "boot-service.log";
 /** `schtasks /Query /HRESULT` exits with this when the task is not registered. */
 const WINDOWS_TASK_NOT_FOUND = 0x80070002;
-/** Task Scheduler keeps its own copy; this one lets status and repair read the task back. */
-const BOOT_SERVICE_TASK_FILE = `${BOOT_SERVICE_NAME}-task.xml`;
 
 /** systemd expands `%` specifiers, including in unquoted append-log paths. */
 function escapeSystemdSpecifiers(value: string): string {
@@ -303,19 +304,6 @@ export interface BootServiceManager {
   readonly deactivate: ReadonlyArray<BootServiceStep>;
   readonly finalize: ReadonlyArray<BootServiceStep>;
 }
-
-const defaultSystemdUnitDir = (path: Path.Path, homeDir: string, xdgConfigHome: string) =>
-  path.join(
-    path.isAbsolute(xdgConfigHome) ? xdgConfigHome : path.join(homeDir, ".config"),
-    "systemd",
-    "user",
-  );
-
-const scheduledTaskPath = (path: Path.Path, localAppData: string) =>
-  path.join(localAppData, "t3code", BOOT_SERVICE_TASK_FILE);
-
-const launchdPlistPath = (path: Path.Path, homeDir: string) =>
-  path.join(homeDir, "Library", "LaunchAgents", BOOT_SERVICE_PLIST_FILE);
 
 function systemdManager(input: {
   readonly path: Path.Path;
@@ -579,51 +567,6 @@ function selectBootServiceManager(input: {
   }
   return undefined;
 }
-
-const decodeSystemdUnitPaths = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Struct({ data: Schema.Array(Schema.String) })),
-);
-
-// The manager may not share the installer's environment; JSON preserves spaces in its paths.
-const readSystemdUnitDirectory = Effect.fn("cloud.boot_service.read_systemd_unit_directory")(
-  function* (runner: ProcessRunner.ProcessRunner["Service"]) {
-    const result = yield* runner.run({
-      command: "busctl",
-      args: [
-        "--user",
-        "--json=short",
-        "get-property",
-        "org.freedesktop.systemd1",
-        "/org/freedesktop/systemd1",
-        "org.freedesktop.systemd1.Manager",
-        "UnitPath",
-      ],
-      timeout: Duration.seconds(5),
-    });
-    if (result.code !== 0) return undefined;
-    const { data } = yield* decodeSystemdUnitPaths(result.stdout);
-    return systemdUnitDirectoryOf(data);
-  },
-  Effect.orElseSucceed(() => undefined),
-);
-
-/** Where this platform's service manager keeps the unit, whether or not one is installed. */
-export const bootServiceUnitPath = Effect.fn("cloud.boot_service.unit_path")(function* () {
-  const path = yield* Path.Path;
-  const platform = yield* HostProcess.Platform;
-  const homeDir = yield* HostProcess.HomeDirectory;
-  if (homeDir === "") return undefined;
-  if (platform === "darwin") return launchdPlistPath(path, homeDir);
-  if (platform === "win32") {
-    const localAppData = (yield* HostProcess.Environment).LOCALAPPDATA ?? "";
-    return localAppData === "" ? undefined : scheduledTaskPath(path, localAppData);
-  }
-  if (platform !== "linux") return undefined;
-  const unitDir =
-    (yield* readSystemdUnitDirectory(yield* ProcessRunner.ProcessRunner)) ??
-    defaultSystemdUnitDir(path, homeDir, (yield* HostProcess.Environment).XDG_CONFIG_HOME ?? "");
-  return path.join(unitDir, BOOT_SERVICE_UNIT_FILE);
-});
 
 export class BootServiceUnsupportedError extends Schema.TaggedError<BootServiceUnsupportedError>()(
   "BootServiceUnsupportedError",

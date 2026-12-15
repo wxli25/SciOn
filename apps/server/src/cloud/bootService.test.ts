@@ -21,8 +21,8 @@ import { vi } from "vite-plus/test";
 import * as ProcessRunner from "../processRunner.ts";
 import { serviceLauncherLockPath } from "../serviceLauncher.ts";
 import * as BootService from "./bootService.ts";
-import { pinnedRuntimePaths } from "./pinnedRuntime.ts";
-import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
+import { pinnedRuntimePaths } from "../localRuntime/pinnedRuntime.ts";
+import { RESTORE_OOMD_WATCH_SCRIPT } from "../localRuntime/userManagerOom.ts";
 import {
   decodeServiceUnit,
   disabledServiceTask,
@@ -33,7 +33,7 @@ import {
   SERVICE_RESTART_PENDING_FILE,
   serviceStateHasPendingUpdate,
   serviceUnitLogPathOf,
-} from "./serviceProtocol.ts";
+} from "../localRuntime/serviceProtocol.ts";
 
 const leaseObserver = vi.hoisted(() => ({ contended: (_destination: string) => {} }));
 vi.mock("node:fs", async (importOriginal) => {
@@ -1123,7 +1123,7 @@ try { await launcher.run(); throw Error("unexpected completion"); }
 catch (error) {
   if (!error.message.includes("Active child exited unexpectedly (0)")) throw error;
 }
-const { acquireServiceSelectionLock } = await import(${JSON.stringify(import.meta.resolve("./serviceSelectionLock.ts"))});
+const { acquireServiceSelectionLock } = await import(${JSON.stringify(import.meta.resolve("../localRuntime/serviceSelectionLock.ts"))});
 // Exit owning the real lease, as a crashed process would.
 await acquireServiceSelectionLock(${JSON.stringify(plan.unitPath)});
 process.disconnect();
