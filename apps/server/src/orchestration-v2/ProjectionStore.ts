@@ -219,11 +219,6 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   | "snoozedUntil"
 >;
 
-export type ProjectionThreadPullRequests = Pick<
-  OrchestrationV2AppThread,
-  "id" | "projectId" | "lineage" | "settledOverride" | "settledAt" | "pullRequests" | "handoff"
->;
-
 export type ProjectionSettlementCandidate = Pick<
   OrchestrationV2ThreadShell,
   | "id"
@@ -623,16 +618,6 @@ export interface ProjectionStoreV2Shape {
   readonly apply: (
     event: OrchestrationV2DomainEvent,
   ) => Effect.Effect<void, ProjectionStoreV2Error>;
-  readonly getPullRequestSnapshot: (options: {
-    readonly threadId?: ThreadId;
-    readonly unsettledOnly?: boolean;
-  }) => Effect.Effect<
-    {
-      readonly snapshotSequence: number;
-      readonly threads: ReadonlyArray<typeof PullRequestThread.Type>;
-    },
-    ProjectionStoreV2Error
-  >;
   readonly getAgentAwarenessSnapshot: (
     threadId?: ThreadId,
   ) => Effect.Effect<
@@ -698,10 +683,6 @@ export interface ProjectionStoreV2Shape {
   readonly getSettlementCandidates: (
     threadId?: ThreadId,
   ) => Effect.Effect<ReadonlyArray<ProjectionSettlementCandidate>, ProjectionStoreV2Error>;
-  readonly getThreadsWithPullRequests: (
-    threadId?: ThreadId,
-    options?: { readonly includeArchived?: boolean },
-  ) => Effect.Effect<ReadonlyArray<ProjectionThreadPullRequests>, ProjectionStoreV2Error>;
   /** Titles of the given threads that exist, archived ones included. */
   readonly getThreadLinkMetadata: (
     threadIds: ReadonlyArray<ThreadId>,
@@ -1428,41 +1409,6 @@ const encodeContextTransferPayload = Schema.encodeEffect(
   Schema.fromJsonString(OrchestrationV2ContextTransferJsonSchema),
 );
 
-const PullRequestThread = OrchestrationV2AppThreadJsonSchema.mapFields(
-  ({
-    id,
-    projectId,
-    lineage,
-    createdAt,
-    updatedAt,
-    branch,
-    worktreePath,
-    archivedAt,
-    settledOverride,
-    settledAt,
-    linkedPullRequest,
-    branchPullRequest,
-    pullRequests,
-  }) => ({
-    id,
-    projectId,
-    lineage,
-    createdAt,
-    updatedAt,
-    branch,
-    worktreePath,
-    archivedAt,
-    settledOverride,
-    settledAt,
-    linkedPullRequest,
-    branchPullRequest,
-    pullRequests,
-  }),
-);
-const decodePullRequestThread = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(PullRequestThread),
-);
-
 const forkRunIdsJson = Schema.fromJsonString(Schema.Array(RunId));
 const decodeForkRunIds = Schema.decodeUnknownEffect(forkRunIdsJson);
 const encodeForkRunIds = Schema.encodeEffect(forkRunIdsJson);
@@ -1971,7 +1917,6 @@ export function threadShellFromProjection(
     turnItems: projection.turnItems,
     activeProviderThreadId: projection.thread.activeProviderThreadId,
     runs,
-    pullRequests: projection.thread.pullRequests,
   });
   return {
     createdBy: projection.thread.createdBy,
@@ -2415,7 +2360,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
   ProjectionStoreV2,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const digests = yield* Digest.Digest;
+    const _digests = yield* Digest.Digest;
 
     // SQLite uses the partial conversation index of migration 082 only for this exact predicate.
     const CONVERSATION_INDEX_EXCLUDED_TYPES = sql.literal(
@@ -9398,7 +9343,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     turnItems: pendingTurnItemsByThreadId.get(thread.id) ?? [],
                     activeProviderThreadId: thread.activeProviderThreadId,
                     hasActiveRun: false,
-                    pullRequests: thread.pullRequests,
                   }),
                 } satisfies ProjectionSettlementCandidate;
               }),
@@ -9432,80 +9376,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       ),
       Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
     );
-
-    // The minute sweeps reread mostly unchanged rows; reuse a thread's decode while its payload digest matches.
-    const textEncoder = new TextEncoder();
-    const decodedPullRequestThreads = new Map<
-      string,
-      { readonly digest: string; readonly thread: ProjectionThreadPullRequests }
-    >();
-    const pullRequestSweepIds = {
-      active: new Set<string>(),
-      includeArchived: new Set<string>(),
-    };
-    const getThreadsWithPullRequests: ProjectionStoreV2Shape["getThreadsWithPullRequests"] =
-      Effect.fn("ProjectionStore.getThreadsWithPullRequests")(
-        function* (threadId, options) {
-          // Keep the pull request filter identical to migration 123's WHERE so sweeps walk that index.
-          const rows = yield* sql<PayloadRow & { readonly thread_id: string }>`
-          SELECT thread_id, payload_json
-          FROM orchestration_v2_projection_threads
-          WHERE deleted_at IS NULL${threadId === undefined ? sql`` : sql` AND thread_id = ${threadId}`}
-            ${options?.includeArchived === true ? sql`` : sql`AND archived_at IS NULL`}
-            AND (CASE WHEN json_valid(payload_json) THEN json_type(payload_json, '$.pullRequests[0]') END) IS NOT NULL
-          ORDER BY updated_at ASC, thread_id ASC
-        `;
-          let cacheHits = 0;
-          const threads = yield* Effect.forEach(rows, (row) =>
-            Effect.gen(function* () {
-              const digest = yield* digests.digestHex(
-                Digest.sha256,
-                textEncoder.encode(row.payload_json),
-              );
-              const cached = decodedPullRequestThreads.get(row.thread_id);
-              if (cached?.digest === digest) {
-                cacheHits++;
-                return cached.thread;
-              }
-              return yield* decodeThreadPayload(row.payload_json).pipe(
-                Effect.map((thread): ProjectionThreadPullRequests => ({
-                  id: thread.id,
-                  projectId: thread.projectId,
-                  lineage: thread.lineage,
-                  settledOverride: thread.settledOverride,
-                  settledAt: thread.settledAt,
-                  ...(thread.handoff === undefined ? {} : { handoff: thread.handoff }),
-                  pullRequests: thread.pullRequests ?? [],
-                })),
-                Effect.tap((thread) =>
-                  Effect.sync(() =>
-                    decodedPullRequestThreads.set(row.thread_id, { digest, thread }),
-                  ),
-                ),
-              );
-            }),
-          );
-          yield* Effect.annotateCurrentSpan({
-            "orchestration_v2.projection_row_count": rows.length,
-            "orchestration_v2.decode_cache_hit_count": cacheHits,
-            "orchestration_v2.decode_cache_miss_count": rows.length - cacheHits,
-          });
-          if (threadId === undefined) {
-            pullRequestSweepIds[options?.includeArchived === true ? "includeArchived" : "active"] =
-              new Set(rows.map((row) => row.thread_id));
-            for (const id of decodedPullRequestThreads.keys()) {
-              if (
-                !pullRequestSweepIds.active.has(id) &&
-                !pullRequestSweepIds.includeArchived.has(id)
-              ) {
-                decodedPullRequestThreads.delete(id);
-              }
-            }
-          }
-          return threads;
-        },
-        Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
-      );
 
     const getThreadWorktreePaths: ProjectionStoreV2Shape["getThreadWorktreePaths"] = (options) =>
       sql<{ readonly thread_id: string; readonly worktree_path: string }>`
@@ -9657,7 +9527,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             turnItems: pendingTurnItemsByThreadId.get(thread.id) ?? [],
             activeProviderThreadId: thread.activeProviderThreadId,
             hasActiveRun: row.active_run_id !== null,
-            pullRequests: thread.pullRequests,
           }),
         ];
         return {
@@ -9858,41 +9727,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         Effect.map(decodeShellSnapshot),
       );
 
-    const getPullRequestSnapshot: ProjectionStoreV2Shape["getPullRequestSnapshot"] = Effect.fn(
-      "ProjectionStore.getPullRequestSnapshot",
-    )(function* ({ threadId, unsettledOnly = false }) {
-      const { rows, sequenceRows } = yield* sql.withTransaction(
-        Effect.gen(function* () {
-          const rows = yield* sql<PayloadRow>`
-          SELECT t.payload_json FROM orchestration_v2_projection_threads t
-          WHERE t.deleted_at IS NULL${
-            threadId === undefined
-              ? sql` AND t.archived_at IS NULL`
-              : sql` AND t.thread_id = ${threadId}`
-          }${
-            unsettledOnly
-              ? sql` AND json_extract(t.payload_json, '$.settledAt') IS NULL
-                AND json_extract(t.payload_json, '$.settledOverride') IS NOT 'settled'`
-              : sql``
-          }
-          ORDER BY t.updated_at ASC, t.thread_id ASC
-        `;
-          const sequenceRows = yield* sql<{ readonly snapshot_sequence: number | null }>`
-          SELECT MAX(sequence) AS snapshot_sequence FROM orchestration_events
-          WHERE application_event_version = 2 AND aggregate_kind = 'thread'
-        `;
-          return { rows, sequenceRows };
-        }),
-      );
-      // Decode after releasing the reader, keeping rows and sequence from the same transaction.
-      const threads = yield* Effect.forEach(rows, (row) =>
-        decodePullRequestThread(row.payload_json).pipe(
-          Effect.map((thread) => ({ ...thread, pullRequests: threadPullRequestsOf(thread) })),
-        ),
-      );
-      return { snapshotSequence: sequenceRows[0]?.snapshot_sequence ?? 0, threads };
-    }, Effect.mapError(shellSnapshotReadError));
-
     const getAgentAwarenessSnapshot = Effect.fn("ProjectionStore.getAgentAwarenessSnapshot")(
       function* (threadId?: ThreadId) {
         const { threadRows, providerThreadRows, pendingTurnItemRows, sequenceRows } =
@@ -10068,14 +9902,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 THEN json_array_length(provider_thread.payload_json, '$.pendingBackgroundTasks') > 0
                 ELSE 0 END
             )
-            -- Only a thread with a pull request link reads its payload. CASE, not AND: SQLite
-            -- 3.50 evaluates both AND operands here.
-            OR CASE WHEN ${indexedField("$.pullRequests[0]", "json_type")} IS NOT NULL
-              THEN EXISTS (
-                SELECT 1 FROM json_each(t.payload_json, '$.pullRequests') link
-                WHERE json_type(link.value, '$.watch') IS NOT NULL
-              )
-              ELSE 0 END
           ) AS may_be_live,
           -- One list for the whole read, found through the child_thread_id index. A lookup per
           -- thread would parse the payload of every subagent row.
@@ -10359,7 +10185,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       apply,
       getAgentAwarenessSnapshot: readOnReader(getAgentAwarenessSnapshot),
       getShellSnapshot: readOnReader(getShellSnapshot),
-      getPullRequestSnapshot: readOnReader(getPullRequestSnapshot),
       listActiveSubagentThreadIds: readOnReader(listActiveSubagentThreadIds),
       countThreads: readOnReader(countThreads),
       listActiveShellIndex: readOnReader(listActiveShellIndex),
@@ -10371,7 +10196,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getThread: readOnReader(getThread),
       findThread: readOnReader(findThread),
       getSettlementCandidates: readOnReader(getSettlementCandidates),
-      getThreadsWithPullRequests: readOnReader(getThreadsWithPullRequests),
       getThreadTitles: readOnReader(getThreadTitles),
       getThreadLinkMetadata: readOnReader(getThreadLinkMetadata),
       getThreadWorktreePaths: readOnReader(getThreadWorktreePaths),

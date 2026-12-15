@@ -1127,13 +1127,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "pull-request-merge-method",
-    title: msg("Default merge method"),
-    to: "/settings/source-control",
-    scope: "project-defaults",
-    searchTerms: [msg("pull request merge squash rebase last selected")],
-  },
-  {
     id: "source-control",
     title: msg("Source control"),
     to: "/settings/source-control",
@@ -1174,47 +1167,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     environmentOnly: true,
   },
   {
-    id: "follow-change-request-templates",
-    title: msg("Follow pull request templates"),
-    to: "/settings/source-control",
-    searchTerms: [
-      msg("repository pr pull request merge request change request description structure"),
-    ],
-    environmentOnly: true,
-  },
-  {
     id: "source-control-writer-model",
     title: msg("Source control writer model"),
     to: "/settings/source-control",
     searchTerms: [
       msg("override generated commit change request pr titles descriptions branch bookmark"),
     ],
-    environmentOnly: true,
-    scope: "project-defaults",
-  },
-  {
-    id: "review-guides",
-    title: msg("Review guides (beta)"),
-    to: "/settings/source-control",
-    searchTerms: [msg("pull request pr guided review guide tour beta experimental")],
-    environmentOnly: true,
-  },
-  {
-    id: "review-guide-model",
-    title: msg("Review guide model"),
-    to: "/settings/source-control",
-    // Hidden until review guides are on, so a search lands on the switch that shows it.
-    targetId: "review-guides",
-    searchTerms: [msg("pull request pr guided review guide brief maintainer")],
-    environmentOnly: true,
-    scope: "project-defaults",
-  },
-  {
-    id: "review-guide-instructions",
-    title: msg("Review guide instructions"),
-    to: "/settings/source-control",
-    targetId: "review-guides",
-    searchTerms: [msg("pull request pr guided review guide preferences taste prompt custom")],
     environmentOnly: true,
     scope: "project-defaults",
   },
@@ -1358,14 +1316,6 @@ export const SETTINGS_SEARCH_ITEMS = [
       msg(
         "automatic machine environment resources cpu memory capacity preference weight shared subjects",
       ),
-    ],
-  },
-  {
-    id: "pull-request-routing",
-    title: msg("Pull request sharing"),
-    to: "/settings/connections",
-    searchTerms: [
-      `pull request routing trusted environments shared credentials permissions read actions source control ${SOURCE_CONTROL_HOST_LABELS}`,
     ],
   },
   {

@@ -1938,26 +1938,11 @@ const runOnce = Effect.fn("serverMetrics.runOnce")(function* (options: RunOption
           const clientScope = Effect.acquireRelease(Scope.make(), (scope, exit) =>
             Scope.close(scope, exit),
           );
-          // Each client also polls pull requests the way the sidebar and an open PR do.
           const connect = Effect.fn("serverMetrics.soakClient")(function* (
             threadIds: ReadonlyArray<string>,
           ) {
             // A heap snapshot pauses the server for longer than the default 5 s ping timeout.
-            const client = yield* attachClient(
-              server,
-              token,
-              threadIds,
-              undefined,
-              Duration.minutes(2),
-            );
-            yield* forge
-              .pollLikeWebClient({
-                list: client.rpc["pullRequests.list"],
-                summary: client.rpc["pullRequests.summary"],
-                checks: client.rpc["pullRequests.checks"],
-              })
-              .pipe(Effect.forkScoped);
-            return client;
+            return yield* attachClient(server, token, threadIds, undefined, Duration.minutes(2));
           });
           let scope = yield* clientScope;
           let client = yield* connect(threads).pipe(Scope.provide(scope));

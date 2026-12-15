@@ -119,10 +119,8 @@ describe("when: on default ref without open PR", () => {
     const reason = (action: DefaultBranchConfirmableAction, hasWorkingTreeChanges: boolean) =>
       resolveFeatureBranchUnavailableReason({ action, branchName: "main", hasWorkingTreeChanges });
     assert.isNull(reason("commit_push", true));
-    assert.isNull(reason("commit_push_pr", true));
     assert.isNotNull(reason("commit_push", false));
     assert.isNotNull(reason("push", true));
-    assert.isNotNull(reason("create_pr", true));
   });
 });
 
@@ -184,9 +182,7 @@ describe("requiresDefaultBranchConfirmation", () => {
   it("requires confirmation for push actions on default ref", () => {
     assert.isFalse(requiresDefaultBranchConfirmation("commit", true));
     assert.isTrue(requiresDefaultBranchConfirmation("push", true));
-    assert.isTrue(requiresDefaultBranchConfirmation("create_pr", true));
     assert.isTrue(requiresDefaultBranchConfirmation("commit_push", true));
-    assert.isTrue(requiresDefaultBranchConfirmation("commit_push_pr", true));
     assert.isFalse(requiresDefaultBranchConfirmation("commit_push", false));
     assert.isFalse(requiresDefaultBranchConfirmation("push", false));
   });

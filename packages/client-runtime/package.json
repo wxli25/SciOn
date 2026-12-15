@@ -3,10 +3,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./pull-request-diff-fold": {
-      "types": "./src/pullRequestDiffFold.ts",
-      "default": "./src/pullRequestDiffFold.ts"
-    },
     "./highlighting-extensions": {
       "types": "./src/highlightingExtensions.ts",
       "default": "./src/highlightingExtensions.ts"
@@ -263,10 +259,6 @@
       "types": "./src/state/filesystem.ts",
       "default": "./src/state/filesystem.ts"
     },
-    "./state/git": {
-      "types": "./src/state/git.ts",
-      "default": "./src/state/git.ts"
-    },
     "./state/command-output": {
       "types": "./src/state/commandOutput.ts",
       "default": "./src/state/commandOutput.ts"
@@ -330,10 +322,6 @@
     "./state/provider-instance-display": {
       "types": "./src/state/providerInstanceDisplay.ts",
       "default": "./src/state/providerInstanceDisplay.ts"
-    },
-    "./state/pull-requests": {
-      "types": "./src/state/pullRequests.ts",
-      "default": "./src/state/pullRequests.ts"
     },
     "./state/project-grouping": {
       "types": "./src/state/projectGrouping.ts",
@@ -503,10 +491,6 @@
       "types": "./src/work-log/scrollAnchor.ts",
       "default": "./src/work-log/scrollAnchor.ts"
     },
-    "./pull-request-link-input": {
-      "types": "./src/pullRequestLinkInput.ts",
-      "default": "./src/pullRequestLinkInput.ts"
-    },
     "./change-request-links": {
       "types": "./src/changeRequestLinks.ts",
       "default": "./src/changeRequestLinks.ts"
@@ -518,14 +502,6 @@
     "./thread-reference": {
       "types": "./src/threadReference.ts",
       "default": "./src/threadReference.ts"
-    },
-    "./pull-request-project-filter": {
-      "types": "./src/pullRequestProjectFilter.ts",
-      "default": "./src/pullRequestProjectFilter.ts"
-    },
-    "./thread-pull-request-compatibility": {
-      "types": "./src/threadPullRequestCompatibility.ts",
-      "default": "./src/threadPullRequestCompatibility.ts"
     },
     "./file-preview": {
       "types": "./src/filePreview.ts",
@@ -547,10 +523,6 @@
       "types": "./src/sourceControlClients.ts",
       "default": "./src/sourceControlClients.ts"
     },
-    "./review-guide-tour": {
-      "types": "./src/reviewGuideTour.ts",
-      "default": "./src/reviewGuideTour.ts"
-    },
     "./state/query-persistence": {
       "types": "./src/state/queryPersistence.ts",
       "default": "./src/state/queryPersistence.ts"
@@ -559,37 +531,9 @@
       "types": "./src/pullRequestMarkdown.ts",
       "default": "./src/pullRequestMarkdown.ts"
     },
-    "./pull-request-checks": {
-      "types": "./src/pullRequestChecks.ts",
-      "default": "./src/pullRequestChecks.ts"
-    },
-    "./pull-request-editing": {
-      "types": "./src/pullRequestEditing.ts",
-      "default": "./src/pullRequestEditing.ts"
-    },
-    "./pull-request-reactions": {
-      "types": "./src/pullRequestReactions.ts",
-      "default": "./src/pullRequestReactions.ts"
-    },
-    "./pull-request-reply": {
-      "types": "./src/pullRequestReply.ts",
-      "default": "./src/pullRequestReply.ts"
-    },
-    "./pull-request-query": {
-      "types": "./src/pullRequestQuery.ts",
-      "default": "./src/pullRequestQuery.ts"
-    },
     "./model-traits": {
       "types": "./src/modelTraits.ts",
       "default": "./src/modelTraits.ts"
-    },
-    "./pull-request-reviewers": {
-      "types": "./src/pullRequestReviewers.ts",
-      "default": "./src/pullRequestReviewers.ts"
-    },
-    "./pull-request-selection": {
-      "types": "./src/pullRequestSelection.ts",
-      "default": "./src/pullRequestSelection.ts"
     },
     "./provider-clients": {
       "types": "./src/providerClients.ts",

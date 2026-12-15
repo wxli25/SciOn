@@ -278,7 +278,6 @@ describe("detectComposerTrigger", () => {
   it.each(["\u3000", "\u00a0"])("detects completion after Unicode space %j", (space) => {
     for (const [token, kind, query] of [
       ["@src", "path", "src"],
-      ["#123", "pull-request", "123"],
       ["$review", "skill", "review"],
       ["/model", "slash-command", "model"],
     ]) {
@@ -334,22 +333,6 @@ describe("detectComposerTrigger", () => {
     "is it $5?",
   ])("does not detect a skill trigger for the amount in %j", (text) => {
     expect(detectComposerTrigger(text, text.length)).toBeNull();
-  });
-
-  it("detects a pull request number at a token boundary", () => {
-    const text = "Compare this with #8737";
-
-    expect(detectComposerTrigger(text, text.length)).toEqual({
-      kind: "pull-request",
-      query: "8737",
-      rangeStart: "Compare this with ".length,
-      rangeEnd: text.length,
-    });
-  });
-
-  it("does not keep pull request completion active for headings or embedded hashes", () => {
-    expect(detectComposerTrigger("# Heading", "# Heading".length)).toBeNull();
-    expect(detectComposerTrigger("issue#123", "issue#123".length)).toBeNull();
   });
 
   // regression: #936 @file autocomplete used the wrong cursor when typing mid-text

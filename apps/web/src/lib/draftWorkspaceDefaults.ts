@@ -39,40 +39,8 @@ function acceptsWorkspaceDefault(
   );
 }
 
-type CheckoutOutcome = boolean | "moved";
-
-const pendingCheckouts = new Map<DraftId, Promise<CheckoutOutcome>>();
-
-/**
- * A waiting send can resume only after the current checkout has been applied. Moving the draft
- * to another project drops the checkout, even if the draft moves back before it finishes.
- */
-export function trackPendingDraftCheckout(
-  draftId: DraftId,
-  projectRef: ScopedProjectRef,
-  checkoutReady: Promise<boolean>,
-) {
-  const { promise: settled, resolve } = Promise.withResolvers<CheckoutOutcome>();
-  const isCurrent = () => pendingCheckouts.get(draftId) === settled;
-  const release = (outcome: CheckoutOutcome) => {
-    unsubscribe();
-    if (isCurrent()) pendingCheckouts.delete(draftId);
-    resolve(outcome);
-  };
-  const unsubscribe = useComposerDraftStore.subscribe((state) => {
-    if (!isInProject(state.getDraftSession(draftId), projectRef)) release("moved");
-  });
-  pendingCheckouts.set(draftId, settled);
-  checkoutReady.then(release, () => release(false));
-  return isCurrent;
-}
-
 /** "moved" means the send waited on a checkout the draft left by changing projects. */
-export function readPendingWorkspaceDefault(
-  draftId: DraftId,
-): Promise<CheckoutOutcome | void> | null {
-  const checkout = pendingCheckouts.get(draftId);
-  if (checkout) return checkout;
+export function readPendingWorkspaceDefault(draftId: DraftId): Promise<void> | null {
   const pending = pendingDefaults.get(draftId);
   if (!pending) return null;
   const draft = useComposerDraftStore.getState().getDraftSession(draftId);

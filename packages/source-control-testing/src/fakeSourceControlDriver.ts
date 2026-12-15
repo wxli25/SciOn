@@ -1,8 +1,4 @@
-import {
-  SourceControlProviderKind,
-  type PullRequestReviewCapabilities,
-  type PullRequestReviewerCapabilities,
-} from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts";
 import {
   providerAuth,
   type SourceControlProviderDiscoverySpec,
@@ -12,65 +8,7 @@ import type { PullRequestProviderApi } from "@t3tools/source-control-core/server
 import type * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as Effect from "effect/Effect";
 
-const FULL_REVIEW: PullRequestReviewCapabilities = {
-  inlineComment: true,
-  reply: true,
-  resolve: true,
-  verdicts: ["comment", "approve", "request-changes"],
-};
-
-const FULL_REVIEWERS: PullRequestReviewerCapabilities = { request: true, listCandidates: true };
-
 const kindOf = (kind: string) => SourceControlProviderKind.make(kind);
-
-/**
- * A pull request provider that can do everything and holds nothing: lists are empty, writes
- * succeed, and reads a test did not supply die.
- */
-export function fakePullRequestProvider(
-  kind: string,
-  overrides: Partial<PullRequestProviderApi> = {},
-): PullRequestProviderApi {
-  return {
-    kind: kindOf(kind),
-    capabilities: {
-      diff: true,
-      comment: true,
-      actions: ["merge", "ready", "draft", "close", "reopen"],
-      mergeMethods: ["merge"],
-      search: true,
-      reactions: true,
-      review: FULL_REVIEW,
-      reviewers: FULL_REVIEWERS,
-      edit: { changeRequest: true, comment: true },
-      withheldFileDiff: true,
-    },
-    getViewer: () => Effect.succeed("bilal"),
-    getViewerPermissions: () =>
-      Effect.succeed({
-        actions: ["merge", "ready", "draft", "close", "reopen"],
-        comment: true,
-        resolve: true,
-        verdicts: ["comment", "approve", "request-changes"],
-        requestReviewers: true,
-      }),
-    listChangeRequests: () => Effect.succeed({ items: [], truncated: false, continues: true }),
-    getChangeRequest: () => Effect.die("unused"),
-    getChangeRequestActivity: () => Effect.die("unused"),
-    getDiff: () => Effect.die("unused"),
-    runAction: () => Effect.void,
-    updateChangeRequest: () => Effect.void,
-    comment: () => Effect.void,
-    updateComment: () => Effect.void,
-    submitReview: () => Effect.void,
-    replyToThread: () => Effect.void,
-    setThreadResolution: () => Effect.void,
-    setReaction: () => Effect.void,
-    listReviewerCandidates: () => Effect.succeed({ candidates: [], truncated: false }),
-    setReviewerRequest: () => Effect.void,
-    ...overrides,
-  };
-}
 
 type SourceControlProviderService = SourceControlProvider.SourceControlProvider["Service"];
 

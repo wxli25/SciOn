@@ -7,8 +7,6 @@ export const scionBackground: Readonly<Record<ScionBackgroundWork, boolean>> = {
   gitRemotePolling: false,
   /** Pulling projects that have automatic pull on, at startup and on a timer. */
   autoPull: false,
-  /** Syncing and watching pull requests, and pruning their cache. */
-  pullRequests: false,
   /** Running scheduled tasks and the webhooks that start them. */
   scheduledTasks: false,
   /** Following delegated tasks and thread moves on linked machines. */
@@ -22,7 +20,6 @@ export const scionBackground: Readonly<Record<ScionBackgroundWork, boolean>> = {
 type ScionBackgroundWork =
   | "gitRemotePolling"
   | "autoPull"
-  | "pullRequests"
   | "scheduledTasks"
   | "linkedEnvironments"
   | "cloudLink"
