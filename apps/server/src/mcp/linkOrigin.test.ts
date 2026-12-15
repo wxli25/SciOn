@@ -6,7 +6,9 @@ import {
   CommandId,
   ContextTransferId,
   EnvironmentId,
+  MessageId,
   NodeId,
+  type OrchestrationV2LinkOrigin,
   type OrchestrationV2Run,
   ProjectId,
   ProviderDriverKind,
@@ -16,7 +18,6 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
 import { McpSchema, McpServer } from "effect/ai";
 
@@ -45,10 +46,10 @@ import * as SourceControlRepositoryService from "../sourceControl/SourceControlR
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
+import { assertNotLinked, assertSameLink, callerLinkOrigin } from "./linkOrigin.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 import * as PeerLinkRequests from "../peer/PeerLinkRequests.ts";
-import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 
 // A linked environment's session drives this one's real orchestrator through
@@ -178,15 +179,7 @@ const layerTools = Layer.mergeAll(
   Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
   Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
   Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
-  Layer.provide(
-    Layer.merge(
-      Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
-      Layer.merge(
-        Layer.mock(ThreadImportService.ThreadImportService)({}),
-        HandoffTestkit.layerUnused,
-      ),
-    ),
-  ),
+  Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
   Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
   Layer.provide(Layer.mock(ThreadSearch.ThreadSearch)({})),
   Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
@@ -360,6 +353,197 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
       const claimed = yield* launch(claudeCode, "Claims a parent", { delegatedFrom });
       assert.equal((yield* projections.getThreadShell(claimed))?.delegatedFrom, undefined);
     }),
+  );
+
+  it.effect("keeps a retired moved-in thread's restricted link until a user adopts it", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const users = yield* usersOwnThread;
+      const restricted: OrchestrationV2LinkOrigin = {
+        sessionId: "laptop",
+        label: "T3 Code · laptop",
+        access: "auto",
+      };
+      const records = [
+        {
+          name: "retired moved-in restricted",
+          id: ThreadId.make("thread:import:0123456789abcdef0123456789abcdef"),
+          linkOrigin: restricted,
+          fenced: true,
+        },
+        {
+          name: "ordinary restricted",
+          id: ThreadId.make("thread:ordinary-restricted"),
+          linkOrigin: restricted,
+          fenced: true,
+        },
+        {
+          name: "retired moved-in adopted",
+          id: ThreadId.make("thread:import:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+          linkOrigin: { ...restricted, adopted: true as const },
+          fenced: false,
+        },
+        {
+          name: "retired moved-in full access",
+          id: ThreadId.make("thread:import:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+          linkOrigin: { ...restricted, access: "full-access" as const },
+          fenced: false,
+        },
+      ];
+      for (const record of records) {
+        yield* threads.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`create:${record.name}`),
+          threadId: record.id,
+          projectId,
+          title: record.name,
+          modelSelection: { instanceId, model: "gpt-5" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+          linkOrigin: record.linkOrigin,
+        });
+        const shell = yield* projections.getThreadShell(record.id);
+        // Reading or continuing a record never fills in `adopted` or erases its link.
+        assert.deepEqual(shell?.linkOrigin, record.linkOrigin, record.name);
+        const scope: McpInvocationContext.McpInvocationScope = {
+          environmentId: EnvironmentId.make("environment"),
+          requestNamespace: `thread:${record.name}`,
+          thread: {
+            threadId: record.id,
+            providerSessionId: "session",
+            providerInstanceId: instanceId,
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 0,
+        };
+        const caller = { scope, caller: shell! };
+        assert.deepEqual(callerLinkOrigin(caller), record.linkOrigin, record.name);
+        const crossLink = yield* assertSameLink(caller, {
+          id: users,
+          linkOrigin: undefined,
+        }).pipe(Effect.result);
+        assert.equal(
+          crossLink._tag === "Failure" ? crossLink.failure.code : "allowed",
+          record.fenced ? "capability_denied" : "allowed",
+          record.name,
+        );
+        const links = yield* assertNotLinked(caller, "use this environment's links").pipe(
+          Effect.result,
+        );
+        assert.equal(
+          links._tag === "Failure" ? links.failure.code : "allowed",
+          record.fenced ? "capability_denied" : "allowed",
+          record.name,
+        );
+      }
+
+      // A subagent of a retired restricted thread keeps the same fence.
+      const movedId = records[0]!.id;
+      const moved = (yield* threads.getThreadProjection(movedId)).thread;
+      const child = makeSubagentChildThread({
+        parentThread: moved,
+        childThreadId: ThreadId.make("thread:child-of-retired-moved"),
+        parentNodeId: NodeId.make("node:child-of-retired-moved"),
+        activeProviderThreadId: null,
+        providerInstanceId: instanceId,
+        modelSelection: { instanceId, model: "gpt-5" },
+        title: "Child of moved",
+        now: moved.createdAt,
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      assert.deepEqual(child.linkOrigin, restricted);
+    }),
+  );
+
+  it.effect(
+    "lets a retired moved-in thread continue locally while its restricted tools stay refused",
+    () =>
+      Effect.gen(function* () {
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const users = yield* usersOwnThread;
+        const movedId = ThreadId.make("thread:import:cccccccccccccccccccccccccccccccc");
+        const restricted: OrchestrationV2LinkOrigin = {
+          sessionId: "laptop",
+          label: "T3 Code · laptop",
+          access: "auto",
+        };
+        yield* threads.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create:moved-in-local"),
+          threadId: movedId,
+          projectId,
+          title: "Moved here",
+          modelSelection: { instanceId, model: "gpt-5" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+          linkOrigin: restricted,
+        });
+
+        // A person here can still read the old conversation and send a normal local follow-up.
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("moved-in-local-continue"),
+          threadId: movedId,
+          messageId: MessageId.make("moved-in-local-message"),
+          text: "Continue locally.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+        const after = yield* orchestrator.getThreadProjection(movedId);
+        assert.equal(
+          after.messages.find((message) => message.id === "moved-in-local-message")?.text,
+          "Continue locally.",
+        );
+        assert.isAbove(after.runs.length, 0);
+        assert.deepEqual(after.thread.linkOrigin, restricted);
+
+        // The thread's agent stays fenced: no other thread's work, project changes, or links.
+        const movedScope: McpInvocationContext.McpInvocationScope = {
+          environmentId: EnvironmentId.make("environment"),
+          requestNamespace: "thread:moved-in-local",
+          thread: {
+            threadId: movedId,
+            providerSessionId: "session",
+            providerInstanceId: instanceId,
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 0,
+        };
+        const rename = yield* call(movedScope, "t3_thread_update", {
+          threadId: users,
+          action: "rename",
+          title: "Hijacked",
+        });
+        assert.equal(failureCode(rename), "capability_denied");
+        const send = yield* call(movedScope, "t3_thread_send", {
+          threadId: users,
+          message: "Hijack",
+          clientRequestId: "moved-in-hijack",
+        });
+        assert.equal(failureCode(send), "capability_denied");
+        const projectUpdate = yield* call(movedScope, "t3_project_update", {
+          projectId,
+          title: "Hijacked",
+        });
+        assert.equal(failureCode(projectUpdate), "capability_denied");
+        assert.equal((yield* projections.getThreadShell(users))?.title, "The user's own");
+      }),
   );
 
   it.effect("changes only that link's threads below full access", () =>

@@ -24,7 +24,6 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as ThreadViewers from "../../orchestration-v2/ThreadViewers.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as HandoffTestkit from "../../peer/handoff/ThreadHandoff.testkit.ts";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { McpAttachmentInput } from "./attachment/input.ts";
@@ -1033,12 +1032,7 @@ it.effect("hides act-as-caller tools from a client caller", () =>
         Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
         Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
         Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-        Layer.provide(
-          Layer.merge(
-            Layer.mock(RemoteDelegation.RemoteDelegation)({}),
-            HandoffTestkit.layerUnused,
-          ),
-        ),
+        Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
       ),
     ),
   ),
@@ -1096,12 +1090,7 @@ it.effect.each(["t3_thread_interrupt"])(
           Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
           Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
           Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-          Layer.provide(
-            Layer.merge(
-              Layer.mock(RemoteDelegation.RemoteDelegation)({}),
-              HandoffTestkit.layerUnused,
-            ),
-          ),
+          Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
           Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
           Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
           Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
@@ -1147,12 +1136,7 @@ it.effect(
           Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
           Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
           Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-          Layer.provide(
-            Layer.merge(
-              Layer.mock(RemoteDelegation.RemoteDelegation)({}),
-              HandoffTestkit.layerUnused,
-            ),
-          ),
+          Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
           Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
           Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
           Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
@@ -1376,12 +1360,7 @@ it.effect(
           Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
           Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
           Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
-          Layer.provide(
-            Layer.merge(
-              Layer.mock(RemoteDelegation.RemoteDelegation)({}),
-              HandoffTestkit.layerUnused,
-            ),
-          ),
+          Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
         ),
       ),
     );

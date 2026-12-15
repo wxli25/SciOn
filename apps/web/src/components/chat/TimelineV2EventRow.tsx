@@ -1,18 +1,21 @@
-import { WorkLogBlock } from "./WorkLog";
+import { WorkLogBlock, WorkLogRow } from "./WorkLog";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  handoffRequestDisplay,
+  type HandoffRequestItem,
+} from "@t3tools/client-runtime/handoff-request";
 import { useAtomValue } from "@effect/atom-react";
 import { environmentThreadDetails } from "../../state/threads";
 import {
   subagentGroupSummary,
   summarizeSubagentStatuses,
 } from "@t3tools/client-runtime/state/subagent-display";
-import { useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { memo, use, useState } from "react";
-import { ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, MinusIcon } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { Collapsible, CollapsibleTrigger, CollapsiblePanel } from "../ui/collapsible";
 import { EnvironmentSubagentAvatar, SubagentElapsed, V2LifecycleRow } from "./V2LifecycleRow";
-import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
@@ -49,13 +52,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     );
   }
   if (item.type === "handoff_request") {
-    return (
-      <HandoffRequestCard
-        environmentId={ctx.activeThreadEnvironmentId}
-        item={item}
-        visibility={visibility}
-      />
-    );
+    return <LegacyHandoffRequestRow item={item} />;
   }
   if (item.type === "link_request") {
     return (
@@ -75,6 +72,24 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       onOpenThread={ctx.onOpenThread}
       onRetryWorkspacePreparation={
         retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
+      }
+    />
+  );
+}
+
+/** Old move requests stay readable, without any action now that moving threads is gone. */
+function LegacyHandoffRequestRow({ item }: { readonly item: HandoffRequestItem }) {
+  const m = useMessages();
+  const display = handoffRequestDisplay(item, m);
+  const Icon = display.accepted ? CheckIcon : MinusIcon;
+  return (
+    <WorkLogRow
+      data-v2-item-type={item.type}
+      icon={<Icon className="size-3.5 text-icon-muted" aria-hidden />}
+      label={
+        <>
+          {m(msg("Move this thread"))} · {display.label}
+        </>
       }
     />
   );

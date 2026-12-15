@@ -18,7 +18,6 @@ import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as HandoffTestkit from "./handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as TestClock from "effect/testing/TestClock";
@@ -46,7 +45,6 @@ import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerLinkRequests from "./PeerLinkRequests.ts";
-import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
 
 const laptop = descriptorOf("environment-laptop", "Laptop");
@@ -54,6 +52,7 @@ const box = descriptorOf("environment-box", "Box");
 const boxProject = ProjectId.make("project:box");
 const boxThread = ThreadId.make("thread:box-auto");
 const boxRun = RunId.make("run:box-auto");
+const retiredMovedThreadId = ThreadId.make("thread:import:ffffffffffffffffffffffffffffffff");
 
 /** What B's thread service was asked to do. */
 interface Seen {
@@ -271,15 +270,7 @@ const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
       Layer.provide(ServerSettings.layerTest()),
       Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
       Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
-      Layer.provide(
-        Layer.merge(
-          Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
-          Layer.merge(
-            Layer.mock(ThreadImportService.ThreadImportService)({}),
-            HandoffTestkit.layerUnused,
-          ),
-        ),
-      ),
+      Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
       Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
     ),
   );
@@ -336,12 +327,22 @@ const makeLaptop = Effect.gen(function* () {
                   // Work another environment's link started on this laptop.
                   linkOrigin: { sessionId: "session:desk", label: "T3 Code · Desk" },
                 }
-              : liveThreadShell(
-                  threadId,
-                  threadId === ThreadId.make("thread:laptop-plan")
-                    ? { runtimeMode: "full-access", interactionMode: "plan" }
-                    : { runtimeMode: "full-access" },
-                ),
+              : threadId === retiredMovedThreadId
+                ? {
+                    ...liveThreadShell(threadId, { runtimeMode: "full-access" }),
+                    // A legacy thread moved here over a link below full access.
+                    linkOrigin: {
+                      sessionId: "session:desk",
+                      label: "T3 Code · Desk",
+                      access: "auto",
+                    },
+                  }
+                : liveThreadShell(
+                    threadId,
+                    threadId === ThreadId.make("thread:laptop-plan")
+                      ? { runtimeMode: "full-access", interactionMode: "plan" }
+                      : { runtimeMode: "full-access" },
+                  ),
           ),
         getProjectThreadRecords: ({ threadId }) =>
           Effect.succeed({
@@ -363,10 +364,6 @@ const makeLaptop = Effect.gen(function* () {
           followUp: (_scope, _environmentId, _request, sent) => Effect.succeed(sent),
         }),
         Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
-        Layer.merge(
-          Layer.mock(ThreadImportService.ThreadImportService)({}),
-          HandoffTestkit.layerUnused,
-        ),
       ),
     ),
     Layer.fresh,
@@ -701,6 +698,25 @@ it.effect("refuses what a linked environment cannot take before anything leaves"
         ],
       ] as const) {
         const relayed = yield* a.call("thread:laptop-from-desk", name, args);
+        expect(failureOf(relayed), name).toMatchObject({ code: "capability_denied" });
+      }
+      // A retired moved-in thread below full access keeps that link's fence too.
+      for (const [name, args] of [
+        ["t3_thread_read", { environmentId: box.environmentId, threadId: boxThread }],
+        [
+          "t3_thread_send",
+          {
+            environmentId: box.environmentId,
+            threadId: boxThread,
+            message: "From the moved thread.",
+          },
+        ],
+        [
+          "t3_thread_launch",
+          { environmentId: box.environmentId, projectId: boxProject, title: "x" },
+        ],
+      ] as const) {
+        const relayed = yield* a.call(retiredMovedThreadId, name, args);
         expect(failureOf(relayed), name).toMatchObject({ code: "capability_denied" });
       }
       expect(yield* Ref.get(b.bearers)).toEqual([]);

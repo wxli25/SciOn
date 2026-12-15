@@ -43,6 +43,29 @@ const layerFor = (state: TaskFoldersTestState, policy?: ManagedPolicyDocument) =
     ),
   );
 
+it("fences restricted link origins from project commands unless adopted or full access", () => {
+  const restricted = { sessionId: "laptop", label: "T3 Code · laptop", access: "auto" as const };
+  const adopted = { ...restricted, adopted: true as const };
+  const full = { ...restricted, access: "full-access" as const };
+  assert.equal(TaskFolders.projectCommandsForLink(undefined), "permitted");
+  assert.equal(TaskFolders.projectCommandsForLink(restricted), "request-not-permitted");
+  assert.equal(TaskFolders.projectCommandsForLink(adopted), "permitted");
+  assert.equal(TaskFolders.projectCommandsForLink(full), "permitted");
+
+  const fullAccess = { runtimeMode: "full-access" as const, interactionMode: "default" as const };
+  const auto = { runtimeMode: "auto" as const, interactionMode: "default" as const };
+  assert.equal(
+    TaskFolders.projectCommandsForAgent(restricted, fullAccess, undefined),
+    "request-not-permitted",
+  );
+  assert.equal(TaskFolders.projectCommandsForAgent(adopted, fullAccess, undefined), "permitted");
+  assert.equal(
+    TaskFolders.projectCommandsForAgent(adopted, auto, undefined),
+    "agent-below-full-access",
+  );
+  assert.equal(TaskFolders.projectCommandsForAgent(full, fullAccess, undefined), "permitted");
+});
+
 const fixture = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;

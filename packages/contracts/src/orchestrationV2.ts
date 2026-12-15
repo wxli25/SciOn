@@ -113,8 +113,8 @@ const OrchestrationV2CreationFields = {
 
 /**
  * The linked environment whose agent started this work here: its MCP session, label and paired
- * access. Set at creation and carried by derived work. Only `adopted` changes, once, when a user
- * here takes over a thread that was moved here.
+ * access. Set at creation and carried by derived work. `adopted` stays on records whose user here
+ * already took over a moved thread; it is never filled in from a thread's id or state.
  */
 export const OrchestrationV2LinkOrigin = Schema.Struct({
   sessionId: TrimmedNonEmptyString,
@@ -131,9 +131,6 @@ export type OrchestrationV2LinkOrigin = typeof OrchestrationV2LinkOrigin.Type;
  */
 export const linkOriginIsFenced = (origin: OrchestrationV2LinkOrigin) =>
   origin.access !== "full-access" && origin.adopted !== true;
-
-/** Whether a thread arrived here through a move from a linked environment. */
-export const isMovedThreadId = (threadId: string) => threadId.startsWith("thread:import:");
 
 /**
  * The thread in a linked environment that delegated this one, when it did:
@@ -171,8 +168,8 @@ export const OrchestrationV2WorkflowOrigin = Schema.Struct({
 export type OrchestrationV2WorkflowOrigin = typeof OrchestrationV2WorkflowOrigin.Type;
 
 /**
- * A thread moving to a linked environment. `pending` waits for the thread's turn to end;
- * `departing` takes no new runs; `departed` continues there as `threadId` and only reads here.
+ * A legacy record of a thread moving to a linked environment. Kept so stored events and
+ * older sessions still decode; moving threads is no longer offered.
  */
 export const OrchestrationV2ThreadHandoff = Schema.Union([
   Schema.Struct({
@@ -3896,29 +3893,6 @@ const OrchestrationV2InternalCommand = Schema.Union([
     projectId: ProjectId,
   }),
   /**
-   * Lifts the fence from a thread that was moved here over a link below full access. Internal:
-   * only a user of this environment may, and no MCP caller can send it.
-   */
-  Schema.Struct({
-    type: Schema.Literal("thread.link-origin.adopt"),
-    commandId: CommandId,
-    threadId: ThreadId,
-  }),
-  /**
-   * Sets where a thread is in a move to a linked environment, or clears it
-   * (`handoff: null`). Moving to `pending` or `departing` requires none in
-   * progress, and `departing` requires no live or queued run, so a turn and
-   * a move never overlap. `expected` is the state this transition is from.
-   */
-  Schema.Struct({
-    type: Schema.Literal("thread.handoff.update"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    expected: Schema.NullOr(Schema.Literals(["pending", "departing", "departed", "failed"])),
-    handoff: Schema.NullOr(OrchestrationV2ThreadHandoff),
-    acceptRequestId: Schema.optional(TurnItemId),
-  }),
-  /**
    * Records a delegated task that runs in a linked environment: the task, its
    * node and its turn item on the parent, as `delegated_task.request` does,
    * without a child thread here. `remoteChild` is the thread already launched
@@ -4032,22 +4006,6 @@ const OrchestrationV2InternalCommand = Schema.Union([
     delivery: Schema.optional(OrchestrationV2SecretRequestDelivery),
     fields: Schema.optional(Schema.Array(OrchestrationV2SecretRequestField)),
     secretStatus: OrchestrationV2SecretRequestStatus,
-  }),
-  /** Internal so no client can mark a move accepted without the move starting. */
-  Schema.Struct({
-    type: Schema.Literal("handoff_request.record"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    runId: RunId,
-    nodeId: NodeId,
-    turnItemId: TurnItemId,
-    environmentId: Schema.optional(EnvironmentId),
-    label: Schema.optional(Schema.String),
-    projectId: Schema.optional(ProjectId),
-    continuationPrompt: Schema.optional(Schema.String),
-    handoffStatus: OrchestrationV2HandoffRequestStatus,
-    acceptedEnvironmentId: Schema.optional(EnvironmentId),
-    acceptedLabel: Schema.optional(Schema.String),
   }),
   /**
    * Records or updates a link an agent asked the user to make. Internal so no

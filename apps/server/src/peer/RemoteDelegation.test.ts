@@ -8,6 +8,7 @@ import {
   MessageId,
   type ModelSelection,
   NodeId,
+  type OrchestrationV2LinkOrigin,
   type OrchestrationV2Run,
   type OrchestratorMcpThreadReadInput,
   ProjectId,
@@ -28,7 +29,6 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import * as HandoffTestkit from "./handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -74,7 +74,6 @@ import * as PeerLinks from "./PeerLinks.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
 import * as RemoteDelegation from "./RemoteDelegation.ts";
 import * as PeerLinkRequests from "./PeerLinkRequests.ts";
-import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
 
 // The laptop's agent delegates a task to the box through a link. The box is
 // its real /mcp behind real OAuth, with one thread the test finishes; the
@@ -651,15 +650,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
     Layer.provide(layerBoxLaunches),
     Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
     Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
-    Layer.provide(
-      Layer.merge(
-        Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
-        Layer.merge(
-          Layer.mock(ThreadImportService.ThreadImportService)({}),
-          HandoffTestkit.layerUnused,
-        ),
-      ),
-    ),
+    Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
     Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
     Layer.provide(
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/p" }),
@@ -825,12 +816,6 @@ const makeLaptop = (
       ),
       Layer.provide(Layer.succeedContext(linking)),
       Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
-      Layer.provide(
-        Layer.merge(
-          Layer.mock(ThreadImportService.ThreadImportService)({}),
-          HandoffTestkit.layerUnused,
-        ),
-      ),
       Layer.provide(NodeCrypto.layer),
       Layer.provideMerge(layerThreads),
       Layer.provide(
@@ -953,16 +938,21 @@ const parentScope: McpInvocationContext.McpInvocationScope = {
 const seedParent = (
   laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>,
   parentModelSelection: ModelSelection = modelSelection,
+  options: {
+    readonly threadId?: ThreadId;
+    readonly linkOrigin?: OrchestrationV2LinkOrigin;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const now = yield* DateTime.now;
     const providerThreadId = ProviderThreadId.make("provider-thread:laptop-parent");
+    const threadId = options.threadId ?? parentThreadId;
     yield* laptopEnv.orchestrator.dispatch({
       type: "thread.create",
       createdBy: "user",
       creationSource: "web",
       commandId: CommandId.make("command:create:laptop-parent"),
-      threadId: parentThreadId,
+      threadId,
       projectId: ProjectId.make("project:laptop"),
       title: "Laptop parent",
       modelSelection: parentModelSelection,
@@ -970,6 +960,7 @@ const seedParent = (
       interactionMode: "default",
       branch: null,
       worktreePath: null,
+      ...(options.linkOrigin === undefined ? {} : { linkOrigin: options.linkOrigin }),
     });
     yield* laptopEnv.sink.write({
       commandId: CommandId.make("command:seed:laptop-parent"),
@@ -977,7 +968,7 @@ const seedParent = (
         {
           id: EventId.make("event:seed-provider-thread:laptop-parent"),
           type: "provider-thread.updated",
-          threadId: parentThreadId,
+          threadId,
           driver,
           providerInstanceId: instanceId,
           occurredAt: now,
@@ -986,7 +977,7 @@ const seedParent = (
             driver,
             providerInstanceId: instanceId,
             providerSessionId: null,
-            appThreadId: parentThreadId,
+            appThreadId: threadId,
             ownerNodeId: parentRootNode,
             nativeThreadRef: { driver, nativeId: "native:laptop-parent", strength: "strong" },
             nativeConversationHeadRef: null,
@@ -1002,7 +993,7 @@ const seedParent = (
         {
           id: EventId.make("event:seed-node:laptop-parent"),
           type: "node.updated",
-          threadId: parentThreadId,
+          threadId,
           runId: parentRunId,
           nodeId: parentRootNode,
           driver,
@@ -1010,7 +1001,7 @@ const seedParent = (
           occurredAt: now,
           payload: {
             id: parentRootNode,
-            threadId: parentThreadId,
+            threadId,
             runId: parentRunId,
             parentNodeId: null,
             rootNodeId: parentRootNode,
@@ -1029,14 +1020,14 @@ const seedParent = (
         {
           id: EventId.make("event:seed-run:laptop-parent"),
           type: "run.updated",
-          threadId: parentThreadId,
+          threadId,
           runId: parentRunId,
           nodeId: parentRootNode,
           providerInstanceId: instanceId,
           occurredAt: now,
           payload: {
             id: parentRunId,
-            threadId: parentThreadId,
+            threadId,
             ordinal: 1,
             providerInstanceId: instanceId,
             modelSelection: parentModelSelection,
@@ -2982,6 +2973,59 @@ it.effect("a local task runs in this thread's project", () =>
       });
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result.content)).toContain("invalid_request");
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a retired moved-in thread with a restricted link cannot delegate to the box", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* linkTo(a.links, b, "full-access");
+      const movedId = ThreadId.make("thread:import:999999999999999999999999999999999999");
+      yield* seedParent(a, modelSelection, {
+        threadId: movedId,
+        linkOrigin: {
+          sessionId: "session:desk",
+          label: "T3 Code · Desk",
+          access: "auto",
+        },
+      });
+      const result = yield* a.call(
+        "delegate_task",
+        {
+          task: "Run the full suite on the box.",
+          target: {
+            environmentId: box.environmentId,
+            providerInstanceId: instanceId,
+            model: "gpt-5.4",
+          },
+          mode: "async",
+          clientRequestId: "moved-restricted-delegate",
+        },
+        {
+          ...parentScope,
+          requestNamespace: "provider-session:moved-restricted",
+          thread: {
+            threadId: movedId,
+            providerSessionId: "provider-session:moved-restricted",
+            providerInstanceId: instanceId,
+          },
+        },
+      );
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain("capability_denied");
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+      expect(yield* Ref.get(thread.linkOrigin)).toBeNull();
+      expect(yield* Ref.get(thread.launchedWith)).toBeNull();
+      expect(yield* Ref.get(thread.stops)).toEqual([]);
+      expect((yield* a.orchestrator.getThreadProjection(movedId)).subagents).toHaveLength(0);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

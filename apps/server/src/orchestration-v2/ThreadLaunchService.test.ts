@@ -18,6 +18,7 @@ import {
   CommandId,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  EventId,
   GitCommandError,
   MessageId,
   RunId,
@@ -65,6 +66,7 @@ import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
+import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
@@ -354,6 +356,7 @@ function makeHarness(options: HarnessOptions = {}) {
       layerOutbox,
       layerDatabase,
       layerExternalServices,
+      layerOrchestrator,
     ),
     createWorktree,
     removeWorktree,
@@ -2067,59 +2070,97 @@ it.effect.each(["fails", "is interrupted", "is stopped again during retry"] as c
     }),
 );
 
-it.effect.each(["departing", "departed"] as const)("keeps setup stopped when %s", (state) =>
-  Effect.gen(function* () {
-    const fetchEntered = yield* Deferred.make<void>();
-    const harness = makeHarness({
-      fetchWorktreeBaseCommit: () =>
-        Deferred.succeed(fetchEntered, undefined).pipe(Effect.andThen(Effect.never)),
-    });
-    yield* Effect.gen(function* () {
-      const launches = yield* ThreadLaunch.ThreadLaunchService;
-      const threads = yield* ThreadManagement.ThreadManagementService;
-      const { threadId, projection } = yield* launches.launch(
-        launchInput({
-          command: "command:launch:moved-setup",
-          thread: "thread:launch:moved-setup",
-          message: "First message",
-          workspace: { type: "worktree", baseRef: "main", startFromOrigin: true },
-        }),
-      );
-      const runId = projection.runs[0]!.id;
-      yield* Deferred.await(fetchEntered);
-      yield* threads.dispatch({
-        type: "thread.stop",
-        commandId: CommandId.make("command:moved-setup:stop"),
-        threadId,
+it.effect.each(["pending", "departing", "departed", "failed"] as const)(
+  "lets a legacy %s thread retry its setup locally",
+  (state) =>
+    Effect.gen(function* () {
+      const fetchEntered = yield* Deferred.make<void>();
+      let fetches = 0;
+      const harness = makeHarness({
+        fetchWorktreeBaseCommit: () =>
+          Effect.suspend(() => {
+            fetches += 1;
+            return fetches === 1
+              ? Deferred.succeed(fetchEntered, undefined).pipe(Effect.andThen(Effect.never))
+              : Effect.succeed({ commitSha: "remote-main-sha", remoteRefName: "origin/main" });
+          }),
       });
-      yield* threads.dispatch({
-        type: "thread.handoff.update",
-        threadId,
-        commandId: CommandId.make("command:moved-setup:handoff"),
-        expected: null,
-        handoff: {
-          handoffId: "test-move",
-          environmentId: EnvironmentId.make("box"),
-          label: "Box",
-          ...(state === "departed"
-            ? { state, threadId: ThreadId.make("thread:destination") }
-            : { state, projectId }),
-        },
-      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const eventSink = yield* EventSink.EventSinkV2;
+        const { threadId, projection } = yield* launches.launch(
+          launchInput({
+            command: "command:launch:moved-setup",
+            thread: "thread:launch:moved-setup",
+            message: "First message",
+            workspace: { type: "worktree", baseRef: "main", startFromOrigin: true },
+          }),
+        );
+        const runId = projection.runs[0]!.id;
+        yield* Deferred.await(fetchEntered);
+        yield* threads.dispatch({
+          type: "thread.stop",
+          commandId: CommandId.make("command:moved-setup:stop"),
+          threadId,
+        });
+        const { thread } = yield* threads.getThreadRecords(threadId, []);
+        const handoff =
+          state === "pending"
+            ? {
+                state,
+                handoffId: "test-move",
+                environmentId: EnvironmentId.make("box"),
+                label: "Box",
+                projectId,
+                acceptedAt: "2026-01-01T00:00:00.000Z",
+              }
+            : state === "departing"
+              ? {
+                  state,
+                  handoffId: "test-move",
+                  environmentId: EnvironmentId.make("box"),
+                  label: "Box",
+                  projectId,
+                }
+              : state === "departed"
+                ? {
+                    state,
+                    handoffId: "test-move",
+                    environmentId: EnvironmentId.make("box"),
+                    label: "Box",
+                    threadId: ThreadId.make("thread:destination"),
+                  }
+                : {
+                    state,
+                    handoffId: "test-move",
+                    environmentId: EnvironmentId.make("box"),
+                    label: "Box",
+                    lastError: "The move failed.",
+                  };
+        yield* eventSink.write({
+          events: [
+            {
+              id: EventId.make(`command:moved-setup:handoff:${state}`),
+              type: "thread.metadata-updated",
+              threadId,
+              occurredAt: yield* DateTime.now,
+              payload: { ...thread, handoff },
+            },
+          ],
+        });
+        assert.equal((yield* threads.getThreadRecords(threadId, [])).thread.handoff?.state, state);
 
-      const error = yield* launches
-        .retryPreparation({
+        const retried = yield* launches.retryPreparation({
           commandId: CommandId.make("command:moved-setup:retry"),
           threadId,
           runId,
-        })
-        .pipe(Effect.flip);
-      const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
-      assert.equal(runs[0]?.status, "interrupted");
-      assert.equal(error._tag, "OrchestratorThreadMovedError");
-      assert.include(error, { state, label: "Box" });
-    }).pipe(Effect.provide(harness.layer));
-  }),
+        });
+        assert.isAbove(retried.sequence, 0);
+        const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
+        assert.notEqual(runs[0]?.status, "interrupted");
+      }).pipe(Effect.provide(harness.layer));
+    }),
 );
 
 it.effect("returns from prepareRun without retrying a scheduling failure", () =>
@@ -3408,6 +3449,70 @@ it.live(
         const full = yield* launch("full", "full-access");
         assert.equal(full.runs[0]?.status, "starting");
         assert.equal(yield* ran, "create\n");
+      }),
+    ),
+);
+
+it.live(
+  "a retired moved-in thread with a restricted link never runs a project's layout command",
+  () =>
+    withLayoutProject(({ ran }) =>
+      Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const movedId = ThreadId.make("thread:import:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee");
+        const linkOrigin = {
+          sessionId: "mcp-session:linked",
+          label: "Linked laptop",
+          access: "auto-accept-edits" as const,
+        };
+        yield* threads.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("launch:moved-restricted:create"),
+          threadId: movedId,
+          projectId,
+          title: "Moved with a restricted link",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+          linkOrigin,
+        });
+        yield* launches.launch({
+          ...launchInput({
+            command: "launch:moved-restricted",
+            thread: movedId,
+            message: "Continue",
+            workspace: { type: "worktree", baseRef: "main", branch: "feature/moved-restricted" },
+          }),
+          reuseExistingThread: true,
+        });
+        const settled = yield* preparationSettled(movedId);
+        assert.equal(settled.runs[0]?.status, "failed");
+        assert.isNull(settled.thread.worktreePath);
+        assert.equal(yield* ran, "");
+
+        yield* launches.retryPreparation({
+          commandId: CommandId.make("launch:moved-restricted:retry"),
+          threadId: movedId,
+          runId: settled.runs[0]!.id,
+        });
+        yield* threads.streamStoredEventsFrom({ threadId: movedId }).pipe(
+          Stream.filter(
+            (stored) =>
+              stored.event.type === "run.updated" &&
+              (stored.commandId?.endsWith(":release") === true ||
+                stored.event.payload.status === "failed"),
+          ),
+          Stream.take(2),
+          Stream.runDrain,
+        );
+        assert.equal(yield* ran, "");
+        const after = yield* threads.getThreadRecords(movedId, []);
+        assert.deepEqual(after.thread.linkOrigin, linkOrigin);
       }),
     ),
 );

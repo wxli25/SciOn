@@ -2596,58 +2596,168 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     }),
   );
 
-  it.effect.each(["departing", "departed"] as const)(
-    "does not start a turn on the source if a question is answered while %s",
+  it.effect.each(["pending", "departing", "departed", "failed"] as const)(
+    "reads a legacy %s thread and lets it continue locally",
     (state) =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const threadId = ThreadId.make("runtime-async-question-moving");
-        const projectId = ProjectId.make("runtime-async-question-moving-project");
+        const eventSink = yield* EventSink.EventSinkV2;
+        const threadId = ThreadId.make(`runtime-legacy-handoff-${state}`);
+        const projectId = ProjectId.make(`runtime-legacy-handoff-${state}-project`);
         yield* orchestrator.dispatch({
           type: "thread.create",
-          commandId: CommandId.make("async-question-moving-create"),
+          commandId: CommandId.make(`legacy-handoff-${state}-create`),
           createdBy: "user",
           creationSource: "web",
           threadId,
           projectId,
-          title: "Async question",
+          title: "Legacy thread",
           modelSelection,
           runtimeMode: "full-access",
           interactionMode: "default",
           branch: null,
           worktreePath: process.cwd(),
         });
-        const { requestId } = yield* seedPendingQuestion(threadId, null, { type: "message" });
-        yield* orchestrator.dispatch({
-          type: "thread.handoff.update",
-          commandId: CommandId.make("async-question-moving-departing"),
-          threadId,
-          expected: null,
-          handoff: {
-            handoffId: "test-move",
-            environmentId: EnvironmentId.make("box"),
-            label: "Box",
-            ...(state === "departing" ? { state, projectId } : { state, threadId }),
-          },
+        const before = yield* orchestrator.getThreadProjection(threadId);
+        const handoff =
+          state === "pending"
+            ? {
+                state,
+                handoffId: "test-move",
+                environmentId: EnvironmentId.make("box"),
+                label: "Box",
+                projectId,
+                acceptedAt: "2026-01-01T00:00:00.000Z",
+              }
+            : state === "departing"
+              ? {
+                  state,
+                  handoffId: "test-move",
+                  environmentId: EnvironmentId.make("box"),
+                  label: "Box",
+                  projectId,
+                }
+              : state === "departed"
+                ? {
+                    state,
+                    handoffId: "test-move",
+                    environmentId: EnvironmentId.make("box"),
+                    label: "Box",
+                    threadId: ThreadId.make("thread:destination"),
+                  }
+                : {
+                    state,
+                    handoffId: "test-move",
+                    environmentId: EnvironmentId.make("box"),
+                    label: "Box",
+                    lastError: "The move failed.",
+                  };
+        yield* eventSink.write({
+          events: [
+            {
+              id: EventId.make(`legacy-handoff-${state}-metadata`),
+              type: "thread.metadata-updated",
+              threadId,
+              occurredAt: yield* DateTime.now,
+              payload: { ...before.thread, handoff },
+            },
+          ],
         });
+        const legacy = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(legacy.thread.handoff?.state, state);
 
-        const error = yield* orchestrator
-          .dispatch({
-            type: "runtime-request.respond",
-            commandId: CommandId.make("async-question-moving-answer"),
-            threadId,
-            requestId,
-            answers: { color: "Blue", sizes: [], note: "" },
-          })
-          .pipe(Effect.match({ onFailure: (error) => error, onSuccess: () => ({}) }));
-        const { runs, runtimeRequests } = yield* orchestrator.getThreadProjection(threadId);
-        assert.lengthOf(runs, 0);
-        assert.include(error, { _tag: "OrchestratorThreadMovedError", state, label: "Box" });
-        assert.strictEqual(
-          runtimeRequests.find((request) => request.id === requestId)?.status,
-          "pending",
+        const messageId = MessageId.make(`legacy-handoff-${state}-message`);
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make(`legacy-handoff-${state}-send`),
+          threadId,
+          messageId,
+          text: "Continue here.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+        const after = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(after.thread.handoff?.state, state);
+        assert.equal(
+          after.messages.find((message) => message.id === messageId)?.text,
+          "Continue here.",
         );
+        assert.isAbove(after.runs.length, 0);
       }).pipe(Effect.provide(Layer.fresh(layerTest))),
+  );
+
+  it.effect("continues a retired moved-in restricted thread locally without adopting it", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const threadId = ThreadId.make("thread:import:dddddddddddddddddddddddddddddddd");
+      const projectId = ProjectId.make("runtime-legacy-moved-restricted-project");
+      const linkOrigin = {
+        sessionId: "laptop",
+        label: "T3 Code · laptop",
+        access: "auto" as const,
+      };
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("legacy-moved-restricted-create"),
+        createdBy: "user",
+        creationSource: "web",
+        threadId,
+        projectId,
+        title: "Legacy moved thread",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: process.cwd(),
+        linkOrigin,
+      });
+      const before = yield* orchestrator.getThreadProjection(threadId);
+      yield* eventSink.write({
+        events: [
+          {
+            id: EventId.make("legacy-moved-restricted-departed"),
+            type: "thread.metadata-updated",
+            threadId,
+            occurredAt: yield* DateTime.now,
+            payload: {
+              ...before.thread,
+              handoff: {
+                state: "departed",
+                handoffId: "test-move",
+                environmentId: EnvironmentId.make("box"),
+                label: "Box",
+                threadId: ThreadId.make("thread:destination"),
+              },
+            },
+          },
+        ],
+      });
+      const messageId = MessageId.make("legacy-moved-restricted-message");
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("legacy-moved-restricted-send"),
+        threadId,
+        messageId,
+        text: "Continue locally.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+      const after = yield* orchestrator.getThreadProjection(threadId);
+      // The person here sent a normal local message; the old link and move state stay as recorded.
+      assert.deepEqual(after.thread.linkOrigin, linkOrigin);
+      assert.equal(after.thread.handoff?.state, "departed");
+      assert.equal(
+        after.messages.find((message) => message.id === messageId)?.text,
+        "Continue locally.",
+      );
+      assert.isAbove(after.runs.length, 0);
+      assert.isEmpty(after.subagents);
+    }).pipe(Effect.provide(Layer.fresh(layerTest))),
   );
 
   it.effect("sends an async answer's files as attachments on the answer message", () =>

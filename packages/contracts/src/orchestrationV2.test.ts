@@ -13,7 +13,9 @@ import {
 } from "./index.ts";
 import {
   latestProviderTurnForAttempt,
+  linkOriginIsFenced,
   OrchestrationV2CheckpointFileSummary,
+  OrchestrationV2ThreadHandoff,
   OrchestrationV2FileSearchResult,
   repositoryRewindCheckpoint,
   OrchestrationV2ProviderCapabilities,
@@ -28,9 +30,12 @@ import {
   OrchestrationV2TurnItemJson,
   withMessageSenderNote,
 } from "./orchestrationV2.ts";
+import { WS_METHODS } from "./rpc.ts";
 
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
 
+const decodeOrchestrationV2ThreadHandoff = Schema.decodeSync(OrchestrationV2ThreadHandoff);
+const decodeOrchestrationV2TurnItem = Schema.decodeSync(OrchestrationV2TurnItem);
 const decodeOrchestrationV2TurnItemJson = Schema.decodeUnknownSync(OrchestrationV2TurnItemJson);
 const encodeOrchestrationV2TurnItemJson = Schema.encodeSync(OrchestrationV2TurnItemJson);
 const decodeOrchestrationV2Subagent = Schema.decodeUnknownSync(OrchestrationV2Subagent);
@@ -48,6 +53,48 @@ const decodeOrchestrationV2ProviderCapabilities = Schema.decodeUnknownSync(
 );
 
 describe("orchestration V2 contracts", () => {
+  it("still decodes legacy thread handoff records while their RPCs are gone", () => {
+    const handoff = decodeOrchestrationV2ThreadHandoff({
+      state: "departed",
+      handoffId: "handoff-1",
+      environmentId: "environment-box",
+      label: "Box",
+      threadId: "thread-there",
+    });
+    expect(handoff).toMatchObject({ state: "departed", label: "Box" });
+    const item = decodeOrchestrationV2TurnItem({
+      id: "item-handoff-request",
+      threadId: "thread-1",
+      runId: "run-1",
+      nodeId: "node-1",
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "cancelled",
+      title: "Move this thread",
+      startedAt: now,
+      completedAt: now,
+      updatedAt: now,
+      type: "handoff_request",
+      handoffStatus: "pending",
+    });
+    expect(item).toMatchObject({ type: "handoff_request", handoffStatus: "pending" });
+    expect(WS_METHODS).not.toHaveProperty("threadHandoffStart");
+    expect(WS_METHODS).not.toHaveProperty("threadHandoffOptions");
+    expect(WS_METHODS).not.toHaveProperty("threadHandoffCancel");
+    expect(WS_METHODS).not.toHaveProperty("threadHandoffAdopt");
+  });
+
+  it("keeps a restricted legacy link origin fenced unless it is adopted or full access", () => {
+    const restricted = { sessionId: "s", label: "Laptop", access: "auto" as const };
+    expect(linkOriginIsFenced(restricted)).toBe(true);
+    expect(linkOriginIsFenced({ ...restricted, access: undefined })).toBe(true);
+    expect(linkOriginIsFenced({ ...restricted, adopted: true })).toBe(false);
+    expect(linkOriginIsFenced({ ...restricted, access: "full-access" })).toBe(false);
+  });
+
   it("preserves trailing spaces in file search result paths on the wire", () => {
     const codec = Schema.toCodecJson(OrchestrationV2FileSearchResult);
     const result = { fileName: "docs/Release notes.md ", line: 3 };

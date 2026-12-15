@@ -1888,11 +1888,10 @@ describe("filterSidebarProjectScopeItems", () => {
 });
 
 describe("filterSidebarV2VisibleThreads", () => {
-  it("lists a moved thread once, where it continues", () => {
+  it("keeps old local copies readable as ordinary listed threads", () => {
     const here = EnvironmentId.make("environment-here");
-    const there = EnvironmentId.make("environment-there");
-    const thread = (environmentId: EnvironmentId, id: string) => ({
-      environmentId,
+    const thread = (id: string, overrides: { archivedAt?: string | null } = {}) => ({
+      environmentId: here,
       id: ThreadId.make(id),
       projectId: "project",
       archivedAt: null,
@@ -1901,40 +1900,18 @@ describe("filterSidebarV2VisibleThreads", () => {
         parentThreadId: null,
         relationshipToParent: null,
       },
+      ...overrides,
     });
-    const visible = filterSidebarV2VisibleThreads(
-      [
-        {
-          ...thread(here, "thread-left-behind"),
-          handoff: {
-            state: "departed" as const,
-            environmentId: there,
-            handoffId: "handoff-1",
-            label: "There",
-            threadId: ThreadId.make("thread-continues"),
-          },
-        },
-        thread(there, "thread-continues"),
-      ],
-      null,
-      new Set(),
-    );
-    expect(visible.map((entry) => entry.id)).toEqual(["thread-continues"]);
-
-    // An archived continuation is not listed, so the copy left behind still is.
-    const left = {
-      ...thread(here, "thread-left"),
-      handoff: {
-        state: "departed" as const,
-        environmentId: there,
-        handoffId: "handoff-2",
-        label: "There",
-        threadId: ThreadId.make("thread-archived-there"),
-      },
-    };
-    const archived = { ...thread(there, "thread-archived-there"), archivedAt: "2026-01-01" };
     expect(
-      filterSidebarV2VisibleThreads([left, archived], null, new Set()).map((entry) => entry.id),
-    ).toEqual(["thread-left"]);
+      filterSidebarV2VisibleThreads(
+        [
+          thread("thread-left-behind"),
+          thread("thread-continues"),
+          thread("archived", { archivedAt: "2026-01-01" }),
+        ],
+        null,
+        new Set(),
+      ).map((entry) => entry.id),
+    ).toEqual(["thread-left-behind", "thread-continues"]);
   });
 });
