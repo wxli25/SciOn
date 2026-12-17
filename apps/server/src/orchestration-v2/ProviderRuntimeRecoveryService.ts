@@ -109,19 +109,21 @@ function isNonterminalTurnItemStatus(status: string): boolean {
 }
 
 /**
- * A delegate_task child. Its own thread is reconciled and continued on its own
- * (here, or in the linked environment it runs in) and reports back through
- * the app, so it is not provider background work.
+ * A delegate_task child with its own thread here. Its thread is reconciled and
+ * continued on its own and reports back through the app, so it is not provider
+ * background work. Legacy tasks started in a linked environment have no child
+ * thread here and are settled by recovery instead.
  */
 function isAppOwnedDelegation(task: {
   readonly origin: OrchestrationV2Subagent["origin"];
   readonly childThreadId: ThreadId | null;
-  readonly remoteChild?: OrchestrationV2Subagent["remoteChild"];
 }): boolean {
-  return (
-    task.origin === "app_owned" && (task.childThreadId !== null || task.remoteChild !== undefined)
-  );
+  return task.origin === "app_owned" && task.childThreadId !== null;
 }
+
+/** Result recorded for a legacy remote task whose environment is no longer reachable. */
+export const LEGACY_REMOTE_TASK_RESULT =
+  "This task was started in a linked environment, which is no longer supported. It was not restarted or run here, and its result is unavailable.";
 
 function isAppOwnedDelegationItem(
   item: OrchestrationV2ThreadProjection["turnItems"][number],
@@ -837,6 +839,75 @@ export const make = Effect.gen(function* () {
             message: detail,
           },
         });
+      }
+      // Legacy tasks delegated to a removed linked environment have no child thread here.
+      // Settle them read-only so they cannot look live or hold waits forever; nothing is
+      // resent, restarted, or run locally for them.
+      for (const task of projection.subagents ?? []) {
+        if (
+          task.origin !== "app_owned" ||
+          task.childThreadId !== null ||
+          task.remoteChild === undefined
+        )
+          continue;
+        const active = isOrchestrationV2WorkActive(task.status);
+        const completionHeld =
+          task.completionDelivery?.state === "pending" ||
+          task.completionDelivery?.state === "claimed";
+        if (!active && task.result !== null && !completionHeld) continue;
+        const result = task.result ?? LEGACY_REMOTE_TASK_RESULT;
+        const completedAt = task.completedAt ?? now;
+        events.push({
+          id: yield* allocateEventId(),
+          type: "subagent.updated",
+          threadId: projection.thread.id,
+          ...(task.runId === null ? {} : { runId: task.runId }),
+          nodeId: task.id,
+          driver: task.driver,
+          providerInstanceId: task.providerInstanceId,
+          occurredAt: now,
+          payload: {
+            ...task,
+            ...(active ? { status: "failed" as const, result, completedAt } : {}),
+            ...(completionHeld
+              ? { completionDelivery: { state: "disposed" as const, observedByRunId: null } }
+              : {}),
+            updatedAt: now,
+          },
+        });
+        if (!active) continue;
+        const node = projection.nodes.find((candidate) => candidate.id === task.id);
+        if (node !== undefined && isOrchestrationV2WorkActive(node.status)) {
+          events.push({
+            id: yield* allocateEventId(),
+            type: "node.updated",
+            threadId: projection.thread.id,
+            ...(node.runId === null ? {} : { runId: node.runId }),
+            nodeId: node.id,
+            occurredAt: now,
+            payload: { ...node, status: "failed", completedAt },
+          });
+        }
+        const item = projection.turnItems.find(
+          (candidate) => candidate.type === "subagent" && candidate.subagentId === task.id,
+        );
+        if (item !== undefined && isOrchestrationV2WorkActive(item.status)) {
+          events.push({
+            id: yield* allocateEventId(),
+            type: "turn-item.updated",
+            threadId: projection.thread.id,
+            ...(item.runId === null ? {} : { runId: item.runId }),
+            ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+            occurredAt: now,
+            payload: {
+              ...item,
+              status: "failed",
+              result,
+              completedAt,
+              updatedAt: now,
+            } as OrchestrationV2ThreadProjection["turnItems"][number],
+          });
+        }
       }
       // Blocking waits die with their turn; let child results wake the parent continuation as async tasks.
       const cutRunIds = new Set(runs.map((run) => run.id));

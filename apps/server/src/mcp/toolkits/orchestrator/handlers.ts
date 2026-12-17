@@ -2,7 +2,6 @@ import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
 
-import * as RemoteDelegation from "../../../peer/RemoteDelegation.ts";
 import { readCaller } from "../../threadAccess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -100,22 +99,13 @@ const handlers = {
         return yield* service.update(scope, input);
       }),
   ),
-  t3_thread_send: McpToolAccess.afterForwarding(
-    McpToolAccess.writesThreads(
-      (input) => [input.threadId],
-      (input) =>
-        Effect.gen(function* () {
-          const scope = yield* McpInvocationContext.McpInvocationContext;
-          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-          return yield* service.sendToThread(scope, input);
-        }),
-    ),
-    // There the thread's parent is here, so only this side can make a follow-up a task.
-    (input, environmentId, sent) =>
+  t3_thread_send: McpToolAccess.writesThreads(
+    (input) => [input.threadId],
+    (input) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
-        const remote = yield* RemoteDelegation.RemoteDelegation;
-        return yield* remote.followUp(scope, environmentId, input, sent);
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        return yield* service.sendToThread(scope, input);
       }),
   ),
   t3_thread_wait: McpToolAccess.reads((input) =>

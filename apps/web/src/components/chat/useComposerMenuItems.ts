@@ -1,10 +1,8 @@
 import { useGT, useMessages } from "gt-react";
 import {
-  matchComposerEnvironmentItems,
   matchComposerProjectItems,
   matchComposerThreadItems,
 } from "@t3tools/client-runtime/composerThreadItems";
-import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import type {
   EnvironmentId,
@@ -16,7 +14,6 @@ import type {
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 
 import type { ComposerTrigger } from "../../composer-logic";
-import type { DraftId } from "../../composerDraftStore";
 import { basenameOfPath } from "../../pierre-icons";
 import {
   getProviderSkillsForSlashMenu,
@@ -24,8 +21,6 @@ import {
 } from "@t3tools/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
-import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
-import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
 import { useComposerPathSearch, useThreadSearch } from "~/state/queries";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
 import { matchComposerModelItems } from "./composerModelMentions";
@@ -40,7 +35,6 @@ import {
 export function useComposerMenuItems({
   composerTrigger,
   environmentId,
-  linkedEnvironments,
   gitCwd,
   activeThreadId,
   sideChatAvailable,
@@ -52,12 +46,10 @@ export function useComposerMenuItems({
   selectedProviderSlashCommands,
   showSkillsInSlashMenu,
   workspaceSkillsScanning,
-  questionAttachmentTarget,
   modelMentions,
 }: {
   readonly composerTrigger: ComposerTrigger | null;
   readonly environmentId: EnvironmentId;
-  readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
   readonly gitCwd: string | null;
   readonly activeThreadId: ThreadId | null;
   readonly sideChatAvailable: boolean;
@@ -69,7 +61,6 @@ export function useComposerMenuItems({
   readonly selectedProviderSlashCommands: ServerProvider["slashCommands"];
   readonly showSkillsInSlashMenu: boolean;
   readonly workspaceSkillsScanning: boolean;
-  readonly questionAttachmentTarget: DraftId | null;
   readonly modelMentions: {
     readonly instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
     readonly modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>>;
@@ -84,21 +75,8 @@ export function useComposerMenuItems({
   const isPathTrigger = composerTriggerKind === "path";
   const environmentThreadShells = useVisibleThreadShells(isPathTrigger);
   const projects = useProjects();
-  // Mounts older settled threads matching the mention, here and on linked machines, which shells
-  // may leave out.
-  useThreadSearch(
-    isPathTrigger ? [environmentId, ...linkedEnvironments.keys()] : [],
-    pathTriggerQuery,
-    { titlesOnly: true },
-  );
-  // The user's machines feed `@` machine matches; the catalog summary is cheap and stable.
-  const environmentIdentities = useEnvironmentIdentities();
-  const environmentMachines = useEnvironmentMachines();
-  const offersMachines = useAtomValue(offersLinkedEnvironmentsAtom(environmentId));
-  const mentionableEnvironments = environmentIdentities.map((identity) => ({
-    ...identity,
-    machine: environmentMachines.get(identity.environmentId) ?? ("server" as const),
-  }));
+  // Mounts older settled threads matching the mention, which shells may leave out.
+  useThreadSearch(isPathTrigger ? [environmentId] : [], pathTriggerQuery, { titlesOnly: true });
   const workspaceEntries = useComposerPathSearch(
     {
       environmentId,
@@ -116,25 +94,12 @@ export function useComposerMenuItems({
           {
             shells: environmentThreadShells,
             environmentId,
-            linkedEnvironments,
             excludeThreadId: activeThreadId,
             query: composerTrigger.query,
             now,
           },
           messages,
         ),
-        // An answer to an agent's question carries thread links, not machines.
-        ...(questionAttachmentTarget === null && offersMachines
-          ? matchComposerEnvironmentItems(
-              {
-                environments: mentionableEnvironments,
-                linkedEnvironments,
-                environmentId,
-                query: composerTrigger.query,
-              },
-              messages,
-            )
-          : []),
         ...matchComposerModelItems({
           instanceEntries: modelMentions.instanceEntries,
           modelOptionsByInstance: modelMentions.modelOptionsByInstance,

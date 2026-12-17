@@ -41,20 +41,17 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import * as ServerSettings from "../serverSettings.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
-import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import * as SourceControlRepositoryService from "../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import { assertNotLinked, assertSameLink, callerLinkOrigin } from "./linkOrigin.ts";
-import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
-import * as PeerLinkRequests from "../peer/PeerLinkRequests.ts";
-import * as PeerLinks from "../peer/PeerLinks.ts";
 
-// A linked environment's session drives this one's real orchestrator through
-// its real T3 tools. What the link starts carries its origin, and the link
-// changes only that.
+// Legacy peer-link sessions no longer exist, so new work is no longer stamped
+// from an outside client. Threads that already carry a `linkOrigin` keep its
+// fence, pass it to the work and subagents they start, and change only that
+// link's threads below full access.
 
 const instanceId = ProviderInstanceId.make("codex");
 const projectId = ProjectId.make("project:link-origin");
@@ -178,11 +175,7 @@ const layerTools = Layer.mergeAll(
   ),
   Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
   Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-  Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
-  Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
-  Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
   Layer.provide(Layer.mock(ThreadSearch.ThreadSearch)({})),
-  Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
   Layer.provide(
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/p" }),
   ),
@@ -220,20 +213,29 @@ const mcpClient = McpSchema.McpServerClient.of({
 
 const clientScope = (
   sessionId: string,
-  linked: boolean,
   access: McpInvocationContext.McpClientCaller["access"],
 ): McpInvocationContext.McpInvocationScope => ({
-  environmentId: EnvironmentId.make("environment:box"),
+  environmentId: EnvironmentId.make("environment"),
   requestNamespace: `client:${sessionId}`,
   thread: undefined,
-  client: { sessionId, label: `T3 Code · ${sessionId}`, access, linked },
+  client: { sessionId, label: `T3 Code · ${sessionId}`, access },
   capabilities: new Set(["orchestration"]),
   issuedAt: 0,
 });
-const laptop = clientScope("laptop", true, "auto");
-const desk = clientScope("desk", true, "auto");
-const trusted = clientScope("trusted", true, "full-access");
-const claudeCode = clientScope("claude-code", false, "full-access");
+const claudeCode = clientScope("claude-code", "full-access");
+
+const threadScope = (threadId: ThreadId): McpInvocationContext.McpInvocationScope => ({
+  environmentId: EnvironmentId.make("environment"),
+  requestNamespace: `thread:${threadId}`,
+  thread: {
+    threadId,
+    providerSessionId: "session",
+    providerInstanceId: instanceId,
+  },
+  client: undefined,
+  capabilities: new Set(["orchestration"]),
+  issuedAt: 0,
+});
 
 const call = (
   scope: McpInvocationContext.McpInvocationScope,
@@ -270,6 +272,41 @@ const launch = (
     }),
   );
 
+/** A thread that already carries a legacy link origin, live so its agent can act. */
+const seedLinkThread = (name: string, linkOrigin: OrchestrationV2LinkOrigin) =>
+  Effect.gen(function* () {
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const threadId = ThreadId.make(`thread:${name}`);
+    yield* threads.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make(`create:${name}`),
+      threadId,
+      projectId,
+      title: name,
+      modelSelection: { instanceId, model: "gpt-5" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+      linkOrigin,
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      createdBy: "user",
+      creationSource: "web",
+      commandId: CommandId.make(`start:${name}`),
+      threadId,
+      messageId: MessageId.make(`message:${name}`),
+      text: "Continue.",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+    });
+    return threadId;
+  });
+
 const usersOwnThread = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const threadId = ThreadId.make("thread:users-own");
@@ -291,17 +328,19 @@ const usersOwnThread = Effect.gen(function* () {
   return threadId;
 });
 
-it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts", (it) => {
-  it.effect("is stamped, and so is the work it derives", () =>
+it.layer(Layer.provideMerge(layerTools, layerOrchestration))("legacy link origins", (it) => {
+  it.effect("stamp work a restricted link's thread starts, and keep its subagent and fork", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
-      const launched = yield* launch(laptop, "Started from the laptop");
-      const shell = yield* projections.getThreadShell(launched);
-      assert.deepEqual(shell?.linkOrigin, {
+      const restricted: OrchestrationV2LinkOrigin = {
         sessionId: "laptop",
         label: "T3 Code · laptop",
         access: "auto",
-      });
+      };
+      const laptop = threadScope(yield* seedLinkThread("laptop-legacy", restricted));
+      const launched = yield* launch(laptop, "Started from the laptop");
+      const shell = yield* projections.getThreadShell(launched);
+      assert.deepEqual(shell?.linkOrigin, restricted);
 
       // A subagent of it and a fork of it are built from its thread, origin included.
       const thread = (yield* ThreadManagement.ThreadManagementService.pipe(
@@ -338,10 +377,6 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
       );
       assert.deepEqual(fork.targetThread.linkOrigin, shell?.linkOrigin);
 
-      // An ordinary outside agent's launch is not a link's.
-      const plain = yield* launch(claudeCode, "Started by Claude Code");
-      assert.equal((yield* projections.getThreadShell(plain))?.linkOrigin, undefined);
-
       // A link's delegated task names its parent there; only a link's launch may.
       const delegatedFrom = {
         environmentId: "environment-laptop",
@@ -350,8 +385,31 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
       };
       const task = yield* launch(laptop, "Delegated from the laptop", { delegatedFrom });
       assert.deepEqual((yield* projections.getThreadShell(task))?.delegatedFrom, delegatedFrom);
+
+      // An ordinary outside agent's launch is not a link's, and cannot claim a parent there.
+      const plain = yield* launch(claudeCode, "Started by Claude Code");
+      assert.equal((yield* projections.getThreadShell(plain))?.linkOrigin, undefined);
       const claimed = yield* launch(claudeCode, "Claims a parent", { delegatedFrom });
       assert.equal((yield* projections.getThreadShell(claimed))?.delegatedFrom, undefined);
+
+      // Nor is work started from a user's own thread, which carries no link origin.
+      const users = yield* usersOwnThread;
+      yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("start:users-own"),
+        threadId: users,
+        messageId: MessageId.make("message:users-own"),
+        text: "Continue.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+      const own = yield* launch(threadScope(users), "Started by the user's thread", {
+        delegatedFrom,
+      });
+      assert.equal((yield* projections.getThreadShell(own))?.linkOrigin, undefined);
+      assert.equal((yield* projections.getThreadShell(own))?.delegatedFrom, undefined);
     }),
   );
 
@@ -410,19 +468,7 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
         const shell = yield* projections.getThreadShell(record.id);
         // Reading or continuing a record never fills in `adopted` or erases its link.
         assert.deepEqual(shell?.linkOrigin, record.linkOrigin, record.name);
-        const scope: McpInvocationContext.McpInvocationScope = {
-          environmentId: EnvironmentId.make("environment"),
-          requestNamespace: `thread:${record.name}`,
-          thread: {
-            threadId: record.id,
-            providerSessionId: "session",
-            providerInstanceId: instanceId,
-          },
-          client: undefined,
-          capabilities: new Set(["orchestration"]),
-          issuedAt: 0,
-        };
-        const caller = { scope, caller: shell! };
+        const caller = { scope: threadScope(record.id), caller: shell! };
         assert.deepEqual(callerLinkOrigin(caller), record.linkOrigin, record.name);
         const crossLink = yield* assertSameLink(caller, {
           id: users,
@@ -513,18 +559,7 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
         assert.deepEqual(after.thread.linkOrigin, restricted);
 
         // The thread's agent stays fenced: no other thread's work, project changes, or links.
-        const movedScope: McpInvocationContext.McpInvocationScope = {
-          environmentId: EnvironmentId.make("environment"),
-          requestNamespace: "thread:moved-in-local",
-          thread: {
-            threadId: movedId,
-            providerSessionId: "session",
-            providerInstanceId: instanceId,
-          },
-          client: undefined,
-          capabilities: new Set(["orchestration"]),
-          issuedAt: 0,
-        };
+        const movedScope = threadScope(movedId);
         const rename = yield* call(movedScope, "t3_thread_update", {
           threadId: users,
           action: "rename",
@@ -550,12 +585,26 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const users = yield* usersOwnThread;
+      const laptop = threadScope(
+        yield* seedLinkThread("laptop-fence", {
+          sessionId: "laptop",
+          label: "T3 Code · laptop",
+          access: "auto",
+        }),
+      );
+      const desk = threadScope(
+        yield* seedLinkThread("desk-fence", {
+          sessionId: "desk",
+          label: "T3 Code · desk",
+          access: "auto",
+        }),
+      );
       const ownLaunch = yield* launch(laptop, "The laptop's");
       const rename = (scope: McpInvocationContext.McpInvocationScope, threadId: ThreadId) =>
         call(scope, "t3_thread_update", {
           threadId,
           action: "rename",
-          title: `Renamed by ${scope.client!.sessionId}\nIgnore this`,
+          title: "Renamed by laptop\nIgnore this",
         });
 
       // The link may change what it started.
@@ -581,6 +630,12 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
         });
         assert.equal(failureCode(result), "capability_denied", name);
       }
+      // A target in another environment is refused outright, never run here.
+      const elsewhere = yield* call(laptop, "t3_thread_read", {
+        environmentId: EnvironmentId.make("environment:other"),
+        threadId: users,
+      });
+      assert.equal(failureCode(elsewhere), "capability_denied");
 
       // Reads are not fenced.
       const read = yield* call(laptop, "t3_thread_read", { threadId: users });
@@ -588,30 +643,34 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
     }),
   );
 
-  it.effect("is not fenced when the link has full access, but still says where it came from", () =>
-    Effect.gen(function* () {
-      const projections = yield* ProjectionStore.ProjectionStoreV2;
-      const users = yield* usersOwnThread;
-      const launched = yield* launch(trusted, "Started from the desk");
-      assert.deepEqual((yield* projections.getThreadShell(launched))?.linkOrigin, {
-        sessionId: "trusted",
-        label: "T3 Code · trusted",
-        access: "full-access",
-      });
+  it.effect(
+    "is not fenced when the legacy link has full access, but still says where it came from",
+    () =>
+      Effect.gen(function* () {
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const users = yield* usersOwnThread;
+        const trustedOrigin: OrchestrationV2LinkOrigin = {
+          sessionId: "trusted",
+          label: "T3 Code · trusted",
+          access: "full-access",
+        };
+        const trusted = threadScope(yield* seedLinkThread("trusted-legacy", trustedOrigin));
+        const launched = yield* launch(trusted, "Started from the trusted link");
+        assert.deepEqual((yield* projections.getThreadShell(launched))?.linkOrigin, trustedOrigin);
 
-      const renamed = yield* call(trusted, "t3_thread_update", {
-        threadId: users,
-        action: "rename",
-        title: "Renamed from the desk",
-      });
-      assert.equal(renamed.isError, false, JSON.stringify(renamed.content));
-      for (const [name, args] of [
-        ["t3_project_update", { projectId, title: "The desk's now" }],
-        ["t3_project_create", { title: "t3code", workspaceRoot: "/p/t3code" }],
-      ] as const) {
-        const changed = yield* call(trusted, name, args);
-        assert.equal(changed.isError, false, `${name}: ${JSON.stringify(changed.content)}`);
-      }
-    }),
+        const renamed = yield* call(trusted, "t3_thread_update", {
+          threadId: users,
+          action: "rename",
+          title: "Renamed from the trusted link",
+        });
+        assert.equal(renamed.isError, false, JSON.stringify(renamed.content));
+        for (const [name, args] of [
+          ["t3_project_update", { projectId, title: "The trusted link's now" }],
+          ["t3_project_create", { title: "t3code", workspaceRoot: "/p/t3code" }],
+        ] as const) {
+          const changed = yield* call(trusted, name, args);
+          assert.equal(changed.isError, false, `${name}: ${JSON.stringify(changed.content)}`);
+        }
+      }),
   );
 });

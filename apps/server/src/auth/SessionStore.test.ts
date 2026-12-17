@@ -437,6 +437,33 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
     ),
   );
 
+  it.effect("refuses legacy peer-link session tokens carrying the plk claim", () =>
+    Effect.gen(function* () {
+      const sessions = yield* SessionStore.SessionStore;
+      const secrets = yield* ServerSecretStore.ServerSecretStore;
+      const issued = yield* sessions.issue({ method: "bearer-access-token" });
+      const [encodedPayload] = issued.token.split(".");
+      const currentClaims = base64UrlDecodeUtf8(encodedPayload!);
+      const signer = yield* PayloadSigner.fromSecret(
+        yield* secrets.getOrCreateRandom("server-signing-key", 32),
+      );
+      const payload = base64UrlEncode(currentClaims.replace(/\}$/, ',"plk":1}'));
+      const legacyToken = `${payload}.${yield* signer.sign(payload)}`;
+
+      const error = yield* Effect.flip(sessions.verify(legacyToken));
+      expect(error._tag).toBe("SessionTokenRevokedError");
+    }).pipe(
+      Effect.provide(
+        SessionStore.layer.pipe(
+          Layer.provideMerge(ServerSecretStore.layer),
+          Layer.provide(SqlitePersistence.layerMemory),
+          Layer.provide(layerServerEnvironment(EnvironmentId.make("test-environment"))),
+          Layer.provide(layerServerConfig()),
+        ),
+      ),
+    ),
+  );
+
   it.effect("atomically replaces active sessions with the same subject and method", () =>
     Effect.gen(function* () {
       const sessions = yield* SessionStore.SessionStore;

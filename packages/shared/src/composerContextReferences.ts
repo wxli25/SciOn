@@ -440,7 +440,7 @@ function formatComposerContextProviderPayload(record: KnownComposerContextRecord
       return [
         `label: ${record.label}`,
         `environmentId: ${record.environmentId}`,
-        "For work on that machine, link it if needed with t3_environment_link. Pass environmentId, or target.environmentId for delegate_task.",
+        "Linked environments were removed, so this machine reference is unavailable.",
       ].join("\n");
   }
 }
@@ -534,13 +534,11 @@ export function composerContextProviderTextForDisplay(text: string): string {
   return result + text.slice(cursor);
 }
 
-// An agent reads threads on its own machine and on those it links to, even when a draft
-// moves between machines.
+// An agent reads threads on its own machine; a draft moving between machines strands the rest.
 export function threadContextsOutsideEnvironment(input: {
   text: string;
   records: ReadonlyArray<ComposerContextRecord>;
   environmentId: EnvironmentId;
-  linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
 }): ThreadContextRecord[] {
   const referenced = new Set(
     collectComposerContextReferences(input.text).map((occurrence) => occurrence.contextId),
@@ -550,8 +548,7 @@ export function threadContextsOutsideEnvironment(input: {
       record.kind === "thread" &&
       "threadId" in record &&
       referenced.has(record.contextId) &&
-      record.environmentId !== input.environmentId &&
-      !input.linkedEnvironments.has(record.environmentId),
+      record.environmentId !== input.environmentId,
   );
 }
 

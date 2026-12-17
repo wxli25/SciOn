@@ -144,10 +144,7 @@ export const layer = HttpApiBuilder.group(
             .pipe(Effect.result);
           const headers = { "cache-control": "no-store", "referrer-policy": "no-referrer" };
           if (Result.isSuccess(authorization)) {
-            // A link needs a plain pairing code, so it stays on this environment's own page.
-            const hosted = authorization.success.client.peerLink
-              ? Option.none()
-              : yield* hostedApprovalUrl(urls.issuer, url.search);
+            const hosted = yield* hostedApprovalUrl(urls.issuer, url.search);
             return HttpServerResponse.redirect(
               Option.getOrElse(hosted, () => `${APPROVAL_PAGE_PATH}${url.search}`),
               { headers },

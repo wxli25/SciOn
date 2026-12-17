@@ -137,9 +137,9 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
       }),
     ),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
-    /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
+    /** Legacy field from removed linked environments; ignored. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
-    /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */
+    /** Legacy field from removed linked environments; ignored. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   }),
   success: Schema.Struct({

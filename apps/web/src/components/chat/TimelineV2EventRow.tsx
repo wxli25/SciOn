@@ -4,6 +4,7 @@ import {
   handoffRequestDisplay,
   type HandoffRequestItem,
 } from "@t3tools/client-runtime/handoff-request";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { environmentThreadDetails } from "../../state/threads";
 import {
@@ -16,7 +17,6 @@ import { CheckIcon, ChevronDownIcon, MinusIcon } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { Collapsible, CollapsibleTrigger, CollapsiblePanel } from "../ui/collapsible";
 import { EnvironmentSubagentAvatar, SubagentElapsed, V2LifecycleRow } from "./V2LifecycleRow";
-import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 import { subagentGroupTiming } from "./TimelineV2EventRow.logic";
@@ -55,13 +55,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     return <LegacyHandoffRequestRow item={item} />;
   }
   if (item.type === "link_request") {
-    return (
-      <LinkRequestCard
-        environmentId={ctx.activeThreadEnvironmentId}
-        item={item}
-        visibility={visibility}
-      />
-    );
+    return <LegacyLinkRequestRow item={item} />;
   }
   return (
     <V2LifecycleRow
@@ -73,6 +67,32 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       onRetryWorkspacePreparation={
         retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
       }
+    />
+  );
+}
+
+/** Old link requests stay readable, without any action now that linked environments are gone. */
+function LegacyLinkRequestRow({
+  item,
+}: {
+  readonly item: Extract<OrchestrationV2TurnItem, { readonly type: "link_request" }>;
+}) {
+  const m = useMessages();
+  const label = m(
+    item.linkStatus === "linked"
+      ? msg("Linked a machine")
+      : item.linkStatus === "declined"
+        ? msg("Declined to link a machine")
+        : item.linkStatus === "failed"
+          ? msg("Failed to link a machine")
+          : msg("Link a machine"),
+  );
+  const Icon = item.linkStatus === "linked" ? CheckIcon : MinusIcon;
+  return (
+    <WorkLogRow
+      data-v2-item-type={item.type}
+      icon={<Icon className="size-3.5 text-icon-muted" aria-hidden />}
+      label={label}
     />
   );
 }
@@ -160,7 +180,6 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
                 environmentId={ctx.activeThreadEnvironmentId}
                 providerInstanceId={item.providerInstanceId}
                 driver={item.driver}
-                remote={item.remoteChild}
                 status={agents.length === 1 ? status : undefined}
               />
             ))}

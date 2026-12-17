@@ -39,7 +39,6 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
   type ScopedThreadRef,
-  type ServerProvider,
   type ThreadId,
 } from "@t3tools/contracts";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
@@ -65,13 +64,11 @@ import type { MessageResolver } from "~/i18n/messages";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
-import { useLinkedThreadOpener } from "../../state/linkedThreadView";
 import {
   useProjects,
   useQuietThreadProjection,
   useQuietThreadShell,
   useThreadRelationshipShells,
-  useReopenedRemoteTasks,
   useHiddenThreadKeys,
   useAnyEnvironmentHiding,
 } from "../../state/entities";
@@ -337,30 +334,16 @@ function currentSubagent<Agent extends RuntimeSubagent>(
 }
 
 /**
- * A task delegated to a linked environment. It has no thread here, so it opens the thread there:
- * in place when this client is connected to that environment, else read-only through this one.
+ * A legacy task delegated to a linked environment. It has no thread here and linked
+ * environments were removed, so it stays a read-only row with its recorded outcome.
  */
 function RemoteSubagentRow(props: {
   readonly agent: RemoteSubagent;
-  /** The thread that delegated the task; its environment holds the link and its panel shows the read. */
-  readonly parentRef: ScopedThreadRef;
-  readonly provider: ServerProvider | undefined;
   readonly anyInstanceBadge: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
   const { remoteChild } = props.agent;
-  const childRef = scopeThreadRef(remoteChild.environmentId, remoteChild.threadId);
-  const child = useQuietThreadShell(childRef);
-  const connected = useEnvironment(remoteChild.environmentId)?.connection.phase === "connected";
-  const titles = useEnvironmentQuery(
-    connected && child === null
-      ? orchestrationEnvironment.threadTitles({
-          environmentId: childRef.environmentId,
-          input: { threadIds: [childRef.threadId] },
-        })
-      : null,
-  );
   const status = props.agent.status;
   const failed = status === "failed";
   const timing = {
@@ -370,29 +353,17 @@ function RemoteSubagentRow(props: {
   };
   const showElapsed = !failed && deriveSubagentElapsedMs(timing, 0) !== null;
   const title = relationshipThreadTitle({
-    title: child?.title ?? titles.data?.[childRef.threadId] ?? props.agent.title ?? gt("Subagent"),
+    title: props.agent.title ?? gt("Subagent"),
     isSubagent: true,
   });
-  const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
-  const trigger = useSideThreadTrigger();
   return (
     <li className="group relative flex h-8 items-center rounded-lg">
       <Tooltip>
         <TooltipTrigger
           delay={200}
-          render={
-            <ThreadDetailsControl
-              size="sm"
-              variant="ghost"
-              part="row"
-              {...(opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : {})}
-            />
-          }
+          render={<ThreadDetailsControl size="sm" variant="ghost" part="row" aria-disabled />}
         >
           <ThreadRelationshipIcon
-            // The task's own driver here is only a "remote" label.
-            driver={props.provider?.driver}
-            provider={props.provider}
             anyInstanceBadge={props.anyInstanceBadge}
             fallbackIcon={BotIcon}
             status={status}
@@ -423,11 +394,9 @@ function RemoteSubagentRow(props: {
         <TooltipPopup side="left">
           <LineageTooltipContent
             title={title}
-            hint={
-              opener?.mode === "linked"
-                ? gt("Read the thread on {label}", { label: remoteChild.label })
-                : gt("Open on {label}", { label: remoteChild.label })
-            }
+            hint={gt(
+              "This task was started in a linked environment, which is no longer supported.",
+            )}
           />
         </TooltipPopup>
       </Tooltip>
@@ -525,12 +494,10 @@ function DelegatedFromRow(props: {
             hint={
               environment === null
                 ? label
-                  ? gt("Delegated from {label}. Connect to it to open the parent thread.", {
+                  ? gt("Delegated from {label}. That machine is no longer linked.", {
                       label,
                     })
-                  : gt(
-                      "Delegated from a linked environment. Connect to it to open the parent thread.",
-                    )
+                  : gt("Delegated from another machine that is no longer linked.")
                 : gt("Open parent agent on {label}", { label: environment.label })
             }
           />
@@ -729,16 +696,10 @@ export function ThreadRelationshipsPanel(props: {
   const familyShellById = new Map(
     (family.data?.threads ?? []).map((thread) => [thread.id, thread]),
   );
-  const reopened = useReopenedRemoteTasks(ref);
   const { remoteActive = [], remotePrevious = [] } = groupBy(
     (projection?.subagents ?? [])
       .filter((agent): agent is RemoteSubagent => agent.remoteChild !== undefined)
-      // A reopened task runs again; its recorded times belong to the earlier run.
-      .map((remote) => ({
-        remote: reopened.has(remote.id)
-          ? { ...remote, status: "running" as const, startedAt: null }
-          : remote,
-      })),
+      .map((remote) => ({ remote })),
     ({ remote }) => (isFinishedAgentStatus(remote.status) ? "remotePrevious" : "remoteActive"),
   );
   const groups: ReadonlyArray<{
@@ -759,9 +720,7 @@ export function ThreadRelationshipsPanel(props: {
   const runningCount =
     (projection?.subagents.filter(
       (agent) => agent.childThreadId === null && agent.status === "running",
-    ).length ?? 0) +
-    active.filter(({ edge }) => edge.status === "running").length +
-    reopened.size;
+    ).length ?? 0) + active.filter(({ edge }) => edge.status === "running").length;
 
   // A linked environment's agent may have delegated this thread from there.
   const delegatedFrom = currentThread?.delegatedFrom;
@@ -1223,11 +1182,6 @@ export function ThreadRelationshipsPanel(props: {
                     <RemoteSubagentRow
                       key={row.remote.id}
                       agent={row.remote}
-                      parentRef={ref}
-                      // Its provider instance belongs to the environment it runs in.
-                      provider={providersByEnvironment
-                        .get(row.remote.remoteChild.environmentId)
-                        ?.find((entry) => entry.instanceId === row.remote.providerInstanceId)}
                       anyInstanceBadge={hasInstanceBadge(providerEntries)}
                     />
                   ) : (

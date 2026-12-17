@@ -4,14 +4,12 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
 import { ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { linkedThreadRouteParams } from "./linkedThreadSurface";
-import { Route as LinkedThreadRoute } from "./routes/_chat.linked.$viaEnvironmentId.$linkedEnvironmentId.$linkedThreadId";
 import { makeThreadProjectionFixture } from "./test-fixtures";
 
 import {
@@ -72,13 +70,13 @@ describe("threadRoutes", () => {
     expect(isThreadRoutePathname(router.state.location.pathname, ref)).toBe(false);
   });
 
-  it("does not take a linked environment's thread route for a thread this client can open", () => {
-    // The layout reads every match's params untyped, as here.
-    const params: Record<string, string> = linkedThreadRouteParams({
-      viaEnvironmentId: "env-1" as never,
-      environmentId: "env-2" as never,
-      threadId: ThreadId.make("thread-there"),
-    });
+  it("ignores retired linked environment thread route params", () => {
+    // Old bookmarks to a linked environment's thread no longer match any thread route.
+    const params: Record<string, string> = {
+      viaEnvironmentId: "env-1",
+      linkedEnvironmentId: "env-2",
+      linkedThreadId: "thread-there",
+    };
 
     expect(resolveThreadRouteTarget(params)).toBeNull();
   });
@@ -266,40 +264,5 @@ describe("threadRoutes", () => {
         draftThreadExists: false,
       }),
     ).toBe("loading");
-  });
-});
-
-// SciOn leaves remote connections off, which closes the linked thread page. This covers the page for as long as it stays.
-vi.mock("./researchWorkbench", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./researchWorkbench")>();
-  return { researchWorkbench: { ...actual.researchWorkbench, remoteConnections: true } };
-});
-
-describe("linked thread route", () => {
-  async function loadedLinkedMatch(url: string) {
-    const root = createRootRoute();
-    const chat = createRoute({ getParentRoute: () => root, id: "_chat" });
-    const linked = createRoute({
-      getParentRoute: () => chat,
-      path: "linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
-      beforeLoad: ({ params }) => LinkedThreadRoute.options.beforeLoad?.({ params } as never),
-    });
-    const router = createRouter({
-      routeTree: root.addChildren([chat.addChildren([linked])]),
-      history: createMemoryHistory({ initialEntries: [url] }),
-    });
-    await router.load();
-    return router.state.matches.at(-1);
-  }
-
-  it("shows not found for a blank id segment instead of rendering ids that throw", async () => {
-    for (const url of ["/linked/%20/e/t", "/linked/v/%20/t", "/linked/v/e/%20"]) {
-      const match = await loadedLinkedMatch(url);
-      expect(match?.routeId).toBe(
-        "/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
-      );
-      expect(match?.status, url).toBe("notFound");
-    }
-    expect((await loadedLinkedMatch("/linked/v/e/t"))?.status).toBe("success");
   });
 });

@@ -15,18 +15,13 @@ import { assertFullAccess, type Caller } from "./threadAccess.ts";
  * still run as this environment's user, so a full-access link is not fenced at all.
  */
 
-/** The link a caller acts for: its own session, or the link that started its thread. */
+/**
+ * The legacy link that started the caller's thread. Peer-link sessions no
+ * longer exist, so only work already carrying a `linkOrigin` is fenced.
+ */
 export const callerLinkOrigin = (
   caller: Pick<Caller, "scope" | "caller">,
-): OrchestrationV2LinkOrigin | undefined =>
-  caller.caller?.linkOrigin ??
-  (caller.scope.client?.linked === true
-    ? {
-        sessionId: caller.scope.client.sessionId,
-        label: caller.scope.client.label,
-        access: caller.scope.client.access,
-      }
-    : undefined);
+): OrchestrationV2LinkOrigin | undefined => caller.caller?.linkOrigin;
 
 /** The link that fences a caller, if any: one paired below full access. */
 const fencingLinkOrigin = (caller: Pick<Caller, "scope" | "caller">) => {

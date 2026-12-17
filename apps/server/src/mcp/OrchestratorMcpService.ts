@@ -142,8 +142,6 @@ import {
 import { assertTargetWithinLimits, isLiveCallerShell, threadNotFound } from "./threadAccess.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
-import * as PeerForwarding from "../peer/PeerForwarding.ts";
-import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 
 // Return recoverable handles before common MCP client timeouts expire.
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
@@ -1423,7 +1421,6 @@ const make = Effect.gen(function* () {
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
-  const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -1918,9 +1915,7 @@ const make = Effect.gen(function* () {
       omitSettledSubagents: true,
     });
     const open = subagents.filter(
-      (task) =>
-        task.origin === "app_owned" &&
-        (task.childThreadId !== null || task.remoteChild !== undefined),
+      (task) => task.origin === "app_owned" && task.childThreadId !== null,
     );
     const listed = open
       .slice(0, MAX_LISTED_TASKS)
@@ -1951,11 +1946,11 @@ const make = Effect.gen(function* () {
         candidate.origin === "app_owned" &&
         candidate.threadId === scope.thread.threadId,
     );
-    if (task === undefined || (task.childThreadId === null && task.remoteChild === undefined)) {
+    if (task === undefined) {
       return yield* taskNotFound(scope, taskId);
     }
     if (task.childThreadId === null) {
-      return yield* readRemoteTask(scope, task, waitTimedOut, acknowledgeTerminal);
+      return yield* readLegacyRemoteTask(task, waitTimedOut);
     }
     const childControls = yield* threadManagement
       .getThreadRecords(
@@ -2234,60 +2229,26 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * A task that runs in a linked environment, answered from its row here:
-   * the follower records its result once its thread there ends.
+   * A legacy task recorded as running in a linked environment is answered
+   * read-only from its row. Linked environments were removed: nothing is sent
+   * to that environment, and an unfinished task is not restarted or run here.
    */
-  const readRemoteTask = Effect.fn("OrchestratorMcpService.readRemoteTask")(function* (
-    scope: McpThreadInvocationScope,
+  const readLegacyRemoteTask = Effect.fn("OrchestratorMcpService.readLegacyRemoteTask")(function* (
     task: OrchestrationV2Subagent,
     waitTimedOut: boolean,
-    acknowledgeTerminal: boolean,
   ): Effect.fn.Return<OrchestratorMcpDelegateTaskResult, OrchestratorMcpFailure> {
     const status: OrchestratorMcpDelegateTaskResult["status"] =
       task.result === null
-        ? (yield* remoteDelegation.runStatus(scope, task)) === "starting"
-          ? "starting"
-          : "running"
+        ? "failed"
         : task.status === "completed" ||
             task.status === "failed" ||
             task.status === "cancelled" ||
             task.status === "interrupted"
           ? task.status
           : "completed";
-    const terminal = isTerminalTaskStatus(status);
-    if (
-      acknowledgeTerminal &&
-      terminal &&
-      task.completionDelivery?.state !== "acknowledged" &&
-      task.completionDelivery?.state !== "disposed"
-    ) {
-      const parentProjection = yield* loadCallerRecords(scope.thread.threadId, ["runs"]);
-      const observingRun = ThreadManagementService.latestActiveRun({
-        runs: parentProjection.runs.filter(
-          (run) => run.providerInstanceId === scope.thread.providerInstanceId,
-        ),
-      });
-      yield* threadManagement
-        .dispatch({
-          type: "delegated_task.completion-delivery.acknowledge",
-          commandId: stableCommandId({
-            scope,
-            requestKey: yield* requestKey(undefined),
-            operation: "task-status-acknowledge",
-          }),
-          parentThreadId: scope.thread.threadId,
-          taskId: task.id,
-          observedByRunId: observingRun?.id ?? null,
-        })
-        .pipe(
-          Effect.mapError((error) =>
-            failure(
-              "orchestration_error",
-              `Unable to acknowledge delegated task ${task.id}: ${errorMessage(error)}`,
-            ),
-          ),
-        );
-    }
+    const summary =
+      task.result ??
+      "This task was started in a linked environment, which is no longer supported. It was not restarted or run here, and its result is unavailable.";
     return {
       taskId: task.id,
       childThreadId: null,
@@ -2300,20 +2261,17 @@ const make = Effect.gen(function* () {
       childRunId: null,
       childNodeId: task.id,
       status,
-      workState: terminal ? "result_available" : "working",
+      workState: "result_available",
       hasPendingChildRuns: false,
       providerInstanceId: task.providerInstanceId,
       model: task.model,
       executedModel: task.executedModel ?? null,
-      summary: task.result,
+      summary,
       resultContextTransferId: null,
       latestTerminalRunId: null,
-      latestTerminalStatus: terminal
-        ? (status as OrchestratorMcpDelegateTaskResult["latestTerminalStatus"])
-        : null,
-      latestTerminalSummary: terminal ? task.result : null,
+      latestTerminalStatus: status as OrchestratorMcpDelegateTaskResult["latestTerminalStatus"],
+      latestTerminalSummary: summary,
       latestTerminalResultContextTransferId: null,
-      // Its questions and approvals are answered in the environment it runs in.
       hasPendingQuestion: false,
       pendingApproval: null,
       waitTimedOut,
@@ -2985,22 +2943,14 @@ const make = Effect.gen(function* () {
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
       const title = firstLineTitle(input.title);
-      const environmentId =
-        input.target === undefined
-          ? undefined
-          : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
-      if (input.target !== undefined && environmentId !== undefined) {
-        yield* requireCapability(callerScope);
-        const scope = yield* requireThreadScope(callerScope, "delegate_task");
-        // The task's child runs as an ordinary thread there; this thread keeps the task.
-        const { taskId } = yield* remoteDelegation.delegate(scope, {
-          ...input,
-          ...(title === undefined ? {} : { title }),
-          target: { ...input.target, environmentId },
-        });
-        return yield* input.mode === "wait"
-          ? awaitTask(scope, taskId, taskId, input.timeoutMs)
-          : readTask(scope, taskId, false, true);
+      if (
+        input.target?.environmentId !== undefined &&
+        input.target.environmentId !== callerScope.environmentId
+      ) {
+        return yield* failure(
+          "capability_denied",
+          `Linked environments were removed. Cannot delegate to environment ${input.target.environmentId}; omit target.environmentId to run the task in this environment.`,
+        );
       }
       const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
       if (
@@ -3009,7 +2959,7 @@ const make = Effect.gen(function* () {
       ) {
         return yield* failure(
           "invalid_request",
-          "A local task runs in this thread's project. Omit target.projectId, or pass target.environmentId to run it in that environment's project.",
+          "A delegated task runs in this thread's project. Omit target.projectId, or use this thread's project.",
         );
       }
       const parentRun =
@@ -3130,18 +3080,10 @@ const make = Effect.gen(function* () {
       const current = yield* readTask(scope, input.taskId);
       const childThreadId = current.childThreadId;
       if (childThreadId === null) {
-        // The task runs in a linked environment: its thread there is stopped through the link.
-        const subagents = yield* loadTasks(scope.thread.threadId, [input.taskId]);
-        const remoteTask = subagents.find(
-          (task) =>
-            task.id === input.taskId &&
-            task.origin === "app_owned" &&
-            task.remoteChild !== undefined,
+        return yield* failure(
+          "task_not_cancellable",
+          `Task ${input.taskId} ran in a linked environment, which is no longer supported. It cannot be cancelled here, and nothing is sent to another environment.`,
         );
-        if (remoteTask === undefined) {
-          return yield* taskNotFound(scope, input.taskId);
-        }
-        return yield* remoteDelegation.cancel(scope, remoteTask, input);
       }
       const key = yield* requestKey(input.clientRequestId);
       const parentProjection = yield* loadThreadRecords(scope.thread.threadId, []);
@@ -3210,12 +3152,11 @@ const make = Effect.gen(function* () {
             parentThreadId: scope.thread.threadId,
             taskId: input.taskId,
             command,
-            stopDescendants: (remoteDispatch) =>
+            stopDescendants: () =>
               threadManagement.stopDelegatedTasks({
                 threadId: childThreadId,
                 commandId,
                 reason,
-                remoteDispatch,
               }),
           })
           .pipe(
@@ -3801,10 +3742,6 @@ const make = Effect.gen(function* () {
           }),
           threadId: input.threadId,
           ...(parent === undefined ? {} : { senderThreadId: parent.thread.id }),
-          // A linked environment's agent has no thread here; the link names it.
-          ...(parent === undefined && scope.client?.senderThread !== undefined
-            ? { linkedSender: scope.client.senderThread }
-            : {}),
           messageId,
           text: input.message,
           attachments: [],
@@ -3996,5 +3933,4 @@ export const layer: Layer.Layer<
   | ProjectService.ProjectService
   | SecretRequests.SecretRequests
   | ServerSettings.ServerSettingsService
-  | RemoteDelegation.RemoteDelegation
 > = Layer.effect(OrchestratorMcpService, make);

@@ -13,7 +13,6 @@ import {
   RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
-import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -1423,7 +1422,6 @@ it.effect("accepts case-insensitive MCP bearer schemes and diagnoses rejected cr
       const oauth = yield* auth.issueMcpClientSession({
         label: "MCP header test",
         access: "read-only",
-        peerLink: false,
         client: { deviceType: "bot" },
       });
       yield* HttpRouter.serve(
@@ -1596,7 +1594,7 @@ it.effect("gives outside clients an upload URL on the origin their request reach
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("hides tools for links and refuses another environment while the beta is off", () =>
+it.effect("refuses another environment and runs a local target here", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const token = "linksToken";
@@ -1612,13 +1610,7 @@ it.effect("hides tools for links and refuses another environment while the beta 
         capabilities: new Set(["orchestration"]),
         issuedAt: 1,
       };
-      const LinksToolkit = Toolkit.make(
-        Tool.make("links", {
-          description: "Lists links.",
-          success: Schema.Struct({ links: Schema.Number }),
-          failure: OrchestratorMcpFailure,
-          failureMode: "return",
-        }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileLinksOff),
+      const TargetToolkit = Toolkit.make(
         Tool.make("where", {
           description: "Says where it ran.",
           parameters: Schema.Struct({ environmentId: OrchestratorMcpEnvironmentTarget }),
@@ -1628,12 +1620,10 @@ it.effect("hides tools for links and refuses another environment while the beta 
         }),
       );
       const settingsContext = yield* Layer.build(ServerSettings.layerTest());
-      const settings = Context.get(settingsContext, ServerSettings.ServerSettingsService);
       const serverLayer = McpHttpServer.layerMcpTransport(
         McpHttpServer.toolkitRegistration(
-          LinksToolkit,
-          McpToolAccess.toLayer(LinksToolkit, {
-            links: McpToolAccess.reads(() => Effect.succeed({ links: 0 })),
+          TargetToolkit,
+          McpToolAccess.toLayer(TargetToolkit, {
             where: McpToolAccess.reads(() => Effect.succeed({ ranIn: "here" })),
           }),
         ),
@@ -1703,17 +1693,9 @@ it.effect("hides tools for links and refuses another environment while the beta 
       expect(yield* listed()).toEqual(["where"]);
       expect(yield* ranIn(elsewhere)).toMatchObject({
         isError: true,
-        content: [{ text: expect.stringContaining("Linked environments is off on this machine") }],
+        content: [{ text: expect.stringContaining("Linked environments were removed") }],
       });
       expect((yield* ranIn(environmentId)).structuredContent).toEqual({ ranIn: "here" });
-
-      yield* settings.updateSettings({ linkedEnvironmentsEnabled: true });
-      expect(yield* listed()).toEqual(["links", "where"]);
-      // On, the call goes on to the forwarding, which this server lacks.
-      expect(yield* ranIn(elsewhere)).toMatchObject({
-        isError: true,
-        content: [{ text: expect.stringContaining("cannot reach linked environments") }],
-      });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

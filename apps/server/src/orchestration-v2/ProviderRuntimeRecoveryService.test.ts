@@ -1,5 +1,6 @@
 import { assert, it, vi } from "@effect/vitest";
 import {
+  EnvironmentId,
   MessageId,
   NodeId,
   ProviderDriverKind,
@@ -1729,3 +1730,123 @@ it.effect("leaves delegated tasks to their own child threads after process loss"
     assert.deepEqual(noted, [`subagent ${nativeSubagentId}`]);
   }).pipe(Effect.provide(layer));
 });
+
+it.effect(
+  "settles a legacy remote delegated task read-only without restarting or running it here",
+  () => {
+    const threadId = ThreadId.make("thread_recovery_legacy_remote");
+    const taskId = NodeId.make("node_recovery_legacy_remote");
+    const itemId = TurnItemId.make("turn_item_recovery_legacy_remote");
+    const instanceId = ProviderInstanceId.make("codex");
+    const remoteDriver = ProviderDriverKind.make("remote");
+    const now = DateTime.makeUnsafe("2026-10-20T00:00:00.000Z");
+    const remoteChild = {
+      environmentId: EnvironmentId.make("environment:box"),
+      threadId: ThreadId.make("thread:on-the-box"),
+      label: "Box",
+    };
+    let committedInput: Parameters<EventSink.EventSinkV2["Service"]["commitCommand"]>[0] | null =
+      null;
+    const projection = {
+      thread: { id: threadId },
+      runtimeRequests: [],
+      providerSessions: [],
+      providerThreads: [],
+      providerTurns: [],
+      runs: [],
+      attempts: [],
+      nodes: [{ id: taskId, runId: null, status: "running" }],
+      subagents: [
+        {
+          id: taskId,
+          threadId,
+          runId: null,
+          parentNodeId: NodeId.make("node_recovery_legacy_remote_root"),
+          origin: "app_owned",
+          createdBy: "agent",
+          driver: remoteDriver,
+          providerInstanceId: instanceId,
+          providerThreadId: null,
+          childThreadId: null,
+          remoteChild,
+          nativeTaskRef: null,
+          prompt: "Run there.",
+          title: "Run there.",
+          model: "gpt-5",
+          status: "running",
+          result: null,
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+          completionWake: "always",
+          completionDelivery: { state: "pending", observedByRunId: null },
+        },
+      ],
+      messages: [],
+      turnItems: [
+        {
+          id: itemId,
+          type: "subagent",
+          subagentId: taskId,
+          origin: "app_owned",
+          childThreadId: null,
+          remoteChild,
+          status: "running",
+          runId: null,
+          nodeId: null,
+          providerInstanceId: instanceId,
+          providerThreadId: null,
+        },
+      ],
+    } as unknown as OrchestrationV2ThreadProjection;
+    const layer = ProviderRuntimeRecovery.layer.pipe(
+      Layer.provide(ServerSettings.layerTest()),
+      Layer.provide(
+        Layer.mergeAll(
+          Layer.mock(ProjectionStore.ProjectionStoreV2)({
+            getRecoveryThreadIds: () => Effect.succeed([threadId]),
+            getRuntimeRecoveryProjection: () => Effect.succeed(projection),
+          }),
+          Layer.mock(EventSink.EventSinkV2)({
+            commitCommand: (input) => {
+              committedInput = input;
+              return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
+            },
+          }),
+          IdAllocator.layer,
+          Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
+            runRecoveryOnce: Effect.succeed(false),
+          }),
+          Layer.mock(EffectOutbox.EffectOutboxV2)({
+            listByCommandId: () => Effect.succeed([]),
+            reconcileAfterProcessLoss: Effect.succeed({ requeued: 0, cancelled: 0 }),
+          }),
+        ),
+      ),
+    );
+
+    return Effect.gen(function* () {
+      yield* (yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService).reconcile("startup");
+      const events = committedInput?.events ?? [];
+      const subagent = events.find((event) => event.type === "subagent.updated");
+      assert.equal(subagent?.type, "subagent.updated");
+      if (subagent?.type !== "subagent.updated") return;
+      assert.equal(subagent.payload.status, "failed");
+      assert.equal(subagent.payload.result, ProviderRuntimeRecovery.LEGACY_REMOTE_TASK_RESULT);
+      assert.equal(subagent.payload.completionDelivery?.state, "disposed");
+      const node = events.find((event) => event.type === "node.updated");
+      assert.equal(node?.type === "node.updated" ? node.payload.status : undefined, "failed");
+      const item = events.find((event) => event.type === "turn-item.updated");
+      assert.equal(item?.type === "turn-item.updated" ? item.payload.status : undefined, "failed");
+      // Nothing is started or resent for the old task.
+      assert.isFalse(
+        events.some(
+          (event) =>
+            event.type === "thread.created" ||
+            event.type === "message.updated" ||
+            event.type === "run.updated",
+        ),
+      );
+    }).pipe(Effect.provide(layer));
+  },
+);

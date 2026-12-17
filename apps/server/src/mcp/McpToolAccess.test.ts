@@ -18,7 +18,6 @@ import * as Stream from "effect/Stream";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 
 import { OrchestratorProjectionError } from "../orchestration-v2/Orchestrator.ts";
-import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
@@ -243,15 +242,6 @@ const mismatchedProvider = {
 const supervisedClient = clientCaller("approval-required");
 const fullAccessClient = clientCaller("full-access");
 const readOnlyClient = clientCaller("read-only");
-const linkedClient: McpInvocationContext.McpInvocationScope = {
-  ...supervisedClient,
-  client: { ...supervisedClient.client!, linked: true },
-};
-// A full-access link's agents can do anything this environment's user can.
-const fullAccessLinkedClient: McpInvocationContext.McpInvocationScope = {
-  ...fullAccessClient,
-  client: { ...fullAccessClient.client!, linked: true },
-};
 // An administrator's ceiling narrows every client to it.
 const atCeilingClient: McpInvocationContext.McpInvocationScope = {
   ...fullAccessClient,
@@ -293,10 +283,6 @@ it.effect.each([
   ["writes_with_capability", previewOnly, {}, "ran"],
   ["writes_with_capability", readOnlyClient, {}, "capability_denied"],
   ["writes_with_capability", ended, {}, "parent_not_active"],
-  ["writes", linkedClient, {}, "capability_denied"],
-  ["writes_with_capability", linkedClient, {}, "capability_denied"],
-  ["writes", fullAccessLinkedClient, {}, "ran"],
-  ["writes_with_capability", fullAccessLinkedClient, {}, "ran"],
 
   ["writes_threads", supervised, {}, "ran"],
   ["writes_threads", supervised, { threadId: planThreadId }, "ran"],
@@ -341,8 +327,6 @@ it.effect.each([
   ["writes_owner_work", fullAccessClient, {}, "ran"],
   ["writes_owner_work", supervisedClient, {}, "capability_denied"],
   ["writes_owner_work", readOnlyClient, {}, "capability_denied"],
-  ["writes_owner_work", linkedClient, {}, "capability_denied"],
-  ["writes_owner_work", fullAccessLinkedClient, {}, "ran"],
   ["writes_owner_work", atCeilingClient, {}, "ran"],
   ["writes_environment", atCeilingClient, {}, "capability_denied"],
 ] as const)("%s from %o with %o: %s", ([tool, scope, args, expected]) =>
@@ -390,7 +374,7 @@ it.effect("refuses a change when the calling thread cannot be read", () =>
 
 const box = EnvironmentId.make("environment-box");
 const here = EnvironmentId.make("environment");
-const linkedProbe = {
+const targetProbe = {
   ...probe,
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
@@ -399,21 +383,21 @@ const linkedProbe = {
     interactionMode: Schema.optional(ProviderInteractionMode),
   }),
 };
-const LinkedProbeToolkit = Toolkit.make(
-  Tool.make("reads", linkedProbe),
-  Tool.make("writes", linkedProbe),
-  Tool.make("writes_with_capability", linkedProbe),
-  Tool.make("writes_threads", linkedProbe),
-  Tool.make("starts_threads", linkedProbe),
-  Tool.make("writes_environment", linkedProbe),
+const TargetProbeToolkit = Toolkit.make(
+  Tool.make("reads", targetProbe),
+  Tool.make("writes", targetProbe),
+  Tool.make("writes_with_capability", targetProbe),
+  Tool.make("writes_threads", targetProbe),
+  Tool.make("starts_threads", targetProbe),
+  Tool.make("writes_environment", targetProbe),
 );
 /** Runs here, and tells whether `environmentId` reached the handler. */
 const ranHere = <P extends object>(params: P) =>
   Effect.succeed({ ran: "environmentId" in params ? "saw environmentId" : "here" });
 
-const linkedProbeServer = McpHttpServer.toolkitRegistration(
-  LinkedProbeToolkit,
-  McpToolAccess.toLayer(LinkedProbeToolkit, {
+const targetProbeServer = McpHttpServer.toolkitRegistration(
+  TargetProbeToolkit,
+  McpToolAccess.toLayer(TargetProbeToolkit, {
     reads: McpToolAccess.reads(ranHere),
     writes: McpToolAccess.writes(ranHere),
     writes_with_capability: McpToolAccess.writesWithCapability(ranHere),
@@ -428,65 +412,63 @@ const linkedProbeServer = McpHttpServer.toolkitRegistration(
       getThreadShell: (threadId) => Effect.succeed(shells.get(threadId) ?? null),
     }),
   ),
-  // Stands in for the linked environment, answering with where the call went.
-  Layer.provide(
-    Layer.mock(PeerForwarding.PeerForwarding)({
-      call: (_scope, tool, environmentId) =>
-        Effect.succeed({ ran: `${tool.name} in ${environmentId}` } as never),
-    }),
-  ),
 );
 
 it.effect.each([
-  ["reads", supervised, { environmentId: box }, "reads in environment-box"],
+  // A local target, or none, runs here with environmentId stripped before the handler.
   ["reads", supervised, { environmentId: here }, "here"],
   ["reads", supervised, {}, "here"],
-
-  // The caller is checked here before anything goes.
-  ["writes", readOnlyClient, { environmentId: box }, "capability_denied"],
-  ["writes", ended, { environmentId: box }, "parent_not_active"],
-  ["writes", supervised, { environmentId: box }, "writes in environment-box"],
-  ["writes_with_capability", readOnlyClient, { environmentId: box }, "capability_denied"],
-  [
-    "starts_threads",
-    plan,
-    { environmentId: box, interactionMode: "default" },
-    "interaction_mode_escalation_denied",
-  ],
-  ["starts_threads", plan, { environmentId: box }, "starts_threads in environment-box"],
-  ["writes_environment", supervised, { environmentId: box }, "capability_denied"],
-  [
-    "writes_environment",
-    fullAccess,
-    { environmentId: box },
-    "writes_environment in environment-box",
-  ],
-  ["writes_environment", fullAccess, { environmentId: here }, "here"],
-
-  // A thread id names a thread where the call runs, and is checked there.
-  [
-    "writes_threads",
-    supervised,
-    { environmentId: box, threadId: fullAccessThreadId },
-    "writes_threads in environment-box",
-  ],
+  ["reads", supervisedClient, { environmentId: here }, "here"],
+  ["writes", readOnlyClient, {}, "capability_denied"],
+  ["writes", ended, {}, "parent_not_active"],
+  ["writes", supervised, { environmentId: here }, "here"],
+  ["writes_with_capability", readOnlyClient, { environmentId: here }, "capability_denied"],
+  ["writes_with_capability", supervised, { environmentId: here }, "here"],
   [
     "writes_threads",
     supervised,
     { environmentId: here, threadId: fullAccessThreadId },
     "runtime_mode_escalation_denied",
   ],
-] as const)("a linked %s from %o with %o: %s", ([tool, scope, args, expected]) =>
+  ["writes_threads", supervised, { environmentId: here, threadId: planThreadId }, "here"],
+  [
+    "starts_threads",
+    plan,
+    { environmentId: here, interactionMode: "default" },
+    "interaction_mode_escalation_denied",
+  ],
+  ["starts_threads", plan, { environmentId: here }, "here"],
+  ["writes_environment", supervised, { environmentId: here }, "capability_denied"],
+  ["writes_environment", fullAccess, { environmentId: here }, "here"],
+  ["writes_environment", fullAccess, {}, "here"],
+
+  // An explicit target in another environment is refused before the handler runs.
+  ["reads", supervised, { environmentId: box }, "capability_denied"],
+  ["writes", readOnlyClient, { environmentId: box }, "capability_denied"],
+  ["writes", ended, { environmentId: box }, "capability_denied"],
+  ["writes", supervised, { environmentId: box }, "capability_denied"],
+  ["writes_with_capability", readOnlyClient, { environmentId: box }, "capability_denied"],
+  ["writes_with_capability", supervised, { environmentId: box }, "capability_denied"],
+  [
+    "writes_threads",
+    supervised,
+    { environmentId: box, threadId: fullAccessThreadId },
+    "capability_denied",
+  ],
+  ["starts_threads", plan, { environmentId: box }, "capability_denied"],
+  ["writes_environment", supervised, { environmentId: box }, "capability_denied"],
+  ["writes_environment", fullAccess, { environmentId: box }, "capability_denied"],
+] as const)("an environment-targeted %s from %o with %o: %s", ([tool, scope, args, expected]) =>
   call(tool, scope, args).pipe(
     Effect.map((outcome) => expect(outcome).toBe(expected)),
-    Effect.provide(linkedProbeServer),
+    Effect.provide(targetProbeServer),
   ),
 );
 
-it.effect("refuses a linked environment to a tool that acts as its calling thread", () =>
+it.effect("refuses an environment-targeted tool that acts as its calling thread", () =>
   Effect.gen(function* () {
     const CallerToolkit = Toolkit.make(
-      Tool.make("acts_as_caller", linkedProbe).annotate(
+      Tool.make("acts_as_caller", targetProbe).annotate(
         McpSchema.EnabledWhen,
         McpInvocationContext.hiddenFromOutsideClients,
       ),

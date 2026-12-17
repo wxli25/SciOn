@@ -92,7 +92,6 @@ async function downloadAttachmentBlob(url: string): Promise<Blob | null> {
  */
 export function useComposerContextImport(input: {
   readonly environmentId: EnvironmentId;
-  readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
   readonly activeThread: ChatComposerProps["activeThread"];
   readonly activeThreadId: ChatComposerProps["activeThreadId"];
   readonly composerDraftTarget: ChatComposerProps["composerDraftTarget"];
@@ -111,7 +110,6 @@ export function useComposerContextImport(input: {
 }) {
   const {
     environmentId,
-    linkedEnvironments,
     activeThread,
     activeThreadId,
     composerDraftTarget,
@@ -136,9 +134,6 @@ export function useComposerContextImport(input: {
     (store) => store.addPreviewAnnotation,
   );
   const addComposerDraftThreadContexts = useComposerDraftStore((store) => store.addThreadContexts);
-  const addComposerDraftEnvironmentContexts = useComposerDraftStore(
-    (store) => store.addEnvironmentContexts,
-  );
   const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, { reportFailure: false });
   const loadThreadTranscript = useAtomCommand(orchestrationEnvironment.threadTranscript, {
     reportFailure: false,
@@ -442,13 +437,9 @@ export function useComposerContextImport(input: {
           break;
         }
         case "thread": {
-          // The agent reads threads on its own server and the machines it links to; a pasted
-          // thread from any other machine is dropped.
-          if (
-            record.environmentId !== environmentId &&
-            !linkedEnvironments.has(record.environmentId)
-          )
-            break;
+          // The agent reads threads on its own server; a pasted thread from any other
+          // machine is dropped.
+          if (record.environmentId !== environmentId) break;
           // Threads reuse their destination record by identity, reminting only on an ID collision.
           const threads = getComposerDraft(threadDraftTarget)?.threadContexts ?? [];
           const attached = threads.find(
@@ -466,16 +457,9 @@ export function useComposerContextImport(input: {
           rewritten.set(record.contextId, imported.contextId);
           break;
         }
-        case "environment": {
-          // A machine means the same machine from any thread, so a pasted one is kept,
-          // but not in an answer to an agent's question, which carries no machines.
-          if (questionAttachmentTarget !== null) break;
-          addComposerDraftEnvironmentContexts(composerDraftTarget, [record], {
-            appendReference: false,
-          });
-          rewritten.set(record.contextId, record.contextId);
+        case "environment":
+          // Linked environments were removed, so a pasted machine reference is dropped.
           break;
-        }
         case "image":
         case "file": {
           if (skippedDependentAttachmentIds.has(record.contextId)) break;

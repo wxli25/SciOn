@@ -9,8 +9,6 @@ export const scionBackground: Readonly<Record<ScionBackgroundWork, boolean>> = {
   autoPull: false,
   /** Running scheduled tasks and the webhooks that start them. */
   scheduledTasks: false,
-  /** Following delegated tasks and thread moves on linked machines. */
-  linkedEnvironments: false,
   /** T3 Connect: restoring the tunnel and checking that other devices can reach this server. */
   cloudLink: false,
   /** Fetching the model list from T3's repository. The list shipped with the build is used. */
@@ -21,6 +19,5 @@ type ScionBackgroundWork =
   | "gitRemotePolling"
   | "autoPull"
   | "scheduledTasks"
-  | "linkedEnvironments"
   | "cloudLink"
   | "remoteModelManifest";

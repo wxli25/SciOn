@@ -17,7 +17,6 @@ import {
   toolOutputImages,
 } from "@t3tools/shared/toolOutput";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
-import { replaceThreadLinks, threadLinkCandidates } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 
 const MAX_TEXT_BLOCK_DEPTH = 4;
@@ -37,28 +36,13 @@ export function threadReadTarget(
   const threadId = id ? ThreadId.make(id) : returned ? ThreadId.make(returned.threadId) : null;
   if (threadId === null) return null;
   const thread = returned?.threadId === threadId ? returned : undefined;
-  let linkedEnvironmentId: EnvironmentId | null = null;
-  if (thread?.link) {
-    replaceThreadLinks(thread.link, (link) => {
-      if (
-        link.environmentId !== null &&
-        threadLinkCandidates(link, sourceEnvironmentId).some((ref) => ref.threadId === threadId)
-      ) {
-        linkedEnvironmentId ??= link.environmentId;
-      }
-      return undefined;
-    });
-  }
+  // Linked environments were removed: an old call naming another environment, or a link that
+  // pointed there, must not open a remote thread. Only this environment's own threads open.
   const inputEnvironment = typeof args?.environmentId === "string" ? args.environmentId.trim() : "";
-  const environmentId = inputEnvironment
-    ? EnvironmentId.make(inputEnvironment)
-    : (linkedEnvironmentId ?? sourceEnvironmentId);
+  if (inputEnvironment && EnvironmentId.make(inputEnvironment) !== sourceEnvironmentId) return null;
   return {
-    ref: { environmentId, threadId },
-    title:
-      linkedEnvironmentId === null || linkedEnvironmentId === environmentId
-        ? (thread?.title ?? null)
-        : null,
+    ref: { environmentId: sourceEnvironmentId, threadId },
+    title: thread?.title ?? null,
   };
 }
 

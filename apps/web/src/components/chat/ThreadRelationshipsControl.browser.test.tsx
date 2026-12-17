@@ -59,7 +59,6 @@ vi.mock(import("@effect/atom-react"), async (original) => ({
 }));
 
 vi.mock(import("../../state/entities"), () => ({
-  useReopenedRemoteTasks: () => new Set(),
   useQuietThreadShell: ((ref: { environmentId: EnvironmentId; threadId: ThreadId } | null) =>
     ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null) as never,
   useQuietThreadProjection: ((ref: unknown) =>
@@ -81,10 +80,6 @@ vi.mock(import("../../state/environments"), () => ({
       ? { label: "Linked machine", connection: { phase: "connected" } }
       : null) as never,
   useEnvironmentProviders: () => state.providers,
-}));
-vi.mock(import("../../state/peerLinks"), () => ({
-  peerLinkEnvironment: { readThread: {} } as never,
-  useLinkedEnvironments: (() => new Map()) as never,
 }));
 vi.mock(import("../../lib/archivedThreadsState"), () => ({
   useArchivedThreadSnapshots: (() => ({
