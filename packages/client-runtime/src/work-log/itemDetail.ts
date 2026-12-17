@@ -1,9 +1,10 @@
 import type {
   AssetResource,
+  EnvironmentId,
   OrchestrationV2FileSearchResult,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts";
 import { commandItemOutput } from "@t3tools/shared/commandOutput";
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import {
@@ -17,6 +18,7 @@ import {
   toolOutputImages,
 } from "@t3tools/shared/toolOutput";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { replaceThreadLinks, threadLinkCandidates } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 
 const MAX_TEXT_BLOCK_DEPTH = 4;
@@ -39,7 +41,21 @@ export function threadReadTarget(
   // Linked environments were removed: an old call naming another environment, or a link that
   // pointed there, must not open a remote thread. Only this environment's own threads open.
   const inputEnvironment = typeof args?.environmentId === "string" ? args.environmentId.trim() : "";
-  if (inputEnvironment && EnvironmentId.make(inputEnvironment) !== sourceEnvironmentId) return null;
+  if (inputEnvironment && inputEnvironment !== sourceEnvironmentId) return null;
+  if (thread?.link) {
+    let remote = false;
+    replaceThreadLinks(thread.link, (link) => {
+      if (
+        link.environmentId !== null &&
+        link.environmentId !== sourceEnvironmentId &&
+        threadLinkCandidates(link, sourceEnvironmentId).some((ref) => ref.threadId === threadId)
+      ) {
+        remote = true;
+      }
+      return undefined;
+    });
+    if (remote) return null;
+  }
   return {
     ref: { environmentId: sourceEnvironmentId, threadId },
     title: thread?.title ?? null,

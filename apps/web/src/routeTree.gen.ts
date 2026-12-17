@@ -47,6 +47,7 @@ import { Route as ChatSettingsAppearanceRouteImport } from './routes/_chat.setti
 import { Route as ChatSettingsAccessRouteImport } from './routes/_chat.settings.access'
 import { Route as ChatSettingsAboutRouteImport } from './routes/_chat.settings.about'
 import { Route as ChatSettingsSplatRouteImport } from './routes/_chat.settings.$'
+import { Route as ChatLinkedSplatRouteImport } from './routes/_chat.linked.$'
 import { Route as ChatDraftDraftIdRouteImport } from './routes/_chat.draft.$draftId'
 import { Route as ChatEnvironmentIdThreadIdRouteImport } from './routes/_chat.$environmentId.$threadId'
 
@@ -244,6 +245,11 @@ const ChatSettingsSplatRoute = ChatSettingsSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => ChatSettingsRoute,
 } as any)
+const ChatLinkedSplatRoute = ChatLinkedSplatRouteImport.update({
+  id: '/linked/$',
+  path: '/linked/$',
+  getParentRoute: () => ChatRoute,
+} as any)
 const ChatDraftDraftIdRoute = ChatDraftDraftIdRouteImport.update({
   id: '/draft/$draftId',
   path: '/draft/$draftId',
@@ -270,6 +276,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/$environmentId/$threadId': typeof ChatEnvironmentIdThreadIdRoute
   '/draft/$draftId': typeof ChatDraftDraftIdRoute
+  '/linked/$': typeof ChatLinkedSplatRoute
   '/settings/$': typeof ChatSettingsSplatRoute
   '/settings/about': typeof ChatSettingsAboutRoute
   '/settings/access': typeof ChatSettingsAccessRoute
@@ -311,6 +318,7 @@ export interface FileRoutesByTo {
   '/': typeof ChatIndexRoute
   '/$environmentId/$threadId': typeof ChatEnvironmentIdThreadIdRoute
   '/draft/$draftId': typeof ChatDraftDraftIdRoute
+  '/linked/$': typeof ChatLinkedSplatRoute
   '/settings/$': typeof ChatSettingsSplatRoute
   '/settings/about': typeof ChatSettingsAboutRoute
   '/settings/access': typeof ChatSettingsAccessRoute
@@ -354,6 +362,7 @@ export interface FileRoutesById {
   '/_chat/': typeof ChatIndexRoute
   '/_chat/$environmentId/$threadId': typeof ChatEnvironmentIdThreadIdRoute
   '/_chat/draft/$draftId': typeof ChatDraftDraftIdRoute
+  '/_chat/linked/$': typeof ChatLinkedSplatRoute
   '/_chat/settings/$': typeof ChatSettingsSplatRoute
   '/_chat/settings/about': typeof ChatSettingsAboutRoute
   '/_chat/settings/access': typeof ChatSettingsAccessRoute
@@ -397,6 +406,7 @@ export interface FileRouteTypes {
     | '/projects/$projectKey'
     | '/$environmentId/$threadId'
     | '/draft/$draftId'
+    | '/linked/$'
     | '/settings/$'
     | '/settings/about'
     | '/settings/access'
@@ -438,6 +448,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$environmentId/$threadId'
     | '/draft/$draftId'
+    | '/linked/$'
     | '/settings/$'
     | '/settings/about'
     | '/settings/access'
@@ -480,6 +491,7 @@ export interface FileRouteTypes {
     | '/_chat/'
     | '/_chat/$environmentId/$threadId'
     | '/_chat/draft/$draftId'
+    | '/_chat/linked/$'
     | '/_chat/settings/$'
     | '/_chat/settings/about'
     | '/_chat/settings/access'
@@ -787,6 +799,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatSettingsSplatRouteImport
       parentRoute: typeof ChatSettingsRoute
     }
+    '/_chat/linked/$': {
+      id: '/_chat/linked/$'
+      path: '/linked/$'
+      fullPath: '/linked/$'
+      preLoaderRoute: typeof ChatLinkedSplatRouteImport
+      parentRoute: typeof ChatRoute
+    }
     '/_chat/draft/$draftId': {
       id: '/_chat/draft/$draftId'
       path: '/draft/$draftId'
@@ -872,6 +891,7 @@ interface ChatRouteChildren {
   ChatIndexRoute: typeof ChatIndexRoute
   ChatEnvironmentIdThreadIdRoute: typeof ChatEnvironmentIdThreadIdRoute
   ChatDraftDraftIdRoute: typeof ChatDraftDraftIdRoute
+  ChatLinkedSplatRoute: typeof ChatLinkedSplatRoute
 }
 
 const ChatRouteChildren: ChatRouteChildren = {
@@ -882,6 +902,7 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatIndexRoute: ChatIndexRoute,
   ChatEnvironmentIdThreadIdRoute: ChatEnvironmentIdThreadIdRoute,
   ChatDraftDraftIdRoute: ChatDraftDraftIdRoute,
+  ChatLinkedSplatRoute: ChatLinkedSplatRoute,
 }
 
 const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)

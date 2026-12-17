@@ -137,9 +137,12 @@ describe("searchSettings", () => {
   });
 
   it("finds where subagents and side chats open by any of its names", () => {
-    for (const query of ["side panel", "subagent", "side chat", "linked thread", "middle click"]) {
+    for (const query of ["side panel", "subagent", "side chat", "middle click"]) {
       expect(searchSettings(query).map((item) => item.id)).toContain("side-thread-open-target");
     }
+    expect(searchSettings("linked thread").map((item) => item.id)).not.toContain(
+      "side-thread-open-target",
+    );
   });
 
   it("finds the Scheduled tasks page", () => {

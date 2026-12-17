@@ -344,7 +344,7 @@ it.each([
 });
 
 it.each(["same", "other-environment"] as const)(
-  "preserves thread identity across repeated pastes: %s",
+  "deduplicates local thread references and ignores remote references across repeated pastes: %s",
   async (variant) => {
     const otherEnvironment = variant === "other-environment";
     const target = DraftId.make(`thread-collision-${variant}`);
@@ -392,12 +392,8 @@ it.each(["same", "other-environment"] as const)(
         .get(pasted.contextId);
     });
     const records = store.getComposerDraft(target)!.threadContexts;
-    expect(records.find((record) => record.contextId === importedId)).toMatchObject({
-      environmentId: pasted.environmentId,
-      threadId: pasted.threadId,
-    });
-    expect(records).toHaveLength(otherEnvironment ? 2 : 1);
-    expect(records[0]).toEqual(first);
+    expect(importedId).toBe(otherEnvironment ? undefined : first.contextId);
+    expect(records).toEqual([first]);
     await act(() => {
       const repeated = importer.importContextRecords([pasted], pasted.environmentId, target);
       expect(repeated.get(pasted.contextId)).toBe(importedId);

@@ -44,7 +44,7 @@ import {
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { groupBy } from "effect/Array";
 import * as DateTime from "effect/DateTime";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowRightIcon,
   BotIcon,
@@ -67,12 +67,11 @@ import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import {
   useProjects,
   useQuietThreadProjection,
-  useQuietThreadShell,
   useThreadRelationshipShells,
   useHiddenThreadKeys,
   useAnyEnvironmentHiding,
 } from "../../state/entities";
-import { useEnvironment, useEnvironmentProviders } from "../../state/environments";
+import { useEnvironmentProviders } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import {
   applyProviderInstanceSettings,
@@ -80,7 +79,7 @@ import {
   hasInstanceBadge,
 } from "../../providerInstances";
 import { threadEnvironment } from "../../state/threads";
-import { orchestrationEnvironment, threadTitlesRead } from "../../state/orchestration";
+import { orchestrationEnvironment } from "../../state/orchestration";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { AgentElapsed } from "./AgentElapsed";
@@ -404,71 +403,21 @@ function RemoteSubagentRow(props: {
   );
 }
 
-/**
- * The thread on a linked environment whose agent delegated this one. It opens
- * there when this client is connected to that environment.
- */
+/** Keeps the source of a legacy delegated conversation visible in its history. */
 function DelegatedFromRow(props: {
   readonly delegatedFrom: OrchestrationV2DelegatedFrom;
   readonly fallbackLabel: string | undefined;
   readonly anyInstanceBadge: boolean;
 }) {
   const gt = useGT();
-  const navigate = useNavigate();
-  const router = useRouter();
-  const { delegatedFrom } = props;
-  const environment = useEnvironment(delegatedFrom.environmentId);
-  const parentRef = scopeThreadRef(delegatedFrom.environmentId, delegatedFrom.threadId);
-  // The title it had at delegation, until this client sees the parent itself.
-  const parent = useQuietThreadShell(parentRef);
-  const readParent = useAtomCommand(threadTitlesRead);
-  const [opening, setOpening] = useState(false);
-  const label = environment?.label ?? props.fallbackLabel;
-  const title = parent?.title ?? delegatedFrom.title;
-  // The parent may have been deleted there since delegation, and the shell can't
-  // tell a deleted parent from one this client never loaded, so ask its environment.
-  const openParent = async () => {
-    if (opening) return;
-    setOpening(true);
-    const location = router.latestLocation;
-    const result = await readParent({
-      environmentId: delegatedFrom.environmentId,
-      input: { threadIds: [delegatedFrom.threadId] },
-    });
-    setOpening(false);
-    // The read can outlast the user's stay on this thread; a late answer must not pull them back.
-    if (router.latestLocation !== location) return;
-    if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: gt("Could not open the parent thread") });
-      return;
-    }
-    // Deleted and unknown threads are absent from the titles.
-    if (result.value[delegatedFrom.threadId] === undefined) {
-      toastManager.add({ type: "info", title: gt("The parent thread was deleted") });
-      return;
-    }
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(parentRef),
-    });
-  };
+  const label = props.fallbackLabel;
+  const title = props.delegatedFrom.title;
   return (
     <li className="group relative flex h-8 items-center rounded-lg">
       <Tooltip>
         <TooltipTrigger
           delay={200}
-          render={
-            <ThreadDetailsControl
-              size="sm"
-              variant="ghost"
-              part="row"
-              aria-disabled={environment === null || undefined}
-              onClick={() => {
-                if (environment === null) return;
-                void openParent();
-              }}
-            />
-          }
+          render={<ThreadDetailsControl size="sm" variant="ghost" part="row" aria-disabled />}
         >
           <ThreadRelationshipIcon
             anyInstanceBadge={props.anyInstanceBadge}
@@ -492,13 +441,9 @@ function DelegatedFromRow(props: {
           <LineageTooltipContent
             title={title}
             hint={
-              environment === null
-                ? label
-                  ? gt("Delegated from {label}. That machine is no longer linked.", {
-                      label,
-                    })
-                  : gt("Delegated from another machine that is no longer linked.")
-                : gt("Open parent agent on {label}", { label: environment.label })
+              label
+                ? gt("Delegated from {label}. That machine is no longer linked.", { label })
+                : gt("Delegated from another machine that is no longer linked.")
             }
           />
         </TooltipPopup>

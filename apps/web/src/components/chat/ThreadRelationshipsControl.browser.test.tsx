@@ -482,7 +482,7 @@ it("shows a side chat's full title in its tooltip", async () => {
   );
 });
 
-it("shows a remote subagent's current title and falls back when disconnected", async () => {
+it("keeps a legacy remote subagent's recorded title when remote metadata is present", async () => {
   setup();
   const longTitle = "Investigate a remote subagent issue across linked environments";
   const remoteEnvId = EnvironmentId.make("remote-env");
@@ -545,9 +545,9 @@ it("shows a remote subagent's current title and falls back when disconnected", a
   await vi.waitFor(() =>
     expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(longTitle),
   );
-  // This client is not connected there, so the row reads the thread through this environment.
+  expect(row.element()).toHaveAttribute("aria-disabled", "true");
   expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(
-    "Read the thread on Remote VM with a long machine name in the office",
+    "This task was started in a linked environment, which is no longer supported.",
   );
 
   await row.click({ force: true });
@@ -557,20 +557,16 @@ it("shows a remote subagent's current title and falls back when disconnected", a
   state.connectedEnvironment = remoteEnvId;
   state.remoteShells.set(`${remoteEnvId}/${remoteThreadId}`, { title: renamed });
   await screen.rerender(panel());
-  const renamedRow = screen.getByRole("button", { name: new RegExp(renamed) });
-  await expect.element(renamedRow).toBeVisible();
-  await userEvent.hover(screen.getByRole("button", { name: /Previous agents/ }));
-  await userEvent.hover(renamedRow);
-  await vi.waitFor(() =>
-    expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(renamed),
-  );
+  await expect.element(row).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: renamed })).not.toBeInTheDocument();
 
   state.remoteShells.clear();
   state.threadTitles[remoteThreadId] = "Renamed idle remote child";
   await screen.rerender(panel());
+  await expect.element(row).toBeVisible();
   await expect
     .element(screen.getByRole("button", { name: /Renamed idle remote child/ }))
-    .toBeVisible();
+    .not.toBeInTheDocument();
 });
 
 it("shows how long a running remote subagent has been running, as a local one does", async () => {
@@ -681,8 +677,9 @@ it("shows a delegated-from thread's full title in its tooltip even when its envi
     expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(longTitle),
   );
   expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(
-    "Delegated from a linked environment. Connect to it to open the parent thread.",
+    "Delegated from another machine that is no longer linked.",
   );
+  expect(row.element()).toHaveAttribute("aria-disabled", "true");
 
   await row.click({ force: true });
   expect(screen.router?.state.location.pathname).toBe("/environment/fork");

@@ -107,7 +107,7 @@ function toolItem(output: unknown): OrchestrationV2TurnItem {
   };
 }
 
-it("uses a thread read's saved link and keeps unfinished calls in their requested environment", () => {
+it("opens local thread reads and keeps historical remote reads non-interactive", () => {
   const source = EnvironmentId.make("source");
   const remote = EnvironmentId.make("remote");
   const threadId = ThreadId.make("task(1)");
@@ -117,26 +117,27 @@ it("uses a thread read's saved link and keeps unfinished calls in their requeste
     toolName: "mcp__t3-code__t3_thread_read",
     input: { args: { threadId, environmentId: remote } },
   } as Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>;
-  expect(threadReadTarget(read, source)).toEqual({
-    ref: { threadId, environmentId: remote },
+  expect(threadReadTarget(read, source)).toBeNull();
+  expect(threadReadTarget({ ...read, input: { args: { threadId } } }, source)).toEqual({
+    ref: { threadId, environmentId: source },
     title: null,
   });
-  expect(
-    threadReadTarget(
-      {
-        ...read,
-        input: { threadId },
-        output: {
-          thread: {
-            threadId,
-            title: "Saved title",
-            link: "[Saved title](<t3-thread://v2/remote/task(1)>)",
-          },
-        },
+  const completed = (environmentId: EnvironmentId) => ({
+    ...read,
+    input: { threadId },
+    output: {
+      thread: {
+        threadId,
+        title: "Saved title",
+        link: `[Saved title](<t3-thread://v2/${environmentId}/task(1)>)`,
       },
-      source,
-    ),
-  ).toEqual({ ref: { threadId, environmentId: remote }, title: "Saved title" });
+    },
+  });
+  expect(threadReadTarget(completed(remote), source)).toBeNull();
+  expect(threadReadTarget(completed(source), source)).toEqual({
+    ref: { threadId, environmentId: source },
+    title: "Saved title",
+  });
 });
 
 describe("tool image output parsing", () => {

@@ -14,21 +14,11 @@ import { MarkdownThreadLink } from "./MarkdownThreadLink";
 
 const state = vi.hoisted(() => ({
   reply: null as unknown,
-  remote: null as unknown,
   cached: null as unknown,
-  connected: [] as Array<string>,
 }));
 vi.mock(import("../../state/entities"), () => ({
   useThreadShell: ((ref: { environmentId: string } | null) =>
-    ref?.environmentId === "remote"
-      ? state.remote
-      : ref?.environmentId === "saved-vm"
-        ? state.cached
-        : null) as never,
-  useThreadRefs: (enabled = true) =>
-    enabled
-      ? [{ environmentId: EnvironmentId.make("remote"), threadId: ThreadId.make("older-thread") }]
-      : [],
+    ref?.environmentId === "environment" ? state.cached : null) as never,
   useProject: (ref: { projectId: string } | null) =>
     ref?.projectId === "essay-project" ? ({ title: "Essays" } as never) : null,
 }));
@@ -36,12 +26,6 @@ vi.mock(import("../../state/environments"), () => ({
   // The click rule reads the client setting, whose module asks for these.
   useEnvironments: (() => []) as never,
   usePrimaryEnvironment: (() => null) as never,
-  useEnvironmentIdentities: () => [
-    { environmentId: EnvironmentId.make("environment"), label: "Here" },
-    { environmentId: EnvironmentId.make("remote"), label: "Remote" },
-    { environmentId: EnvironmentId.make("saved-vm"), label: "Saved VM" },
-  ],
-  useConnectedEnvironmentIds: () => state.connected as never,
 }));
 vi.mock(import("../ProjectFavicon"), () => ({
   ProjectFavicon: () => (
@@ -52,7 +36,9 @@ vi.mock(import("../ProjectFavicon"), () => ({
 }));
 vi.mock(import("../ThreadChipHoverCard"), () => ({ ThreadChipHoverCard: () => <span /> }));
 vi.mock(import("../contextChipParts"), () => ({
-  UnresolvedChip: ({ label }: { label: string }) => <span>{label}</span>,
+  UnresolvedChip: ({ label, copyMarkdown }: { label: string; copyMarkdown?: string }) => (
+    <span data-markdown-copy={copyMarkdown}>{label}</span>
+  ),
 }));
 vi.mock(import("../../state/orchestration"), () => ({
   orchestrationEnvironment: { threadLinkMetadata: () => state.reply } as never,
@@ -64,18 +50,6 @@ function setup() {
   >(AsyncResult.initial());
   state.reply = reply;
   state.cached = null;
-  state.connected = ["environment", "remote"];
-  state.remote = {
-    environmentId: EnvironmentId.make("remote"),
-    id: ThreadId.make("older-thread"),
-    title: "Remote thread",
-    projectId: ProjectId.make("essay-project"),
-    lineage: {
-      rootThreadId: ThreadId.make("older-thread"),
-      parentThreadId: null,
-      relationshipToParent: null,
-    },
-  };
   return { reply, registry: AtomRegistry.make() };
 }
 
@@ -148,18 +122,9 @@ it.each([
       );
     }
     await act(() => registry.set(reply, AsyncResult.success({})));
-    if (legacy) {
-      const remote = screen.getByRole("link", { name: "Thread, Remote thread" });
-      await expect.element(remote).toBeVisible();
-      await remote.click();
-      await vi.waitFor(() =>
-        expect(screen.router?.state.location.pathname).toBe("/remote/older-thread"),
-      );
-    } else {
-      await expect
-        .element(screen.getByText("Thread no longer available", { exact: true }))
-        .toBeVisible();
-    }
+    await expect
+      .element(screen.getByText("Thread no longer available", { exact: true }))
+      .toBeVisible();
   },
 );
 
@@ -181,12 +146,12 @@ it("names a thread on a machine this client has no connection to, without waitin
   await expect.element(screen.getByRole("link")).not.toBeInTheDocument();
 });
 
-it("opens a saved machine's thread directly when disconnected, keeping its cached title", async () => {
+it("opens a cached local thread when its lineage is missing", async () => {
   const { registry } = setup();
   using _registry = { [Symbol.dispose]: () => registry.dispose() };
-  state.cached = { id: ThreadId.make("there"), title: "Cached title", projectId: null };
+  state.cached = { id: ThreadId.make("here"), title: "Cached title", projectId: null };
   const environmentId = EnvironmentId.make("environment");
-  const link = { environmentId: EnvironmentId.make("saved-vm"), threadId: ThreadId.make("there") };
+  const link = { environmentId, threadId: ThreadId.make("here") };
   await using screen = await render(
     <RegistryContext value={registry}>
       <MarkdownThreadLink environmentId={environmentId} link={link} label={null} />
@@ -195,25 +160,7 @@ it("opens a saved machine's thread directly when disconnected, keeping its cache
   const chip = screen.getByRole("link", { name: "Thread, Cached title" });
   await expect.element(chip).toBeVisible();
   await chip.click();
-  await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/saved-vm/there"));
-});
-
-it("opens a saved machine's thread directly once this client is connected to it", async () => {
-  const { registry, reply } = setup();
-  using _registry = { [Symbol.dispose]: () => registry.dispose() };
-  state.connected = ["environment", "saved-vm"];
-  registry.set(reply, AsyncResult.success({ there: { title: "Fix the build", projectId: null } }));
-  await using screen = await render(
-    <RegistryContext value={registry}>
-      <MarkdownThreadLink
-        environmentId={EnvironmentId.make("environment")}
-        link={{ environmentId: EnvironmentId.make("saved-vm"), threadId: ThreadId.make("there") }}
-        label={null}
-      />
-    </RegistryContext>,
-  );
-  await expect.element(screen.getByText("Fix the build")).toBeVisible();
-  await expect.element(screen.getByRole("link")).toBeVisible();
+  await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/environment/here"));
 });
 
 it("keeps a thread link label when copying a table", async () => {
@@ -246,6 +193,7 @@ it("keeps a thread link label when copying a table", async () => {
       </table>
     </RegistryContext>,
   );
+  await expect.element(screen.getByRole("link")).not.toBeInTheDocument();
   const table = screen.container.querySelector("table")!;
   expect(serializeTableElementToCsv(table)).toBe("Thread,Status\nLinked thread,ready");
   expect(serializeTableElementToMarkdown(table)).toBe(
