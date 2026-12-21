@@ -392,11 +392,18 @@ it.each([
   await vi.waitFor(() => expect(reads).toBeGreaterThan(readsBeforeCommit));
 });
 
-it("explains a branch diff whose only changes are hidden test files", async () => {
+it("keeps test files visible despite the retired hide preference", async () => {
   using context = setup("origin/orphan");
-  using _hideTestFiles = {
+  const storageKey = "t3code.diffHideTestFiles";
+  const previousHideTestFiles = window.localStorage.getItem(storageKey);
+  window.localStorage.setItem(storageKey, "true");
+  using _restoreHideTestFiles = {
     [Symbol.dispose]() {
-      window.localStorage.removeItem("t3code.diffHideTestFiles");
+      if (previousHideTestFiles === null) {
+        window.localStorage.removeItem(storageKey);
+      } else {
+        window.localStorage.setItem(storageKey, previousHideTestFiles);
+      }
     },
   };
   const path = "math.test.ts";
@@ -415,11 +422,10 @@ it("explains a branch diff whose only changes are hidden test files", async () =
     </RegistryContext.Provider>,
   );
   await expect.element(screen.getByText(path, { exact: true })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Hide test files", exact: true }));
-  await expect.element(screen.getByText(path, { exact: true })).not.toBeInTheDocument();
-  await expect.element(screen.getByText("1 test file hidden", { exact: true })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Show test files", exact: true }));
-  await expect.element(screen.getByText(path, { exact: true })).toBeVisible();
+  expect(window.localStorage.getItem(storageKey)).toBe("true");
+  expect(screen.getByRole("button", { name: "Hide test files", exact: true }).query()).toBeNull();
+  expect(screen.getByRole("button", { name: "Show test files", exact: true }).query()).toBeNull();
+  await expect.element(screen.getByText(/test files? hidden/)).not.toBeInTheDocument();
 });
 
 it.each([false, true])(

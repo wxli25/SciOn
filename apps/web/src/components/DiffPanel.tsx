@@ -19,7 +19,6 @@ import {
   CheckIcon,
   ChevronDownIcon,
   Columns2Icon,
-  FlaskConicalOffIcon,
   PilcrowIcon,
   Rows3Icon,
   TextWrapIcon,
@@ -50,12 +49,10 @@ import {
   useDiffPanelSessionStore,
   useDiffPanelStore,
 } from "../diffPanelStore";
-import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import { ChatMarkdownAssetImage } from "./chat/ChatMarkdownMedia";
 import { workspaceAssetResource } from "./files/filePreviewMode";
-import { useHideTestFiles } from "./diffs/useHideTestFiles";
 import { useRenderedAppearance } from "../hooks/useTheme";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
@@ -83,7 +80,7 @@ import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./Dif
 import { DiffStatLabel } from "./chat/DiffStatLabel";
 import { AnnotatableCodeView, type AnnotatableCodeViewHandle } from "./diffs/AnnotatableCodeView";
 import { getDiffHeaderClickAction } from "./diffs/diffHeaderClick";
-import { Button, InlineButton } from "./ui/button";
+import { Button } from "./ui/button";
 import { ToggleGroup, Toggle } from "./ui/toggle-group";
 import { Switch } from "./ui/switch";
 import {
@@ -253,7 +250,6 @@ export default function DiffPanel({
   const wordWrap = wordWrapOverride ?? settings.wordWrap;
   const diffIgnoreWhitespace =
     useDiffPanelSessionStore((state) => state.ignoreWhitespace) ?? settings.diffIgnoreWhitespace;
-  const [hideTestFiles, setHideTestFiles] = useHideTestFiles();
   const [baseRefQuery, setBaseRefQuery] = useState("");
   // The open commit menu keeps the list it opened with, so rows do not move under the pointer.
   const [openCommitMenu, setOpenCommitMenu] = useState<ReviewBranchCommitsResult | null>(null);
@@ -777,16 +773,6 @@ export default function DiffPanel({
     return { ...entry, fileKey: `${pathKey}:${occurrence}` };
   });
   const diffFileKeys = renderableFileEntries.map((file) => file.fileKey);
-  const testFileCount = renderableFiles.filter((file) =>
-    isTestChangedFile(resolveFileDiffPath(file)),
-  ).length;
-  // Hiding is display-only: lazy loading indexes into the full list. A requested file stays visible.
-  const isFileShown = (file: FileDiffMetadata) => {
-    const path = resolveFileDiffPath(file);
-    return !hideTestFiles || path === selectedFilePath || !isTestChangedFile(path);
-  };
-  const shownFileEntries = renderableFileEntries.filter(({ fileDiff }) => isFileShown(fileDiff));
-  const shownFileKeys = shownFileEntries.map((file) => file.fileKey);
   const defaultCollapsedDiffFileKeys =
     !toolCallSelection && settings.diffFilesCollapsed
       ? new Set(diffFileKeys)
@@ -807,7 +793,7 @@ export default function DiffPanel({
     remainingFileCount > 0 ? (
       <DiffFileLoadingBoundary load={loadNextFiles} count={remainingFileCount} />
     ) : null;
-  const codeViewFiles = shownFileEntries.map(({ fileDiff, fileKey, fileVersion }) => ({
+  const codeViewFiles = renderableFileEntries.map(({ fileDiff, fileKey, fileVersion }) => ({
     fileDiff,
     filePath: resolveFileDiffPath(fileDiff),
     fileKey,
@@ -815,10 +801,8 @@ export default function DiffPanel({
     collapsed:
       collapsedDiffFileKeys.has(fileKey) || fileDiff.cacheKey?.endsWith(":pending") === true,
   }));
-  const pendingFiles = renderableFiles.filter(
-    (file) => file.cacheKey?.endsWith(":pending") && isFileShown(file),
-  );
-  const allDiffFilesCollapsed = areAllDiffFilesCollapsed(shownFileKeys, collapsedDiffFileKeys);
+  const pendingFiles = renderableFiles.filter((file) => file.cacheKey?.endsWith(":pending"));
+  const allDiffFilesCollapsed = areAllDiffFilesCollapsed(diffFileKeys, collapsedDiffFileKeys);
   const diffLineStat = sourceLineStat ?? getDiffLineStat(renderableFiles);
   const codeViewReveal = useCodeViewFileReveal();
   // Lazy files that sat above the saved position load again only when asked for.
@@ -990,7 +974,7 @@ export default function DiffPanel({
 
   const toggleDiffFileCollapse = () => {
     codeViewScroll.discard();
-    updateCollapsedDiffFiles((current) => toggleAllDiffFiles(shownFileKeys, current));
+    updateCollapsedDiffFiles((current) => toggleAllDiffFiles(diffFileKeys, current));
   };
 
   const selectTurn = (runId: RunId) => {
@@ -1583,29 +1567,6 @@ export default function DiffPanel({
         >
           <PilcrowIcon className="size-3.5" />
         </SharedTooltipTrigger>
-        {testFileCount > 0 && (
-          <SharedTooltipTrigger
-            render={
-              <Toggle
-                aria-label={gt("Hide test files")}
-                variant="ghost"
-                size="sm"
-                pressed={hideTestFiles}
-                onPressedChange={(pressed) => setHideTestFiles(Boolean(pressed))}
-              />
-            }
-            label={
-              hideTestFiles
-                ? gt(
-                    "{count, plural, one {Show {count} hidden test file} other {Show {count} hidden test files}}",
-                    { count: testFileCount },
-                  )
-                : gt("Hide test files")
-            }
-          >
-            <FlaskConicalOffIcon className="size-3.5" />
-          </SharedTooltipTrigger>
-        )}
       </div>
     </>
   );
@@ -1712,18 +1673,6 @@ export default function DiffPanel({
                   </p>
                 </div>
               )
-            ) : shownFileEntries.length === 0 && testFileCount > 0 ? (
-              <div className="flex h-full flex-wrap items-center justify-center gap-2 px-3 py-2 text-xs text-muted-foreground/70">
-                <p>
-                  {gt(
-                    "{count, plural, one {{count} test file hidden} other {{count} test files hidden}}",
-                    { count: testFileCount },
-                  )}
-                </p>
-                <InlineButton onClick={() => setHideTestFiles(false)}>
-                  {gt("Show test files")}
-                </InlineButton>
-              </div>
             ) : lazySource || renderablePatch?.kind === "files" ? (
               <div
                 className="min-h-0 flex-1 overflow-hidden"
