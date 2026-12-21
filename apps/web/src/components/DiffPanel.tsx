@@ -15,7 +15,6 @@ import {
 } from "@t3tools/contracts";
 import {
   ArrowRightIcon,
-  CheckIcon,
   ChevronDownIcon,
   Columns2Icon,
   PilcrowIcon,
@@ -81,16 +80,6 @@ import { AnnotatableCodeView, type AnnotatableCodeViewHandle } from "./diffs/Ann
 import { getDiffHeaderClickAction } from "./diffs/diffHeaderClick";
 import { Button } from "./ui/button";
 import { ToggleGroup, Toggle } from "./ui/toggle-group";
-import { Switch } from "./ui/switch";
-import {
-  Combobox,
-  ComboboxEmpty,
-  ComboboxSearchInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxPopup,
-  ComboboxTrigger,
-} from "./ui/combobox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -109,7 +98,6 @@ import { serverEnvironment } from "../state/server";
 import { reviewEnvironment } from "../state/review";
 import { filesystemEnvironment } from "../state/filesystem";
 import { vcsEnvironment } from "../state/vcs";
-import { buildBaseRefChoices, filterBaseRefChoices } from "../lib/baseRefChoices";
 import { createGitDiffFileContentsLoader } from "../lib/diffFileContents";
 
 import { observeIntersection } from "~/lib/observeIntersection";
@@ -127,7 +115,6 @@ import {
 } from "@t3tools/client-runtime/state/thread-repositories";
 
 type DiffThemeType = "light" | "dark";
-const AUTOMATIC_BASE_REF = "__automatic_base_ref__";
 const ALL_REPOSITORIES = "__all_repositories__";
 const THREAD_FOLDER = "__thread_folder__";
 const NO_GIT_REPOSITORIES: ReturnType<typeof threadChangedRepositories> = Object.freeze([]);
@@ -246,7 +233,6 @@ export default function DiffPanel({
   const wordWrap = wordWrapOverride ?? settings.wordWrap;
   const diffIgnoreWhitespace =
     useDiffPanelSessionStore((state) => state.ignoreWhitespace) ?? settings.diffIgnoreWhitespace;
-  const [baseRefQuery, setBaseRefQuery] = useState("");
 
   const routeThreadRef = useThreadRouteRef();
   const activeThreadId = routeThreadRef?.threadId ?? null;
@@ -599,53 +585,7 @@ export default function DiffPanel({
     }
     return currentLoadDiffFiles(fileDiff);
   });
-  const canSelectBranchBase = canReadFiles && canRefreshGitDiff && selectedGitScope === "branch";
-  const branchRefsCwd = branchDiffPreview.data?.cwd ?? gitCwd;
-  const localBranchRefs = useEnvironmentQuery(
-    canSelectBranchBase && activeThread && branchRefsCwd
-      ? vcsEnvironment.listRefs({
-          environmentId: activeThread.environmentId,
-          input: {
-            cwd: branchRefsCwd,
-            includeMatchingRemoteRefs: true,
-            refKind: "local",
-            ...(baseRefQuery.trim().length > 0 ? { query: baseRefQuery.trim() } : {}),
-            limit: 100,
-          },
-        })
-      : null,
-  );
-  const remoteBranchRefs = useEnvironmentQuery(
-    canSelectBranchBase && activeThread && branchRefsCwd
-      ? vcsEnvironment.listRefs({
-          environmentId: activeThread.environmentId,
-          input: {
-            cwd: branchRefsCwd,
-            includeMatchingRemoteRefs: true,
-            refKind: "remote",
-            ...(baseRefQuery.trim().length > 0 ? { query: baseRefQuery.trim() } : {}),
-            limit: 100,
-          },
-        })
-      : null,
-  );
-  const baseRefChoices = buildBaseRefChoices(
-    localBranchRefs.data?.refs.filter((ref) => ref.name !== comparisonHeadRef) ?? [],
-    remoteBranchRefs.data?.refs ?? [],
-  );
-  const matchingBaseRefChoices = filterBaseRefChoices(baseRefChoices, baseRefQuery);
-  const valueForBaseRefChoice = (choice: (typeof baseRefChoices)[number]) =>
-    selectedBaseRef && selectedBaseRef === choice.remote?.name
-      ? selectedBaseRef
-      : (choice.local?.name ?? choice.remote?.name ?? choice.id);
-  const baseRefChoiceByItem = new Map(
-    baseRefChoices.map((choice) => [valueForBaseRefChoice(choice), choice]),
-  );
-  const baseRefItems = [AUTOMATIC_BASE_REF, ...baseRefChoiceByItem.keys()];
-  const filteredBaseRefItems = [
-    ...(baseRefQuery.trim().length === 0 ? [AUTOMATIC_BASE_REF] : []),
-    ...matchingBaseRefChoices.map(valueForBaseRefChoice),
-  ];
+  const showsComparisonTarget = canReadFiles && canRefreshGitDiff && selectedGitScope === "branch";
   const {
     isPending: areFilePatchesPending,
     fileStates,
@@ -1095,7 +1035,7 @@ export default function DiffPanel({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        {canSelectBranchBase && (
+        {showsComparisonTarget && (
           <div
             className="flex min-w-0 max-w-full items-center gap-2 overflow-hidden text-xs text-muted-foreground"
             aria-label={gt("Comparing {head} against {base}", {
@@ -1124,124 +1064,7 @@ export default function DiffPanel({
             >
               <T>vs</T>
             </SharedTooltipTrigger>
-            <Combobox
-              items={baseRefItems}
-              filteredItems={filteredBaseRefItems}
-              value={selectedBaseRef ?? AUTOMATIC_BASE_REF}
-              onOpenChange={(open) => {
-                if (!open) setBaseRefQuery("");
-              }}
-              onValueChange={(value) => {
-                if (!value) return;
-                selectBranchBaseRef(value === AUTOMATIC_BASE_REF ? null : value);
-              }}
-              autoHighlight
-            >
-              <ComboboxTrigger
-                render={<Button variant="ghost-muted" size="xs" />}
-                className="min-w-9 max-w-48 shrink-0"
-                aria-label={gt("Change comparison target. Currently {base}", {
-                  base: comparisonBaseRef,
-                })}
-              >
-                <span className="min-w-0 truncate">{comparisonBaseRef}</span>
-                <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
-              </ComboboxTrigger>
-              <ComboboxPopup
-                align="start"
-                className="w-72 min-w-0 max-w-[calc(100vw-1rem)] overflow-hidden"
-              >
-                <ComboboxSearchInput
-                  placeholder={gt("Search refs...")}
-                  value={baseRefQuery}
-                  onChange={(event) => setBaseRefQuery(event.target.value)}
-                />
-                <div className="grid shrink-0 grid-cols-[1rem_minmax(0,1fr)] items-center gap-2 border-b border-border/70 ps-3 pe-6.5 pt-2 pb-1.5 font-medium text-3xs text-muted-foreground uppercase tracking-wide">
-                  <span aria-hidden="true" />
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_2rem] items-center">
-                    <span>
-                      <T context="git branch">Branch</T>
-                    </span>
-                    <span className="text-right">
-                      <T context="git remote">Remote</T>
-                    </span>
-                  </div>
-                </div>
-                <ComboboxEmpty>
-                  <T>No matching refs.</T>
-                </ComboboxEmpty>
-                <ComboboxList className="min-w-0 overflow-x-hidden" scrollAreaClassName="max-h-64">
-                  {(item: string) => {
-                    if (item === AUTOMATIC_BASE_REF) {
-                      return (
-                        <ComboboxItem
-                          key={AUTOMATIC_BASE_REF}
-                          className="w-full min-w-0 grid-cols-[1rem_minmax(0,1fr)]"
-                          value={AUTOMATIC_BASE_REF}
-                        >
-                          <span className="block min-w-0 truncate">
-                            <T context="compare against the default base ref">Automatic</T>
-                          </span>
-                        </ComboboxItem>
-                      );
-                    }
-                    const choice = baseRefChoiceByItem.get(item);
-                    if (!choice) return null;
-                    const hasBoth = choice.local !== null && choice.remote !== null;
-                    const useRemote = choice.remote?.name === item;
-                    return (
-                      <ComboboxItem
-                        key={choice.id}
-                        className="w-full min-w-0 grid-cols-[1rem_minmax(0,1fr)]"
-                        value={item}
-                      >
-                        <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2rem] items-center overflow-hidden">
-                          <span className="block min-w-0 truncate pe-2">{choice.label}</span>
-                          {hasBoth ? (
-                            <div
-                              className="flex justify-end"
-                              onClick={(event) => event.stopPropagation()}
-                              onPointerDown={(event) => event.stopPropagation()}
-                            >
-                              <Switch
-                                aria-label={gt("Use remote version of {ref}", {
-                                  ref: choice.label,
-                                })}
-                                checked={useRemote}
-                                className="[--thumb-size:--spacing(3)]"
-                                onCheckedChange={(checked) => {
-                                  const nextRef = checked
-                                    ? choice.remote?.name
-                                    : choice.local?.name;
-                                  if (nextRef) selectBranchBaseRef(nextRef);
-                                }}
-                              />
-                            </div>
-                          ) : choice.remote ? (
-                            <SharedTooltipTrigger
-                              render={
-                                <span className="flex justify-end text-muted-foreground">
-                                  <CheckIcon
-                                    role="img"
-                                    aria-label={gt("Remote only")}
-                                    className="size-3"
-                                  />
-                                </span>
-                              }
-                              label={
-                                <>
-                                  <T>Remote only</T>
-                                </>
-                              }
-                            />
-                          ) : null}
-                        </div>
-                      </ComboboxItem>
-                    );
-                  }}
-                </ComboboxList>
-              </ComboboxPopup>
-            </Combobox>
+            <span className="min-w-0 max-w-48 truncate">{comparisonBaseRef}</span>
           </div>
         )}
       </div>

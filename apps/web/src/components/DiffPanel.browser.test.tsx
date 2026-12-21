@@ -16,7 +16,6 @@ import {
   type ReviewDiffPreviewResult,
   type ReviewDiffPreviewSource,
   type ScopedThreadRef,
-  type VcsListRefsResult,
   type VcsStatusResult,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -46,10 +45,9 @@ const state = vi.hoisted(() => ({
   status: null as unknown as ResultAtom<VcsStatusResult>,
   statusByCwd: new Map<string, ResultAtom<VcsStatusResult>>(),
   taskFolder: null as ResultAtom<unknown> | null,
-  localRefs: null as unknown as ResultAtom<VcsListRefsResult>,
-  remoteRefs: null as unknown as ResultAtom<VcsListRefsResult>,
   previewInputs: [] as ReviewDiffPreviewInput[],
   commitListReads: 0,
+  refListReads: 0,
   checkpoints: [] as unknown[],
   checkpointDiff: null as Partial<OrchestrationGetTurnDiffResult> | null,
 }));
@@ -76,8 +74,11 @@ vi.mock("~/state/vcs", () => ({
   vcsEnvironment: {
     status: ({ input }: { input: { cwd: string } }) =>
       state.statusByCwd.get(input.cwd) ?? state.status,
-    listRefs: ({ input }: { input: { refKind: "local" | "remote" } }) =>
-      input.refKind === "local" ? state.localRefs : state.remoteRefs,
+    // Only a call spy: nothing may ask for the refs to compare against.
+    listRefs: () => {
+      state.refListReads += 1;
+      return null;
+    },
   },
 }));
 vi.mock("~/state/entities", () => ({
@@ -182,6 +183,7 @@ function setup(failedBaseRef: string | null) {
   const reset = () => {
     state.previewInputs.length = 0;
     state.commitListReads = 0;
+    state.refListReads = 0;
     useDiffPanelStore.setState({
       byThreadKey: {},
       branchBaseRefByThreadKey: {},
@@ -236,22 +238,6 @@ function setup(failedBaseRef: string | null) {
       pr: null,
     }),
   );
-  const refs = (names: string[], isRemote: boolean): VcsListRefsResult => ({
-    isRepo: true,
-    hasPrimaryRemote: true,
-    nextCursor: null,
-    totalCount: names.length,
-    refs: names.map((name) => ({
-      name,
-      isRemote,
-      ...(isRemote ? { remoteName: "origin" } : {}),
-      current: name === "dev",
-      isDefault: name === "main",
-      worktreePath: null,
-    })),
-  });
-  state.localRefs = Atom.make(AsyncResult.success(refs(["dev", "main"], false)));
-  state.remoteRefs = Atom.make(AsyncResult.success(refs(["origin/orphan"], true)));
   useDiffPanelStore.getState().selectBranchBaseRef(state.threadRef, failedBaseRef);
   const registry = AtomRegistry.make();
   return {
@@ -269,39 +255,47 @@ it.each([
   {
     name: "a saved unrelated branch",
     failedBaseRef: "origin/orphan",
-    recovery: "Automatic",
-    baseRef: null,
+    baseRef: "origin/orphan",
   },
   {
     name: "an automatic base with unrelated history",
     failedBaseRef: null,
-    recovery: "main",
-    baseRef: "main",
+    baseRef: null,
   },
-])(
-  "recovers from $name without leaving the diff panel",
-  async ({ failedBaseRef, recovery, baseRef }) => {
-    using context = setup(failedBaseRef);
-    await using screen = await render(
-      <RegistryContext.Provider value={context.registry}>
-        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
-      </RegistryContext.Provider>,
-    );
-    await expect.element(screen.getByText(errorMessage, { exact: true })).toBeVisible();
-    const selector = screen.getByRole("combobox", { name: /Change comparison target/ });
-    await vi.waitFor(() => expect(selector.query()).not.toBeNull());
-    await userEvent.click(selector);
-    await expect.element(page.getByRole("option", { name: "main", exact: true })).toBeVisible();
-    await userEvent.click(page.getByRole("option", { name: recovery, exact: true }));
-    await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
-    await expect.element(screen.getByText(errorMessage, { exact: true })).not.toBeInTheDocument();
-    const key = scopedThreadKey(context.threadRef);
-    await vi.waitFor(() => {
-      expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({ kind: "branch", baseRef });
-      expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe(baseRef);
-    });
-  },
-);
+])("recovers from $name without leaving the diff panel", async ({ failedBaseRef, baseRef }) => {
+  using context = setup(failedBaseRef);
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText(errorMessage, { exact: true })).toBeVisible();
+  // The comparison target is text: no selector offers another base to pick.
+  expect(screen.getByRole("combobox").query()).toBeNull();
+  // Uncommitted reads the working tree, which no branch needs a common commit with.
+  const metadata = preview();
+  state.previews.set(
+    null,
+    Atom.make(
+      AsyncResult.success({
+        ...metadata,
+        sources: [
+          { ...metadata.sources[0]!, kind: "working-tree" as const, baseRef: null, headRef: null },
+        ],
+      }),
+    ),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }));
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Uncommitted", exact: true }));
+  await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+  await expect.element(screen.getByText(errorMessage, { exact: true })).not.toBeInTheDocument();
+  // Recovery is the working-tree read: it names no base that could fail.
+  expect(state.previewInputs.at(-1)).toMatchObject({ cwd, sourceKind: "working-tree" });
+  expect(state.previewInputs.at(-1)).not.toHaveProperty("baseRef");
+  const key = scopedThreadKey(context.threadRef);
+  expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({ kind: "unstaged" });
+  expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe(baseRef);
+});
 
 it("opens a repository-relative file from a nested project without a remote", async () => {
   using context = setup("origin/orphan");
@@ -724,64 +718,54 @@ it("opens a tool call diff expanded and uses the path its agent recorded", async
   );
 });
 
-it("filters base-ref dropdown rows against the search query", async () => {
-  using context = setup("origin/orphan");
-  useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
-  await using screen = await render(
-    <RegistryContext.Provider value={context.registry}>
-      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
-    </RegistryContext.Provider>,
-  );
-  await userEvent.click(screen.getByRole("combobox", { name: /Change comparison target/ }));
-  const searchInput = page.getByPlaceholder("Search refs...");
-  const automaticOption = page.getByRole("option", { name: "Automatic", exact: true });
-  const mainOption = page.getByRole("option", { name: "main", exact: true });
-  const remoteOption = page.getByRole("option", { name: /origin\/orphan/ });
-
-  await expect.element(automaticOption).toBeVisible();
-  await expect.element(mainOption).toBeVisible();
-  await expect.element(remoteOption).toBeVisible();
-
-  await userEvent.fill(searchInput, "zzz-no-match");
-  await expect.element(page.getByText("No matching refs.", { exact: true })).toBeVisible();
-  await expect.element(automaticOption).not.toBeInTheDocument();
-  await expect.element(mainOption).not.toBeInTheDocument();
-  await expect.element(remoteOption).not.toBeInTheDocument();
-
-  await userEvent.fill(searchInput, "main");
-  await expect.element(mainOption).toBeVisible();
-  await expect.element(automaticOption).not.toBeInTheDocument();
-  await expect.element(remoteOption).not.toBeInTheDocument();
-
-  await userEvent.clear(searchInput);
-  await expect.element(automaticOption).toBeVisible();
-  await expect.element(mainOption).toBeVisible();
-  await expect.element(remoteOption).toBeVisible();
-});
-
-it("selects the first matching base ref on Enter after searching", async () => {
-  using context = setup("origin/orphan");
-  useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
-  await using screen = await render(
-    <RegistryContext.Provider value={context.registry}>
-      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
-    </RegistryContext.Provider>,
-  );
-  await userEvent.click(screen.getByRole("combobox", { name: /Change comparison target/ }));
-  const searchInput = page.getByPlaceholder("Search refs...");
-  await userEvent.type(searchInput, "orphan");
-  await expect.element(page.getByRole("option", { name: /origin\/orphan/ })).toBeVisible();
-  await userEvent.keyboard("{Enter}");
-  await expect.element(searchInput).not.toBeInTheDocument();
-  const key = scopedThreadKey(context.threadRef);
-  await vi.waitFor(() => {
-    expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({
-      kind: "branch",
-      baseRef: "origin/orphan",
-    });
-    expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe("origin/orphan");
-  });
-});
+// The comparison target is text to read, however its base was chosen.
+it.each([
+  { label: "a saved base ref", baseRef: "main", serverBase: "main" },
+  { label: "the automatic base", baseRef: null, serverBase: "origin/main" },
+])(
+  "shows the comparison target for $label as read-only text, without listing refs",
+  async ({ baseRef, serverBase }) => {
+    using context = setup("origin/orphan");
+    // The server names the base it resolved, so an automatic one is shown by that name.
+    const metadata = preview();
+    state.previews.set(
+      baseRef,
+      Atom.make(
+        AsyncResult.success({
+          ...metadata,
+          sources: [{ ...metadata.sources[0]!, baseRef: serverBase }],
+        }),
+      ),
+    );
+    useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, baseRef);
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </RegistryContext.Provider>,
+    );
+    const target = screen.getByLabelText(`Comparing dev against ${serverBase}`, { exact: true });
+    // A header this narrow drops the thread's own branch and keeps the base readable.
+    await expect.element(target.getByText("dev", { exact: true })).toBeInTheDocument();
+    await expect.element(target.getByText(serverBase, { exact: true })).toBeVisible();
+    expect(screen.getByText("Automatic", { exact: true }).query()).toBeNull();
+    // Nothing offers another base: the target is no selector's trigger.
+    expect(screen.getByRole("combobox").query()).toBeNull();
+    // Every read is that branch range, and none asked for the refs to pick from.
+    expect(state.previewInputs.length).toBeGreaterThan(0);
+    for (const input of state.previewInputs) {
+      expect(input).toMatchObject({ cwd, sourceKind: "branch-range" });
+      if (baseRef === null) {
+        expect(input).not.toHaveProperty("baseRef");
+      } else {
+        expect(input.baseRef).toBe(baseRef);
+      }
+    }
+    expect(state.refListReads).toBe(0);
+    expect(selectThreadBranchBaseRef(useDiffPanelStore.getState(), context.threadRef)).toBe(
+      baseRef,
+    );
+  },
+);
 
 // A build before the commit view was retired saved single-commit selections.
 it.each([
@@ -818,20 +802,18 @@ it.each([
     // Every diff read is the branch range the commit was opened from, never the commit itself.
     expect(state.previewInputs.length).toBeGreaterThan(0);
     for (const input of state.previewInputs) {
-      expect(input).toMatchObject({
-        cwd,
-        sourceKind: "branch-range",
-        ...(baseRef === null ? {} : { baseRef }),
-      });
+      expect(input).toMatchObject({ cwd, sourceKind: "branch-range" });
+      if (baseRef === null) {
+        expect(input).not.toHaveProperty("baseRef");
+      } else {
+        expect(input.baseRef).toBe(baseRef);
+      }
       expect(input).not.toHaveProperty("commitSha");
     }
-    await expect
-      .element(
-        screen.getByRole("combobox", {
-          name: `Change comparison target. Currently ${resolvedBase}`,
-        }),
-      )
-      .toBeVisible();
+    // The target is read-only text naming the base the server resolved.
+    const target = screen.getByLabelText(`Comparing dev against ${resolvedBase}`, { exact: true });
+    await expect.element(target.getByText(resolvedBase, { exact: true })).toBeVisible();
+    expect(screen.getByRole("combobox").query()).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }));
     await expect
