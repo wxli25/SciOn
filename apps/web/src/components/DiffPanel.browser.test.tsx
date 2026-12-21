@@ -16,6 +16,7 @@ import {
   type VcsStatusResult,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -852,6 +853,125 @@ it.each([
     expect(state.checkpointDiffReads).toEqual([]);
   },
 );
+
+const statusReadFailedMessage =
+  "Changes are unavailable because this subject's Git status could not be read.";
+const statusFailure = "Git status is unavailable right now.";
+
+// A status read that fails with no earlier answer is reported, not guessed around: the folder is
+// called neither a repository nor plain, no diff is read and no scope is offered. Retry asks for
+// the status again, and a later answer decides what shows.
+it.each([
+  { folder: "a Git repository", repo: true },
+  { folder: "a folder that is not one", repo: false },
+])(
+  "reports a failed Git status read without reading a diff, then shows $folder once a later read answers",
+  async ({ repo }) => {
+    using context = setup("origin/orphan");
+    useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
+    const ready = context.registry.get(repo ? state.status : notARepository());
+    const answer = Atom.make<AsyncResult.AsyncResult<VcsStatusResult, Error>>(
+      AsyncResult.initial(),
+    );
+    let statusReads = 0;
+    const status = Atom.make((get) => {
+      statusReads += 1;
+      return get(answer);
+    });
+    const settledStatusReads = () => {
+      context.registry.get(status);
+      return statusReads;
+    };
+    state.status = status;
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+          <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+        </div>
+      </RegistryContext.Provider>,
+    );
+
+    // The failed read is all that shows: its error, and no scope, diff, plain notice or loading state.
+    await act(() => context.registry.set(answer, AsyncResult.fail(new Error(statusFailure))));
+    await expect.element(screen.getByText(statusReadFailedMessage)).toBeVisible();
+    await expect.element(screen.getByText(statusFailure)).toBeVisible();
+    expect(state.previewInputs).toEqual([]);
+    expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+    await expect.element(screen.getByText(unavailableMessage)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Loading changes...", exact: true }).query(),
+    ).toBeNull();
+
+    // Retry asks for the folder's status again.
+    const readsBeforeRetry = settledStatusReads();
+    await userEvent.click(screen.getByRole("button", { name: "Retry", exact: true }));
+    expect(settledStatusReads()).toBeGreaterThan(readsBeforeRetry);
+
+    // A later answer decides: a repository gets the scope and its diff, a plain folder the notice.
+    await act(() => context.registry.set(answer, ready));
+    if (repo) {
+      await expect
+        .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
+        .toBeVisible();
+      await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+      await expect.element(screen.getByText(unavailableMessage)).not.toBeInTheDocument();
+      expect(state.previewInputs.length).toBeGreaterThan(0);
+      for (const input of state.previewInputs) {
+        expect(input).toMatchObject({ cwd, sourceKind: "branch-range", baseRef: "main" });
+      }
+    } else {
+      await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
+      expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+      expect(state.previewInputs).toEqual([]);
+    }
+    await expect.element(screen.getByText(statusReadFailedMessage)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry", exact: true }).query()).toBeNull();
+    // A failed read of the folder reads no turn summary or checkpoint either.
+    expect(state.checkpointSummaryReads).toEqual([]);
+    expect(state.checkpointDiffReads).toEqual([]);
+  },
+);
+
+// An answer already given outlasts a later read that fails: the panel keeps showing what it showed.
+it.each([
+  { shows: "a repository's changes", repo: true },
+  { shows: "the notice that there is no repository", repo: false },
+])("keeps showing $shows when a later Git status read fails", async ({ repo }) => {
+  using context = setup("origin/orphan");
+  const answered = context.registry.get(repo ? state.status : notARepository());
+  useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
+  if (answered._tag !== "Success") throw new Error("The folder's Git status did not answer.");
+  const status = Atom.make<AsyncResult.AsyncResult<VcsStatusResult, Error>>(answered);
+  state.status = status;
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </div>
+    </RegistryContext.Provider>,
+  );
+
+  await act(() =>
+    context.registry.set(
+      status,
+      AsyncResult.fail(new Error(statusFailure), { previousSuccess: Option.some(answered) }),
+    ),
+  );
+  // The earlier answer still stands, and the failed read is not reported as the folder's.
+  if (repo) {
+    await expect
+      .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
+      .toBeVisible();
+    await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+  } else {
+    await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+    expect(state.previewInputs).toEqual([]);
+  }
+  await expect.element(screen.getByText(statusReadFailedMessage)).not.toBeInTheDocument();
+  await expect.element(screen.getByText(statusFailure)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Retry", exact: true }).query()).toBeNull();
+});
 
 // A build before the panel's tool call view was retired saved tool call selections.
 it.each([
