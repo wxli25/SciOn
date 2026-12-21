@@ -70,7 +70,6 @@ vi.mock("~/state/review", () => ({
       return null;
     },
     diffFilePatch: () => state.patch,
-    diffFileContents: {},
   },
 }));
 vi.mock("~/state/vcs", () => ({
@@ -139,7 +138,6 @@ vi.mock("~/state/queries", () => ({
   },
   useDebouncedValue: <A,>(value: A) => value,
 }));
-vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => async () => {} }));
 vi.mock("~/fileManager", () => ({ useOpenInFileManager: () => async () => {} }));
 vi.mock("~/fileContextMenu", () => ({ useFileContextMenuHandler: () => () => {} }));
 vi.mock("~/browser/useOpenLink", () => ({ useOpenLink: () => async () => {} }));
@@ -703,6 +701,7 @@ it("shows the thread folder's Git changes over a saved turn's gone run and repos
     expect(input).toMatchObject({ cwd, sourceKind: "branch-range" });
     expect(input).not.toHaveProperty("baseRef");
   }
+  expect(state.statusReads.length).toBeGreaterThan(0);
   for (const read of state.statusReads) expect(read).toBe(cwd);
   expect(state.folderQueries).toEqual([]);
   // No turn summary or checkpoint is read to find the gone run's diff.

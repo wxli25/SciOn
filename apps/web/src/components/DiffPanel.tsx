@@ -1,7 +1,7 @@
 import { T, useGT, useMessages } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
-import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
+import type { FileDiffMetadata } from "@pierre/diffs";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -59,11 +59,9 @@ import {
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query";
-import { useAtomCommand } from "../state/use-atom-command";
 import { serverEnvironment } from "../state/server";
 import { reviewEnvironment } from "../state/review";
 import { vcsEnvironment } from "../state/vcs";
-import { createGitDiffFileContentsLoader } from "../lib/diffFileContents";
 
 import { observeIntersection } from "~/lib/observeIntersection";
 import { useReviewFilePatches } from "./diffs/useReviewFilePatches";
@@ -221,7 +219,6 @@ export default function DiffPanel({
     activeThread?.environmentId ?? null,
     serverConfig?.availableEditors ?? [],
   );
-  const getDiffFileContents = useAtomCommand(reviewEnvironment.diffFileContents);
   const hasGitStatusTarget =
     activeThread !== null && activeThread !== undefined && activeCwd != null;
   const gitStatusQuery = useEnvironmentQuery(
@@ -341,23 +338,6 @@ export default function DiffPanel({
         { additions: 0, deletions: 0 },
       )
     : null;
-  const currentLoadDiffFiles =
-    activeThread && preview && selectedGitSource && canReadFiles
-      ? createGitDiffFileContentsLoader(getDiffFileContents, {
-          environmentId: activeThread.environmentId,
-          cwd: preview.cwd,
-          sourceKind: selectedGitSource.kind,
-          baseRef: selectedGitSource.baseRef,
-          headRef: selectedGitSource.headRef,
-          cacheKey: selectedGitSource.diffHash,
-        })
-      : undefined;
-  const loadDiffFiles: FileDiffContentsLoader = useStableCallback(async (fileDiff) => {
-    if (!currentLoadDiffFiles) {
-      throw new Error(gt("Diff file contents are unavailable for this selection."));
-    }
-    return currentLoadDiffFiles(fileDiff);
-  });
   const showsComparisonTarget = canReadFiles && canRefreshGitDiff && selectedGitScope === "branch";
   const {
     isPending: areFilePatchesPending,
@@ -805,7 +785,6 @@ export default function DiffPanel({
                     preferredHighlighter: PREFERRED_HIGHLIGHTER,
                     themeType: resolvedTheme as DiffThemeType,
                     stickyHeaders: true,
-                    ...(currentLoadDiffFiles ? { loadDiffFiles } : {}),
                   }}
                 />
               </div>
