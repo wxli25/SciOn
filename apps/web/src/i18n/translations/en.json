@@ -1858,17 +1858,6 @@
   "7e9cb3ca9f5470ae": "No patch available for this selection.",
   "3e9ddb26c2c59bcc": "Changes",
   "d293587abc871e7c": "Uncommitted",
-  "8f3906e1adcda127": "Latest turn",
-  "c35ff689e28afdcf": "Turn",
-  "b736ae3cc48c6809": [
-    "Turn ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "fb8a1e48976d91c6": "All repositories",
   "b05ec52a0eda3bc3": "vs",
   "91d60479372e2ffe": "Select a thread to inspect turn diffs.",
   "e8998e3684eca6a7": "Turn diffs are unavailable because this subject is not a git repository.",

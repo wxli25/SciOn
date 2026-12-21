@@ -55,7 +55,6 @@ describe("diffPanelStore", () => {
 
       // The base ref stays remembered on its own, for the Git scope picked next.
       expect(selectThreadBranchBaseRef(useDiffPanelStore.getState(), ref)).toBe(baseRef);
-      useDiffPanelStore.getState().reconcileTurnSelection(ref, []);
       expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
       useDiffPanelStore.getState().selectGitScope(ref, "branch");
       expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({
@@ -111,23 +110,51 @@ describe("diffPanelStore", () => {
     expect(defaults).toEqual(new Set(["src/app.ts", "src/index.ts"]));
   });
 
-  it("keeps the repository filter across turns and drops it for a requested file", () => {
+  // A build before the panel's turn menu was retired saved turn selections.
+  it("reads a retired turn selection as it was saved, as one object, and keeps the base ref apart", () => {
     const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
-    const selection = () => useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)];
-    const store = useDiffPanelStore.getState();
-    store.selectTurnRepository(ref, RunId.make("run-1"), "/work/api");
-    store.selectTurn(ref, RunId.make("run-2"));
-    expect(selection()).toMatchObject({ turnId: "run-2", repository: "/work/api" });
-    store.selectTurn(ref, RunId.make("run-2"), "web/src/index.ts");
-    expect(selection()).toEqual({
+    const key = scopedThreadKey(ref);
+    // Git reports paths with their edge whitespace; the record keeps them.
+    const saved: DiffPanelSelection = {
       kind: "turn",
-      turnId: "run-2",
-      filePath: "web/src/index.ts",
+      turnId: RunId.make("run-1"),
+      filePath: "src/trailing.ts ",
       revealRequestId: 2,
+      repository: "/work/api",
+    };
+    const branchBaseRefByThreadKey: Record<string, string | null> = { [key]: "main" };
+    useDiffPanelStore.setState({ byThreadKey: { [key]: saved }, branchBaseRefByThreadKey });
+    const selection = () =>
+      selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, ref);
+
+    // Nothing picks a turn, narrows it to a repository, or rewrites one whose run is gone.
+    expect("selectTurn" in useDiffPanelStore.getState()).toBe(false);
+    expect("selectTurnRepository" in useDiffPanelStore.getState()).toBe(false);
+    expect("reconcileTurnSelection" in useDiffPanelStore.getState()).toBe(false);
+    // The turn reads as it was saved, the filter included.
+    const shown = selection();
+    expect(shown).toEqual(saved);
+    // A store selector hands React one object until the saved record is replaced.
+    expect(selection()).toBe(shown);
+    // Reading wrote nothing back.
+    expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+    expect(useDiffPanelStore.getState().branchBaseRefByThreadKey).toBe(branchBaseRefByThreadKey);
+    // Saved state is still read as it was written: no new version to migrate or drop it.
+    expect(useDiffPanelStore.persist.getOptions().version).toBe(2);
+    expect(useDiffPanelStore.persist.getOptions().migrate).toBeUndefined();
+
+    // The base ref stays remembered on its own, for the Git scopes picked next.
+    expect(selectThreadBranchBaseRef(useDiffPanelStore.getState(), ref)).toBe("main");
+    const store = useDiffPanelStore.getState();
+    store.selectGitScope(ref, "unstaged");
+    expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({ kind: "unstaged" });
+    expect(useDiffPanelStore.getState().branchBaseRefByThreadKey).toBe(branchBaseRefByThreadKey);
+    expect(selectThreadBranchBaseRef(useDiffPanelStore.getState(), ref)).toBe("main");
+    store.selectGitScope(ref, "branch");
+    expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({
+      kind: "branch",
+      baseRef: "main",
     });
-    store.selectTurnRepository(ref, RunId.make("run-2"), "/work/api");
-    store.selectTurnRepository(ref, RunId.make("run-2"), null);
-    expect(selection()).not.toHaveProperty("repository");
   });
 
   it("reads a retired commit selection as its branch range and leaves the saved record alone", () => {

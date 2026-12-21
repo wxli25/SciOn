@@ -1,4 +1,4 @@
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
 import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
@@ -8,11 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  CHECKPOINT_DIFF_TRUNCATED_MARKER,
-  type ScopedThreadRef,
-  type RunId,
-} from "@t3tools/contracts";
+import { CHECKPOINT_DIFF_TRUNCATED_MARKER, type ScopedThreadRef } from "@t3tools/contracts";
 import { ArrowRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
@@ -58,7 +54,6 @@ import {
   useQuietThreadProjection,
 } from "../state/entities";
 import { useClientSettings } from "../hooks/useSettings";
-import { formatShortTimestamp } from "../timestampFormat";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
 import { DiffStatLabel } from "./chat/DiffStatLabel";
@@ -70,9 +65,6 @@ import {
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
@@ -100,7 +92,6 @@ import {
 } from "@t3tools/client-runtime/state/thread-repositories";
 
 type DiffThemeType = "light" | "dark";
-const ALL_REPOSITORIES = "__all_repositories__";
 const THREAD_FOLDER = "__thread_folder__";
 const NO_GIT_REPOSITORIES: ReturnType<typeof threadChangedRepositories> = Object.freeze([]);
 const NO_TURN_DIFF_SECTIONS: ReadonlyArray<TurnDiffSection> = [];
@@ -210,7 +201,6 @@ export default function DiffPanel({
     diffFilesCollapsed: settings.diffFilesCollapsed,
     diffIgnoreWhitespace: settings.diffIgnoreWhitespace,
     diffLayout: settings.diffLayout,
-    timestampFormat: settings.timestampFormat,
     wordWrap: settings.wordWrap,
   }));
   const diffLayout = settings.diffLayout;
@@ -326,15 +316,6 @@ export default function DiffPanel({
   );
   const isGitSelection = diffSelection.kind === "branch" || diffSelection.kind === "unstaged";
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- rewrites the persisted diff store selection to the latest turn when the selected turn disappears
-  useEffect(() => {
-    if (!routeThreadRef || storedDiffSelection.kind !== "turn") return;
-    useDiffPanelStore.getState().reconcileTurnSelection(
-      routeThreadRef,
-      orderedTurnDiffSummaries.map((summary) => summary.runId),
-    );
-  }, [storedDiffSelection, orderedTurnDiffSummaries, routeThreadRef]);
-
   const selectedRunId = diffSelection.kind === "turn" ? diffSelection.turnId : null;
   const selectedGitScope = diffSelection.kind === "unstaged" ? "unstaged" : "branch";
   const selectedBaseRef = diffSelection.kind === "branch" ? diffSelection.baseRef : null;
@@ -442,18 +423,14 @@ export default function DiffPanel({
     selectedTurn && activeCheckpointDiff.data
       ? turnDiffSections(activeCheckpointDiff.data, threadFolderName)
       : NO_TURN_DIFF_SECTIONS;
-  // Sections only matter when a repository changed; otherwise the turn has its one patch.
+  // Sections only matter when a repository changed; otherwise the turn has its one patch. Every
+  // section shows: a saved repository filter narrows nothing.
   const repositorySections = turnSections.some((section) => section.repositoryPath !== null)
     ? turnSections
     : NO_TURN_DIFF_SECTIONS;
-  const repositoryFilter =
-    diffSelection.kind === "turn" ? (diffSelection.repository ?? null) : null;
-  const selectedSection =
-    repositorySections.find((section) => section.key === repositoryFilter) ?? null;
-  const shownSections = selectedSection ? [selectedSection] : repositorySections;
   const selectedPatch = selectedTurn
-    ? shownSections.length > 0
-      ? shownSections.map((section) => section.diff).join("\n")
+    ? repositorySections.length > 0
+      ? repositorySections.map((section) => section.diff).join("\n")
       : activeCheckpointDiff.data?.diff
     : gitDiff;
   const isSelectedPatchTruncated =
@@ -479,8 +456,8 @@ export default function DiffPanel({
       ? selectedGitSource
       : null;
   const renderablePatch =
-    shownSections.length > 0
-      ? getRenderablePatchSections(shownSections, `diff-panel:${resolvedTheme}`)
+    repositorySections.length > 0
+      ? getRenderablePatchSections(repositorySections, `diff-panel:${resolvedTheme}`)
       : getRenderablePatch(
           lazySource ? undefined : selectedPatch,
           `diff-panel:${resolvedTheme}`,
@@ -765,10 +742,6 @@ export default function DiffPanel({
     });
   });
 
-  const selectTurn = (runId: RunId) => {
-    if (!routeThreadRef) return;
-    useDiffPanelStore.getState().selectTurn(routeThreadRef, runId);
-  };
   const selectGitScope = (scope: "branch" | "unstaged") => {
     if (!panelThreadRef) return;
     useDiffPanelStore.getState().selectGitScope(panelThreadRef, scope);
@@ -786,101 +759,47 @@ export default function DiffPanel({
     selectBranchBaseRef(null);
     if (selectedGitScope === "unstaged") selectGitScope("unstaged");
   };
-  const selectedTurnValue = selectedTurn ? `turn:${selectedTurn.runId}` : "";
-  const selectedScopeValue =
-    selectedRunId === null
-      ? selectedGitScope
-      : selectedTurn?.runId === latestTurn?.runId
-        ? "latest"
-        : selectedTurnValue;
-  const selectRepository = (key: string) => {
-    if (!routeThreadRef || !selectedTurn) return;
-    useDiffPanelStore
-      .getState()
-      .selectTurnRepository(
-        routeThreadRef,
-        selectedTurn.runId,
-        key === ALL_REPOSITORIES ? null : key,
-      );
-  };
+  // A saved turn is not on the menu, so no scope is checked until a Git one is picked.
+  const selectedScopeValue = selectedRunId === null ? selectedGitScope : null;
   const selectScopeValue = (value: string) => {
-    if (value === "unstaged" || value === "branch") {
-      selectGitScope(value);
-    } else if (value === "latest") {
-      if (latestTurn) selectTurn(latestTurn.runId);
-    } else {
-      const turn = orderedTurnDiffSummaries.find((summary) => `turn:${summary.runId}` === value);
-      if (turn) selectTurn(turn.runId);
-    }
+    if (value === "unstaged" || value === "branch") selectGitScope(value);
   };
 
   const headerRow = (
     <>
       <div className="@container/diff-refs flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button size="xs" variant="secondary" />}
-            className={cn("max-w-full", repositorySections.length > 0 && "min-w-14 shrink")}
-            aria-label={gt("Diff scope: {scope}", { scope: selectedScopeLabel })}
-            data-workspace-focus-default
-          >
-            <span className="truncate">{selectedScopeLabel}</span>
-            <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuRadioGroup value={selectedScopeValue} onValueChange={selectScopeValue}>
-              {turnDiffsOnly ? null : (
-                <>
-                  <DropdownMenuRadioItem value="branch" closeOnClick>
-                    <span>
-                      <T>Changes</T>
-                    </span>
-                  </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="unstaged" closeOnClick>
-                    <span>
-                      <T>Uncommitted</T>
-                    </span>
-                  </DropdownMenuRadioItem>
-                </>
-              )}
-              <DropdownMenuRadioItem value="latest" closeOnClick>
-                <span>
-                  <T>Latest turn</T>
-                </span>
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <T context="agent turn">Turn</T>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuRadioGroup value={selectedTurnValue} onValueChange={selectScopeValue}>
-                  {orderedTurnDiffSummaries.map((summary) => {
-                    const turnCount = summary.checkpointTurnCount;
-                    return (
-                      <DropdownMenuRadioItem
-                        key={summary.runId}
-                        value={`turn:${summary.runId}`}
-                        closeOnClick
-                      >
-                        <span className="flex items-center gap-2">
-                          <span>
-                            <T>
-                              Turn <Var>{turnCount}</Var>
-                            </T>
-                          </span>
-                          <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-                            {formatShortTimestamp(summary.completedAt, settings.timestampFormat)}
-                          </span>
-                        </span>
-                      </DropdownMenuRadioItem>
-                    );
-                  })}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* A plain folder has no Git scope to pick, and no menu picks a turn: its label is text. */}
+        {turnDiffsOnly ? (
+          <span className="min-w-0 truncate text-xs text-muted-foreground">
+            {selectedScopeLabel}
+          </span>
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button size="xs" variant="secondary" />}
+              className="max-w-full"
+              aria-label={gt("Diff scope: {scope}", { scope: selectedScopeLabel })}
+              data-workspace-focus-default
+            >
+              <span className="truncate">{selectedScopeLabel}</span>
+              <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuRadioGroup value={selectedScopeValue} onValueChange={selectScopeValue}>
+                <DropdownMenuRadioItem value="branch" closeOnClick>
+                  <span>
+                    <T>Changes</T>
+                  </span>
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="unstaged" closeOnClick>
+                  <span>
+                    <T>Uncommitted</T>
+                  </span>
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         {isGitSelection && gitRepositories.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -910,44 +829,6 @@ export default function DiffPanel({
                     closeOnClick
                   >
                     <span className="min-w-0 truncate">{repository.name}</span>
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        {repositorySections.length > 0 && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button size="xs" variant="ghost-muted" />}
-              className="min-w-14 max-w-48 shrink"
-              aria-label={gt("Repository: {name}", {
-                name: selectedSection?.name ?? gt("All repositories"),
-              })}
-            >
-              <span className="truncate">{selectedSection?.name ?? gt("All repositories")}</span>
-              <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-80 max-w-72">
-              <DropdownMenuRadioGroup
-                value={selectedSection?.key ?? ALL_REPOSITORIES}
-                onValueChange={selectRepository}
-              >
-                <DropdownMenuRadioItem value={ALL_REPOSITORIES} closeOnClick>
-                  <span>
-                    <T>All repositories</T>
-                  </span>
-                </DropdownMenuRadioItem>
-                {repositorySections.map((section) => (
-                  <DropdownMenuRadioItem key={section.key} value={section.key} closeOnClick>
-                    <span className="flex min-w-0 items-center gap-3">
-                      <span className="min-w-0 truncate">{section.name}</span>
-                      {section.relativePath !== "" && section.relativePath !== section.name ? (
-                        <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
-                          {section.relativePath}
-                        </span>
-                      ) : null}
-                    </span>
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>

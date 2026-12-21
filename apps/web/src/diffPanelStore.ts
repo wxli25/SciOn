@@ -32,12 +32,16 @@ export type DiffPanelSelection =
   | RetiredCommitSelection
   | RetiredToolCallSelection
   | {
+      /** A turn picked before the panel's turn menu was retired. Saved records stay as written. */
       kind: "turn";
       turnId: RunId;
       /** From the thread's folder, so a tracked repository's file carries that repository's folder. */
       filePath: string | null;
       revealRequestId: number;
-      /** A turn diff section key to narrow to; absent shows every repository. */
+      /**
+       * A turn diff section key picked before the turn's repository filter was retired. Nothing
+       * reads it: every repository of the turn shows.
+       */
       repository?: string;
     };
 
@@ -57,9 +61,6 @@ interface DiffPanelStoreState {
   branchBaseRefByThreadKey: Record<string, string | null>;
   selectGitScope: (ref: ScopedThreadRef, scope: "branch" | "unstaged") => void;
   selectBranchBaseRef: (ref: ScopedThreadRef, baseRef: string | null) => void;
-  selectTurn: (ref: ScopedThreadRef, turnId: RunId, filePath?: string) => void;
-  selectTurnRepository: (ref: ScopedThreadRef, turnId: RunId, repository: string | null) => void;
-  reconcileTurnSelection: (ref: ScopedThreadRef, availableTurnIds: ReadonlyArray<RunId>) => void;
   removeThread: (ref: ScopedThreadRef) => void;
 }
 
@@ -114,66 +115,6 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
             branchBaseRefByThreadKey: {
               ...state.branchBaseRefByThreadKey,
               [threadKey]: normalizedBaseRef,
-            },
-          };
-        }),
-      selectTurn: (ref, turnId, filePath) =>
-        set((state) => {
-          const threadKey = scopedThreadKey(ref);
-          const previous = state.byThreadKey[threadKey];
-          // Git reports paths with their edge whitespace; only a blank one means no file.
-          const requestedPath = filePath !== undefined && filePath.trim() !== "" ? filePath : null;
-          return {
-            byThreadKey: {
-              ...state.byThreadKey,
-              [threadKey]: {
-                kind: "turn",
-                turnId,
-                filePath: requestedPath,
-                revealRequestId: previous?.kind === "turn" ? previous.revealRequestId + 1 : 1,
-                // A requested file may sit outside the repository the view was narrowed to.
-                ...(requestedPath === null &&
-                previous?.kind === "turn" &&
-                previous.repository !== undefined
-                  ? { repository: previous.repository }
-                  : {}),
-              },
-            },
-          };
-        }),
-      selectTurnRepository: (ref, turnId, repository) =>
-        set((state) => {
-          const threadKey = scopedThreadKey(ref);
-          const previous = state.byThreadKey[threadKey];
-          return {
-            byThreadKey: {
-              ...state.byThreadKey,
-              [threadKey]: {
-                kind: "turn",
-                turnId,
-                filePath: null,
-                revealRequestId: previous?.kind === "turn" ? previous.revealRequestId : 0,
-                ...(repository === null ? {} : { repository }),
-              },
-            },
-          };
-        }),
-      reconcileTurnSelection: (ref, availableTurnIds) =>
-        set((state) => {
-          const threadKey = scopedThreadKey(ref);
-          const previous = state.byThreadKey[threadKey];
-          const latestTurnId = availableTurnIds[0];
-          if (
-            previous?.kind !== "turn" ||
-            latestTurnId === undefined ||
-            availableTurnIds.includes(previous.turnId)
-          ) {
-            return state;
-          }
-          return {
-            byThreadKey: {
-              ...state.byThreadKey,
-              [threadKey]: { ...previous, turnId: latestTurnId },
             },
           };
         }),

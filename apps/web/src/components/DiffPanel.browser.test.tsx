@@ -560,7 +560,13 @@ it("says a turn diff cut off at the server's size limit is incomplete", async ()
   state.checkpointDiff = {
     diff: "diff --git a/first.txt b/first.txt\n--- a/first.txt\n+++ b/first.txt\n@@ -0,0 +1 @@\n+visible\n\n[truncated]",
   };
-  useDiffPanelStore.getState().selectTurn(context.threadRef, RunId.make("run"));
+  // A turn picked before the panel's turn menu was retired.
+  const key = scopedThreadKey(context.threadRef);
+  useDiffPanelStore.setState({
+    byThreadKey: {
+      [key]: { kind: "turn", turnId: RunId.make("run"), filePath: null, revealRequestId: 1 },
+    },
+  });
   await using screen = await render(
     <RegistryContext.Provider value={context.registry}>
       <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
@@ -641,14 +647,94 @@ it("shows a turn's repositories in a folder that is not a Git repository", async
   const web = screen.getByRole("button", { name: "Collapse web/README.md", exact: true });
   await expect.element(api).toBeVisible();
   await expect.element(web).toBeVisible();
-  // Both pickers keep their labels in a phone-width panel.
+  // The turn's label stays readable in a phone-width panel, as text to read: no picker offers
+  // another turn or a single repository, so both repositories show.
   await expect.element(screen.getByText("Latest turn", { exact: true })).toBeVisible();
-  const picker = screen.getByRole("button", { name: "Repository: All repositories" });
-  await expect.element(picker.getByText("All repositories")).toBeVisible();
-  await userEvent.click(picker);
-  await userEvent.click(page.getByRole("menuitemradio", { name: "web" }));
+  expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+  expect(screen.getByRole("button", { name: "Repository:" }).query()).toBeNull();
+});
+
+// A build before the panel's turn menu was retired saved the turn and the repository it showed.
+it("shows the latest turn's repositories over a saved turn whose run is gone, and keeps the record", async () => {
+  using context = setup("origin/orphan");
+  // A plain folder holding repositories: its turns are the only diff the panel has.
+  state.status = Atom.make(
+    AsyncResult.success({
+      isRepo: false,
+      hasPrimaryRemote: false,
+      isDefaultRef: false,
+      refName: null,
+      hasWorkingTreeChanges: false,
+      workingTree: { files: [], insertions: 0, deletions: 0 },
+      hasUpstream: false,
+      aheadCount: 0,
+      behindCount: 0,
+      pr: null,
+    }),
+  );
+  const patch = (path: string) =>
+    `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-before\n+after\n`;
+  const repository = (name: string) => ({
+    scopeId: CheckpointScopeId.make(`scope-${name}`),
+    name,
+    repositoryPath: `${cwd}/${name}`,
+    cwd: `${cwd}/${name}`,
+    relativePath: name,
+    files: [{ path: "README.md", kind: "modified", additions: 1, deletions: 1 }],
+    baselineMissing: false,
+  });
+  const checkpoint = (runId: string, turnCount: number, names: string[]) => ({
+    runId: RunId.make(runId),
+    checkpointTurnCount: turnCount,
+    checkpointRef: CheckpointRef.make(`refs/t3/root-${turnCount}`),
+    status: "missing",
+    files: [],
+    repositories: names.map(repository),
+    assistantMessageId: null,
+    completedAt: `2026-11-${String(turnCount).padStart(2, "0")}T00:00:00.000Z`,
+  });
+  state.checkpoints = [
+    checkpoint("run-older", 1, ["api"]),
+    checkpoint("run-latest", 2, ["api", "web"]),
+  ];
+  state.checkpointDiff = {
+    threadId: context.threadRef.threadId,
+    fromTurnCount: 1,
+    toTurnCount: 2,
+    diff: "",
+    repositories: ["api", "web"].map((name) => ({
+      name,
+      repositoryPath: `${cwd}/${name}`,
+      relativePath: name,
+      diff: patch("README.md"),
+    })),
+  };
+  const key = scopedThreadKey(context.threadRef);
+  // Saved as that build wrote it: narrowed to one repository, from a run the thread no longer has.
+  const saved: DiffPanelSelection = {
+    kind: "turn",
+    turnId: RunId.make("run-gone"),
+    filePath: null,
+    revealRequestId: 3,
+    repository: `${cwd}/web`,
+  };
+  useDiffPanelStore.setState({ byThreadKey: { [key]: saved } });
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </div>
+    </RegistryContext.Provider>,
+  );
+  const api = screen.getByRole("button", { name: "Collapse api/README.md", exact: true });
+  const web = screen.getByRole("button", { name: "Collapse web/README.md", exact: true });
+  await expect.element(api).toBeVisible();
   await expect.element(web).toBeVisible();
-  await expect.element(api).not.toBeInTheDocument();
+  // The label names the turn actually shown, which is the latest one, not the one saved.
+  await expect.element(screen.getByText("Latest turn", { exact: true })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+  // Showing that turn wrote nothing back: the gone run and the filter stay as saved.
+  expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
 });
 
 // Paths as git's numstat reports them; the parsed patch keeps their edge whitespace.
@@ -672,7 +758,13 @@ it.each([
   state.checkpointDiff = {
     diff: `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\t\n@@ -0,0 +1 @@\n+revealed\n`,
   };
-  useDiffPanelStore.getState().selectTurn(context.threadRef, RunId.make("run"), path);
+  // A turn file picked before the panel's turn menu was retired.
+  const key = scopedThreadKey(context.threadRef);
+  useDiffPanelStore.setState({
+    byThreadKey: {
+      [key]: { kind: "turn", turnId: RunId.make("run"), filePath: path, revealRequestId: 1 },
+    },
+  });
   await using screen = await render(
     <RegistryContext.Provider value={context.registry}>
       <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
@@ -836,7 +928,11 @@ it.each([
     await expect
       .element(page.getByRole("menuitemradio", { name: "Uncommitted", exact: true }))
       .toBeVisible();
-    await expect.element(page.getByRole("menuitem", { name: "Turn", exact: true })).toBeVisible();
+    // No turn is on the menu, as the latest one or as a submenu of every turn.
+    expect(
+      page.getByRole("menuitemradio", { name: "Latest turn", exact: true }).query(),
+    ).toBeNull();
+    expect(page.getByRole("menuitem", { name: "Turn", exact: true }).query()).toBeNull();
     expect(page.getByRole("menuitem", { name: "Commits", exact: true }).query()).toBeNull();
 
     // Nothing asked for a commit list, and the saved record is left as it was.
