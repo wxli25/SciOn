@@ -98,18 +98,16 @@ import {
   DraftId,
 } from "./composerDraftStore";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
-import { insertInlineContextReference } from "./lib/composerContextReferences";
+import { buildMessageContext, environmentContextRecord } from "./lib/composerContextRecords";
 import {
-  buildMessageContext,
-  environmentContextRecord,
-  terminalContextReference,
-} from "./lib/composerContextRecords";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+  threadContextRecord,
+  toKindScopedComposerContextId,
+} from "@t3tools/shared/composerContextReferences";
 import {
   copiedComposerAttachmentFile,
   rememberCopiedComposerAttachments,
 } from "./lib/copiedComposerAttachments";
-import { formatTerminalContextReference, type TerminalContextDraft } from "./lib/terminalContext";
+import { formatInlineContextReference } from "./lib/composerContextReferences";
 import { createDeferredStorage } from "./lib/storage";
 import { applyPreviewServerSnapshot, resetPreviewStateForTests } from "./previewStateStore";
 
@@ -149,26 +147,6 @@ function makeFile(id: string): ComposerFileAttachment {
     mimeType: file.type,
     sizeBytes: file.size,
     file,
-  };
-}
-
-function makeTerminalContext(input: {
-  id: string;
-  text?: string;
-  terminalId?: string;
-  terminalLabel?: string;
-  lineStart?: number;
-  lineEnd?: number;
-}): TerminalContextDraft {
-  return {
-    id: input.id,
-    threadId: ThreadId.make("thread-dedupe"),
-    terminalId: input.terminalId ?? "default",
-    terminalLabel: input.terminalLabel ?? "Terminal 1",
-    lineStart: input.lineStart ?? 4,
-    lineEnd: input.lineEnd ?? 5,
-    text: input.text ?? "git status\nOn branch main",
-    createdAt: "2026-03-13T12:00:00.000Z",
   };
 }
 
@@ -623,9 +601,8 @@ describe("composerDraftStore file attachments", () => {
   });
 });
 
-describe("composerDraftStore terminal contexts", () => {
+describe("composerDraftStore saved drafts", () => {
   const threadId = ThreadId.make("thread-dedupe");
-  const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
 
   beforeEach(() => {
     useComposerDraftStore.setState({
@@ -635,78 +612,6 @@ describe("composerDraftStore terminal contexts", () => {
       stickyModelSelectionByProvider: {},
       stickyActiveProvider: null,
     });
-  });
-
-  it("deduplicates identical terminal contexts by selection signature", () => {
-    const first = makeTerminalContext({ id: "ctx-1" });
-    const duplicate = makeTerminalContext({ id: "ctx-2" });
-
-    useComposerDraftStore.getState().addTerminalContexts(threadRef, [first, duplicate]);
-
-    const draft = draftFor(threadId, TEST_ENVIRONMENT_ID);
-    expect(draft?.terminalContexts.map((context) => context.id)).toEqual(["ctx-1"]);
-  });
-
-  it("keeps two selections of the same terminal rows that hold different text", () => {
-    const first = makeTerminalContext({
-      id: "ctx-1",
-      lineStart: 7,
-      lineEnd: 7,
-      text: "error: foo",
-    });
-    const second = makeTerminalContext({
-      id: "ctx-2",
-      lineStart: 7,
-      lineEnd: 7,
-      text: "hint: bar",
-    });
-
-    const store = useComposerDraftStore.getState();
-    expect(store.insertTerminalContext(threadRef, "", first, 0)).toBe(true);
-    expect(store.insertTerminalContext(threadRef, "", second, 1)).toBe(true);
-
-    const draft = draftFor(threadId, TEST_ENVIRONMENT_ID);
-    expect(draft?.terminalContexts.map((context) => context.text)).toEqual([
-      "error: foo",
-      "hint: bar",
-    ]);
-  });
-
-  it("inserts terminal contexts at the requested inline prompt position", () => {
-    const first = makeTerminalContext({ id: "ctx-1" });
-    const second = makeTerminalContext({
-      id: "ctx-2",
-      terminalLabel: "Terminal 2",
-      lineStart: 9,
-      lineEnd: 10,
-    });
-    const firstInsertion = insertInlineContextReference(
-      "alpha beta",
-      6,
-      terminalContextReference(first),
-    );
-    const secondInsertion = insertInlineContextReference(
-      firstInsertion.prompt,
-      0,
-      terminalContextReference(second),
-    );
-
-    expect(
-      useComposerDraftStore
-        .getState()
-        .insertTerminalContext(threadRef, firstInsertion.prompt, first, 0),
-    ).toBe(true);
-    expect(
-      useComposerDraftStore
-        .getState()
-        .insertTerminalContext(threadRef, secondInsertion.prompt, second, 0),
-    ).toBe(true);
-
-    const draft = draftFor(threadId, TEST_ENVIRONMENT_ID);
-    expect(draft?.prompt).toBe(
-      `${formatTerminalContextReference(second)} alpha ${formatTerminalContextReference(first)} beta`,
-    );
-    expect(draft?.terminalContexts.map((context) => context.id)).toEqual(["ctx-2", "ctx-1"]);
   });
 
   it("sanitizes malformed persisted drafts during merge", () => {
@@ -724,7 +629,6 @@ describe("composerDraftStore terminal contexts", () => {
           [threadId]: {
             prompt: "",
             attachments: "not-an-array",
-            terminalContexts: "not-an-array",
             provider: "bogus-provider",
             modelOptions: "not-an-object",
           },
@@ -759,15 +663,10 @@ describe("composerDraftStore context persistence", () => {
   beforeEach(resetComposerDraftStore);
 
   it("preserves snapshots and inline positions through repeated persistence and hydration", () => {
-    const terminal = {
-      ...makeTerminalContext({ id: "checkout-console" }),
-      threadId: threadRef.threadId,
-    };
     const store = useComposerDraftStore.getState();
-    store.addTerminalContexts(threadRef, [terminal]);
     store.addPreviewAnnotation(threadRef, annotation);
-    const terminalLink = formatTerminalContextReference(terminal);
-    const prompt = `Inspect ${terminalLink}. Apply [Retry note](t3-context://v1/preview-annotation/preview-annotation_retry-note). Compare ${terminalLink} again.`;
+    const prompt =
+      "Inspect. Apply [Retry note](t3-context://v1/preview-annotation/preview-annotation_retry-note). Compare again.";
     store.setPrompt(threadRef, prompt);
     let state = useComposerDraftStore.getState();
     const merge = useComposerDraftStore.persist.getOptions().merge!;
@@ -779,9 +678,33 @@ describe("composerDraftStore context persistence", () => {
       );
       const draft = state.draftsByThreadKey[scopedThreadKey(threadRef)];
       expect(draft?.prompt).toBe(prompt);
-      expect(draft?.terminalContexts).toEqual([terminal]);
       expect(draft?.previewAnnotations).toEqual([annotation]);
     }
+  });
+
+  it("drops the terminal excerpts a saved draft still holds, with their links", () => {
+    const store = useComposerDraftStore.getState();
+    store.addPreviewAnnotation(threadRef, annotation);
+    const legacyId = toKindScopedComposerContextId("terminal", "legacy-console");
+    const saved = JSON.parse(
+      JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+    ) as { draftsByThreadKey: Record<string, { prompt: string }> };
+    const key = scopedThreadKey(threadRef);
+    saved.draftsByThreadKey[key]!.prompt = [
+      "Look at",
+      formatInlineContextReference({ kind: "terminal", contextId: legacyId, label: "Terminal 1" }),
+      "and [Terminal 1](t3-context://v1/terminal/legacy-console), then the note.",
+    ].join(" ");
+    Object.assign(saved.draftsByThreadKey[key]!, { terminalContexts: [{ id: "legacy-console" }] });
+
+    const state = useComposerDraftStore.persist.getOptions().merge!(
+      saved,
+      useComposerDraftStore.getInitialState(),
+    );
+    const draft = state.draftsByThreadKey[key];
+    expect(draft?.prompt).toContain("then the note.");
+    expect(draft?.prompt).not.toContain("t3-context://v1/terminal");
+    expect(draft?.previewAnnotations).toEqual([annotation]);
   });
 
   // regression: #35010 typing a draft in one tab erased drafts another tab saved after it loaded
@@ -887,7 +810,6 @@ describe("composerDraftStore environment contexts", () => {
 
     expect(
       buildMessageContext({
-        terminalContexts: [],
         reviewComments: [],
         previewAnnotations: [],
         environmentContexts: restored?.environmentContexts ?? [],
@@ -1755,7 +1677,6 @@ describe("composerDraftStore modelSelection", () => {
     const pick = modelSelection(CODEX_DRIVER, "gpt-5.5", { fastMode: false });
     store.setPrompt(threadRef, "keep this unsent follow-up");
     store.addImage(threadRef, makeImage({ id: "image", previewUrl: "blob:keep-image" }));
-    store.setTerminalContexts(threadRef, [makeTerminalContext({ id: "terminal" })]);
     store.setRuntimeMode(threadRef, "approval-required");
     store.setInteractionMode(threadRef, "plan");
     store.setModelSelection(threadRef, pick, { explicit: true });

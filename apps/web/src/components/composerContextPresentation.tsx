@@ -38,13 +38,10 @@ import {
   reviewCommentContextLabel,
   reviewCommentRangeText,
   reviewCommentSectionText,
-  terminalContextReference,
   uploadedAttachmentContextRecord,
 } from "~/lib/composerContextRecords";
-import type { TerminalContextDraft } from "~/lib/terminalContext";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./chat/queuedMessageEdit";
-import { ComposerPendingTerminalContextChip } from "./chat/ComposerPendingTerminalContexts";
 import { EnvironmentContextChip } from "./EnvironmentContextChip";
 import { ThreadContextChip } from "./ThreadContextChip";
 import {
@@ -69,7 +66,6 @@ export interface ComposerImageContextAttachment extends Omit<ComposerImageAttach
 }
 
 export type ComposerDraftContextRecord =
-  | { kind: "terminal"; record: TerminalContextDraft }
   | { kind: "review-comment"; record: ReviewCommentContext }
   | {
       kind: "preview-annotation";
@@ -110,7 +106,6 @@ export const ComposerContextRecordsContext = createContext<ComposerDraftContextR
 );
 
 export function composerContextRecordsFromDraft(input: {
-  terminalContexts: ReadonlyArray<TerminalContextDraft>;
   reviewComments?: ReadonlyArray<ReviewCommentContext>;
   previewAnnotations?: ReadonlyArray<PreviewAnnotationPayload>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
@@ -168,9 +163,6 @@ export function composerContextRecordsFromDraft(input: {
       record,
       upload: input.uploadsByImageId?.[record.id],
     });
-  }
-  for (const record of input.terminalContexts) {
-    records.set(terminalContextReference(record).contextId, { kind: "terminal", record });
   }
   for (const record of input.reviewComments ?? []) {
     records.set(reviewCommentContextId(record.id), { kind: "review-comment", record });
@@ -523,29 +515,8 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
   ComposerContextRenderContext,
   ReactElement
 >({
-  requiredKinds: [
-    "image",
-    "file",
-    "terminal",
-    "review-comment",
-    "preview-annotation",
-    "thread",
-    "environment",
-  ],
+  requiredKinds: ["image", "file", "review-comment", "preview-annotation", "thread", "environment"],
   handlers: [
-    {
-      kind: "terminal",
-      canRender: (entry) => entry.kind === "terminal",
-      render: (entry, context, definition) =>
-        entry.kind === "terminal" ? (
-          <ComposerPendingTerminalContextChip
-            context={entry.record}
-            detailsMode={definition.capabilities.details}
-          />
-        ) : (
-          <UnresolvedContextChip label={context.label} />
-        ),
-    },
     {
       kind: "image",
       canRender: (entry) => entry.kind === "image",

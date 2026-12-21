@@ -28,7 +28,6 @@ import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/w
 import { setActivePreviewTab } from "../../previewStateStore";
 import { isBrowserSettingsReadError } from "../../browser/openFileInPreview";
 import { addBrowserSurface } from "../preview/addBrowserSurface";
-import { focusActivePanelTerminal, focusTerminal } from "../../lib/terminalFocus";
 import { subscribePreviewAction } from "../preview/previewActionBus";
 import {
   dockFloatingPreviewInPanel,
@@ -64,8 +63,8 @@ interface RightPanelActionsInput {
 }
 
 /**
- * Opening, closing, and arranging the right panel's surfaces: browser, diff, files, pull
- * requests and terminal tabs.
+ * Opening, closing, and arranging the right panel's surfaces: browser, diff, files and pull
+ * requests.
  */
 export function useRightPanelActions(input: RightPanelActionsInput) {
   const {
@@ -188,9 +187,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     if (surface.kind === "preview" && surface.resourceId) {
       setActivePreviewTab(activeThreadRef, surface.resourceId);
     }
-    if (surface.kind === "terminal") {
-      focusTerminal(activeThreadRef, surface.activeTerminalId);
-    }
     if (surface.kind === "thread") {
       const kind = sideThreadKindOf(
         readThreadShell(scopeThreadRef(activeThreadRef.environmentId, surface.threadId)),
@@ -218,7 +214,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     }
     useRightPanelStore.getState().toggleVisibility(activeThreadRef);
     dockFloatingPreviewInPanel(activeThreadRef);
-    focusActivePanelTerminal(activeThreadRef);
   };
   const toggleRightPanelStable = useStableCallback(toggleRightPanel);
   const toggleThreadPanel = () => {

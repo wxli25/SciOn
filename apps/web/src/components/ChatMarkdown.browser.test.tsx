@@ -164,6 +164,23 @@ import {
 } from "../markdown-clipboard";
 import { AudioPreview } from "./files/AudioPreview";
 
+it("keeps shell snippets copyable without offering a conversation terminal", async () => {
+  const command = "echo sample";
+  const text = ["```bash", command, "```"].join("\n");
+  const threadRef = { environmentId: EnvironmentId.make("local"), threadId: ThreadId.make("test") };
+  const message = (isStreaming: boolean) => (
+    <ChatMarkdown cwd="/tmp/project" threadRef={threadRef} text={text} isStreaming={isStreaming} />
+  );
+  await using screen = await render(message(true));
+  const run = screen.getByRole("button", { name: /terminal|run command/i });
+  await expect.element(run).not.toBeInTheDocument();
+  await screen.rerender(message(false));
+  using write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  await screen.getByRole("button", { name: "Copy code" }).click();
+  await vi.waitFor(() => expect(write).toHaveBeenCalledWith(command));
+  await expect.element(run).not.toBeInTheDocument();
+});
+
 it("keeps compact audio playback loaded across signed URL renewals", async () => {
   const original =
     "data:audio/wav;base64,UklGRiUAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQEAAACA";
@@ -508,54 +525,6 @@ describe("ChatMarkdown details", () => {
 });
 
 describe("ChatMarkdown streaming", () => {
-  it("runs only a complete single-line shell block after a click", async () => {
-    setup();
-    const onRunShellCommand = vi.fn();
-    const message = (text: string, isStreaming = false) => (
-      <ChatMarkdown
-        cwd="/tmp/project"
-        text={text}
-        isStreaming={isStreaming}
-        onRunShellCommand={onRunShellCommand}
-      />
-    );
-    await using screen = await render(message("```bash\necho hello\n```", true));
-    const { container, rerender } = screen;
-    const runButtons = () => buttonsLabelled(container, "Run in terminal");
-    expect(runButtons()).toHaveLength(0);
-
-    await rerender(message("```bash\necho hello\n```"));
-    await act(async () => runButtons()[0]!.click());
-    expect(onRunShellCommand).toHaveBeenCalledExactlyOnceWith("echo hello");
-
-    for (const text of [
-      "~~~bash\necho tilde\n~~~",
-      "> ```bash\n> echo quote\n> ```",
-      "````bash\necho four\n````",
-      "- Command\n\n  ```bash\n  echo list\n  ```",
-      "```bash\r\necho crlf\r\n```\r",
-    ]) {
-      await rerender(message(text));
-      expect(runButtons()).toHaveLength(1);
-    }
-
-    for (const text of [
-      "```bash\necho one\necho two\n```",
-      "```typescript\necho hello\n```",
-      "```bash\n\n```",
-      "```bash\necho hello\n\n```",
-      "```bash\necho hello\\\n```",
-      "```bash\necho safe \u202e#\n```",
-      "```bash\necho incomplete",
-      "~~~bash\necho incomplete",
-      "````bash\necho incomplete\n```",
-      '<pre><code class="language-bash">echo html</code></pre>',
-    ]) {
-      await rerender(message(text));
-      expect(runButtons()).toHaveLength(0);
-    }
-  });
-
   it("edits the current task text and marker after reusing a renderer", async () => {
     setup();
     let editedText: string | undefined;

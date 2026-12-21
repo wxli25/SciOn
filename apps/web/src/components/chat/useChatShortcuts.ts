@@ -2,12 +2,6 @@ import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/cont
 import { useEffect, useEffectEvent } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
-import { isTerminalCloseConfirmPending } from "../../lib/terminalCloseConfirm";
-import {
-  preventRepeatedTerminalCloseShortcut,
-  preventTerminalCloseShortcut,
-} from "../../lib/terminalCloseShortcut";
-import { getTerminalFocusOwner, type TerminalFocusOwner } from "../../lib/terminalFocus";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import { isRightPanelShortcutBlockedByContextMenu } from "../../shortcuts/rightPanelShortcuts";
 import type { BranchToolbarHandle } from "../BranchToolbar";
@@ -18,11 +12,8 @@ import {
 } from "./composerFocusRedirect";
 import { composerShortcutCommands } from "./composerShortcuts";
 
-/** Returning false lets the key through, except for cycling while a terminal owns focus. */
-type ChatShortcutHandler = (context: {
-  readonly event: KeyboardEvent;
-  readonly terminalFocusOwner: TerminalFocusOwner | null;
-}) => boolean | void;
+/** Returning false lets the key through. */
+type ChatShortcutHandler = (context: { readonly event: KeyboardEvent }) => boolean | void;
 
 export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcutHandler>>;
 
@@ -104,24 +95,14 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       return;
     }
     const { keybindings } = input;
-    if (preventRepeatedTerminalCloseShortcut(event, keybindings)) {
-      event.stopPropagation();
-      return;
-    }
     if (input.threadFindActive && event.key === "Escape") return;
-    if (isTerminalCloseConfirmPending() && preventTerminalCloseShortcut(event, keybindings)) {
-      event.stopPropagation();
-      return;
-    }
     if (!input.enabled || isCommandPaletteOpen()) return;
     const inSideChatPane = sideChatOwnerFor(event.target) !== null;
-    const terminalFocusOwner = getTerminalFocusOwner();
-    if (event.defaultPrevented && terminalFocusOwner === null) return;
+    if (event.defaultPrevented) return;
     const shortcutContext = input.getShortcutContext(event.target);
 
     if (
       !inSideChatPane &&
-      !shortcutContext.terminalFocus &&
       !shortcutContext.modelPickerOpen &&
       shouldTypeToFocusComposer(event) &&
       input.composerRef.current?.insertTextAtEnd(event.key) === true
@@ -136,23 +117,14 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     });
     if (!command || (inSideChatPane && !SIDE_CHAT_PANE_COMMANDS.has(command))) return;
     if (isRightPanelShortcutBlockedByContextMenu(command)) return;
-    const isBlockedByOpenLayer =
-      command === "rightPanel.close" ||
-      command === "rightPanel.toggle" ||
-      command === "terminal.toggle";
+    const isBlockedByOpenLayer = command === "rightPanel.close" || command === "rightPanel.toggle";
     if (isBlockedByOpenLayer && document.querySelector(OPEN_LAYER) !== null) return;
     const run =
       input.commands[command] ??
       composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command];
     if (!run) return;
     if (!inSideChatPane) popupOwner = null;
-    const handled = run({ event, terminalFocusOwner });
-    if (
-      handled === false &&
-      (terminalFocusOwner === null ||
-        (command !== "terminal.previous" && command !== "terminal.next"))
-    )
-      return;
+    if (run({ event }) === false) return;
     event.preventDefault();
     event.stopPropagation();
   });
@@ -168,7 +140,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     )
       return;
     const context = input.getShortcutContext(event.target);
-    if (context.terminalFocus || context.previewFocus || context.modelPickerOpen) return;
+    if (context.previewFocus || context.modelPickerOpen) return;
     // The narrow right panel sheet closes on Escape and ignores defaultPrevented.
     event.preventDefault();
     event.stopPropagation();
@@ -189,7 +161,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     ) {
       run = composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command];
     }
-    if (!run || run({ event, terminalFocusOwner: null }) === false) return;
+    if (!run || run({ event }) === false) return;
     event.preventDefault();
     event.stopPropagation();
   });

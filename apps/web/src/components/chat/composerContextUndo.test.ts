@@ -70,7 +70,6 @@ describe("reconcileAttachmentContextReferences", () => {
     expect(restored.annotationsToRestore[0]?.image?.file).toBe(binary);
     expect(
       buildMessageContext({
-        terminalContexts: [],
         reviewComments: [],
         previewAnnotations: restored.annotationsToRestore.map((entry) => entry.annotation),
         attachments: [

@@ -341,10 +341,6 @@ export function restoreComposerDraft(
   store.setReplyTo(draftTarget, current?.replyTo ?? snapshot.replyTo);
   store.addImages(draftTarget, images);
   store.addFiles(draftTarget, snapshot.files);
-  store.setTerminalContexts(
-    draftTarget,
-    withRestored(current?.terminalContexts, snapshot.terminalContexts, (context) => context.id),
-  );
   store.setPreviewAnnotations(
     draftTarget,
     withRestored(current?.previewAnnotations, snapshot.previewAnnotations, (entry) => entry.id),

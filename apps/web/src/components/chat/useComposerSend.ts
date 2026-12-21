@@ -9,7 +9,6 @@ import {
   mergeDirectPreviewAnnotation,
   resolveBackgroundDraftWorkspaceOptions,
   shouldDockDraftHeroForSubmission,
-  buildExpiredTerminalContextToastCopy,
   deriveComposerSendState,
   boundAttachmentIds,
   formatOutgoingPrompt,
@@ -91,7 +90,6 @@ import {
   useComposerDraftStore,
   DraftId,
 } from "../../composerDraftStore";
-import type { TerminalContextDraft } from "../../lib/terminalContext";
 import {
   collectInlineContextIds,
   ensureInlineContextReferences,
@@ -249,7 +247,6 @@ interface ComposerSendInput {
   readonly promptRef: { current: string };
   readonly composerImagesRef: { current: ComposerImageAttachment[] };
   readonly composerFilesRef: { current: ComposerFileAttachment[] };
-  readonly composerTerminalContextsRef: { current: TerminalContextDraft[] };
   readonly feedbackUploadsInFlightRef: { readonly current: Set<string> };
   readonly queuedRunEdit: ReturnType<typeof useQueuedRunEdit>;
   readonly isRevertingCheckpoint: boolean;
@@ -347,7 +344,6 @@ export function useComposerSend(input: ComposerSendInput) {
     promptRef,
     composerImagesRef,
     composerFilesRef,
-    composerTerminalContextsRef,
     feedbackUploadsInFlightRef,
     queuedRunEdit,
     isRevertingCheckpoint,
@@ -583,7 +579,6 @@ export function useComposerSend(input: ComposerSendInput) {
           prompt: promptAtSend,
           images: draftAfterHold.images,
           files: draftAfterHold.files,
-          terminalContexts: draftAfterHold.terminalContexts,
           previewAnnotations: draftAfterHold.previewAnnotations,
           reviewComments: draftAfterHold.reviewComments,
           threadContexts: draftAfterHold.threadContexts,
@@ -640,10 +635,9 @@ export function useComposerSend(input: ComposerSendInput) {
       const replyTo =
         useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
       const prompt = withReplyReference(sideChatCommand.prompt, replyTo);
-      const { sendableTerminalContexts, hasSendableContent } = deriveComposerSendState({
+      const { hasSendableContent } = deriveComposerSendState({
         prompt,
         imageCount: sendCtx.images.length + sendCtx.files.length,
-        terminalContexts: sendCtx.terminalContexts,
         elementContextCount:
           (replyTo === null ? 0 : 1) +
           sendCtx.previewAnnotations.length +
@@ -657,7 +651,6 @@ export function useComposerSend(input: ComposerSendInput) {
         (replyTo !== null ||
           sendCtx.images.length > 0 ||
           sendCtx.files.length > 0 ||
-          sendableTerminalContexts.length > 0 ||
           sendCtx.previewAnnotations.length > 0 ||
           sendCtx.reviewComments.length > 0 ||
           sendCtx.threadContexts.length > 0 ||
@@ -676,7 +669,6 @@ export function useComposerSend(input: ComposerSendInput) {
       const snapshot = snapshotComposerSend({
         ...sendCtx,
         prompt,
-        sendableTerminalContexts,
         replyTo,
       });
       const capabilities = liveAttachmentCapabilities(environmentId, snapshot.files);
@@ -813,7 +805,6 @@ export function useComposerSend(input: ComposerSendInput) {
     const {
       images: sendContextImages,
       files: composerFiles,
-      terminalContexts: composerTerminalContexts,
       previewAnnotations: sendContextPreviewAnnotations,
       reviewComments: composerReviewComments,
       threadContexts: composerThreadContexts,
@@ -864,7 +855,6 @@ export function useComposerSend(input: ComposerSendInput) {
           prompt: promptForSend,
           images: composerImages,
           files: composerFiles,
-          terminalContexts: composerTerminalContexts,
           reviewComments: composerReviewComments,
           previewAnnotations: composerPreviewAnnotations,
           threadContexts: composerThreadContexts,
@@ -876,15 +866,9 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       return;
     }
-    const {
-      trimmedPrompt: trimmed,
-      sendableTerminalContexts: sendableComposerTerminalContexts,
-      expiredTerminalContextCount,
-      hasSendableContent,
-    } = deriveComposerSendState({
+    const { trimmedPrompt: trimmed, hasSendableContent } = deriveComposerSendState({
       prompt: promptForSend,
       imageCount: composerImages.length + composerFiles.length,
-      terminalContexts: composerTerminalContexts,
       elementContextCount:
         composerPreviewAnnotations.length +
         composerReviewComments.length +
@@ -895,7 +879,6 @@ export function useComposerSend(input: ComposerSendInput) {
       ctxSelectedProvider === "codex" &&
       composerImages.length === 0 &&
       composerFiles.length === 0 &&
-      sendableComposerTerminalContexts.length === 0 &&
       composerPreviewAnnotations.length === 0 &&
       composerReviewComments.length === 0 &&
       composerThreadContexts.length === 0 &&
@@ -958,7 +941,6 @@ export function useComposerSend(input: ComposerSendInput) {
     const composerHoldsOnlyText =
       composerImages.length === 0 &&
       composerFiles.length === 0 &&
-      sendableComposerTerminalContexts.length === 0 &&
       composerPreviewAnnotations.length === 0 &&
       composerReviewComments.length === 0 &&
       composerThreadContexts.length === 0 &&
@@ -975,22 +957,7 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     // Read once: an arm made while this send is in flight belongs to the next message.
     const freshArm = freshSessionAvailable ? readFreshSessionArm(routeThreadKey) : undefined;
-    if (!hasSendableContent) {
-      if (expiredTerminalContextCount > 0) {
-        const toastCopy = buildExpiredTerminalContextToastCopy(
-          expiredTerminalContextCount,
-          "empty",
-        );
-        toastManager.add(
-          stackedThreadToast({
-            type: "warning",
-            title: toastCopy.title,
-            description: toastCopy.description,
-          }),
-        );
-      }
-      return;
-    }
+    if (!hasSendableContent) return;
     if (!activeProject) {
       toastManager.add(
         stackedThreadToast({
@@ -1006,8 +973,6 @@ export function useComposerSend(input: ComposerSendInput) {
       prompt: promptForSend,
       images: composerImages,
       files: composerFiles,
-      terminalContexts: composerTerminalContexts,
-      sendableTerminalContexts: sendableComposerTerminalContexts,
       previewAnnotations: composerPreviewAnnotations,
       reviewComments: composerReviewComments,
       threadContexts: composerThreadContexts,
@@ -1017,7 +982,6 @@ export function useComposerSend(input: ComposerSendInput) {
     const {
       files: composerFilesSnapshot,
       attachments: composerAttachmentsSnapshot,
-      terminalContexts: composerTerminalContextsSnapshot,
       previewAnnotations: composerPreviewAnnotationsSnapshot,
       reviewComments: composerReviewCommentsSnapshot,
       threadContexts: composerThreadContextsSnapshot,
@@ -1138,7 +1102,6 @@ export function useComposerSend(input: ComposerSendInput) {
     // rebinds them to the persisted id.
     const buildOutgoingMessageContext = (attachmentIds: ReadonlyArray<string>) =>
       buildMessageContext({
-        terminalContexts: composerTerminalContextsSnapshot,
         reviewComments: composerReviewCommentsSnapshot,
         previewAnnotations: composerPreviewAnnotationsSnapshot,
         threadContexts: composerThreadContextsSnapshot,
@@ -1502,19 +1465,6 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     setOptimisticUserMessages((existing) => [...existing, optimisticMessage]);
     setThreadError(threadIdForSend, null);
-    if (expiredTerminalContextCount > 0) {
-      const toastCopy = buildExpiredTerminalContextToastCopy(
-        expiredTerminalContextCount,
-        "omitted",
-      );
-      toastManager.add(
-        stackedThreadToast({
-          type: "warning",
-          title: toastCopy.title,
-          description: toastCopy.description,
-        }),
-      );
-    }
     const sentDraftThreadRef = isLocalDraftThread
       ? scopeThreadRef(environmentId, threadIdForSend)
       : null;
@@ -1860,7 +1810,6 @@ export function useComposerSend(input: ComposerSendInput) {
           promptRef.current = sendSnapshot.draftText;
           composerImagesRef.current = retryComposerImages;
           composerFilesRef.current = composerFilesSnapshot;
-          composerTerminalContextsRef.current = composerTerminalContextsSnapshot;
           composerRef.current?.resetCursorState({
             cursor: collapseExpandedComposerCursor(
               sendSnapshot.draftText,

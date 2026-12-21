@@ -241,7 +241,6 @@ interface ChatMarkdownProps {
   lineBreaks?: boolean;
   parseRawHtml?: boolean;
   onUseArtifactTemplate?: ((template: CodexArtifactTemplate) => void) | undefined;
-  onRunShellCommand?: ((command: string) => void) | undefined;
   imageBaseDir?: string | undefined;
   workspaceMutationId?: string | null | undefined;
   onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
@@ -567,7 +566,6 @@ function useChatMarkdownState(
     previewMarkdownFences = false,
     skills = EMPTY_MARKDOWN_SKILLS,
     onUseArtifactTemplate,
-    onRunShellCommand,
     imageBaseDir,
     workspaceMutationId,
     onImageExpand,
@@ -1068,7 +1066,6 @@ function useChatMarkdownState(
     markdownFileLinkMetaByHref,
     onTaskListChange,
     onUseArtifactTemplate,
-    onRunShellCommand,
     openChangeRequestLink,
     openDeferredMarkdownLink,
     openExternalLink,
@@ -1673,14 +1670,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
   },
   pre: function MarkdownPre({ node, children, ...props }) {
     const gt = useGT();
-    const {
-      resolvedTheme,
-      diffThemeName,
-      expandMedia,
-      isStreaming,
-      onRunShellCommand,
-      previewMarkdownFences,
-    } = use(ChatMarkdownRendererContext);
+    const { resolvedTheme, diffThemeName, expandMedia, isStreaming, previewMarkdownFences } = use(
+      ChatMarkdownRendererContext,
+    );
     const text = use(ChatMarkdownTextContext);
     const codeBlock = extractCodeBlock(children);
     if (!codeBlock) {
@@ -1746,12 +1738,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
         language={language}
         fenceTitle={fenceTitle}
         theme={resolvedTheme}
-        onRunShellCommand={
-          onRunShellCommand && !isStreaming && isClosedCodeFence(node, text, codeBlock.code)
-            ? onRunShellCommand
-            : undefined
-        }
-        isStreaming={isStreaming}
       >
         {highlightedCode}
       </MarkdownCodeBlock>
@@ -1786,7 +1772,6 @@ function PreviewableMarkdownFence({
       language={language}
       fenceTitle={fenceTitle}
       theme={resolvedTheme}
-      isStreaming={isStreaming}
       canWrap={!rendered}
       viewToggle={
         isStreaming ? null : (

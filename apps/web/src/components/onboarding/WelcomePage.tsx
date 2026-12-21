@@ -8,7 +8,7 @@ import type {
   ServerConfig,
   ServerProvider,
 } from "@t3tools/contracts";
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   isAtomCommandInterrupted,
@@ -91,7 +91,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { getProviderSummary } from "../settings/providerStatus";
 import { CodexSetupSection } from "../settings/CodexSetupSection";
 import { readCodexSetupMode } from "../settings/CodexSetupSection.logic";
-import { TerminalViewport } from "../ThreadTerminalDrawer";
+import { AgentSetupTerminal } from "../terminal/AgentSetupTerminal";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -369,7 +369,6 @@ interface AgentTerminalSession {
   readonly providerInstanceId: ServerProvider["instanceId"];
   readonly cwd: string;
   readonly command: string;
-  readonly keybindings: ServerConfig["keybindings"];
 }
 
 // Shared by the page (to enable Start) and the agents section, so both agree on what is ready.
@@ -477,7 +476,6 @@ function AgentsSection({
             provider.driver,
             serverConfig.environment.platform.os,
           ),
-      keybindings: serverConfig.keybindings,
     });
   };
 
@@ -1142,7 +1140,7 @@ function AgentInstallTerminal({
   readonly onCommandFinished: () => void;
   readonly onClose: () => void;
 }) {
-  const { command, cwd, driver, environmentId, keybindings, providerInstanceId } = session;
+  const { command, cwd, environmentId, providerInstanceId } = session;
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const gt = useGT();
   const [advancedTypography] = useLocalStorage(
@@ -1156,8 +1154,7 @@ function AgentInstallTerminal({
   const setupQueueRef = useRef(Promise.resolve());
   const setupGenerationRef = useRef(0);
   const activeSetupGenerationRef = useRef<number | null>(null);
-  const [terminalId] = useState(() => `onboarding-${driver}-${randomUUID()}`);
-  const threadRef = scopeThreadRef(environmentId, AGENT_ONBOARDING_THREAD_ID);
+  const [terminalId] = useState(() => `onboarding-${randomUUID()}`);
   const [setupAttempt, setSetupAttempt] = useState(0);
   const [setupState, setSetupState] = useState<
     "preparing" | "ready" | "openFailed" | "writeFailed"
@@ -1297,18 +1294,14 @@ function AgentInstallTerminal({
       </div>
       <div className="h-64">
         {terminalReady ? (
-          <TerminalViewport
-            threadRef={threadRef}
+          <AgentSetupTerminal
+            environmentId={environmentId}
             threadId={AGENT_ONBOARDING_THREAD_ID}
             terminalId={terminalId}
-            terminalLabel={gt("Install {agent}", { agent: driver })}
             cwd={cwd}
             providerInstanceId={providerInstanceId}
             advancedTypography={advancedTypography}
             onSessionExited={onClose}
-            autoFocus
-            visible
-            keybindings={keybindings}
           />
         ) : null}
       </div>

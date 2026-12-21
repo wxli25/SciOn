@@ -16,8 +16,6 @@ import { composerFloatingLayerProps } from "./composerEventScope";
 import { useChatShortcuts } from "./useChatShortcuts";
 
 const shortcutContext = {
-  terminalFocus: false,
-  terminalOpen: false,
   previewFocus: false,
   previewOpen: false,
   isWeb: true,
@@ -157,63 +155,6 @@ it.each([
 
   expect(composerKeys).toEqual(composer);
   expect(received).toEqual(launcher);
-});
-
-function UnavailableTerminalCommand({
-  command,
-  owner,
-}: {
-  command: KeybindingCommand;
-  owner: "drawer" | "right-panel" | null;
-}) {
-  useChatShortcuts({
-    enabled: true,
-    keybindings: compileResolvedKeybindingsConfig([
-      { key: command === "terminal.previous" ? "cmd+shift+[" : "cmd+shift+]", command },
-    ]),
-    getShortcutContext: () => ({ ...shortcutContext, terminalFocus: owner !== null }),
-    threadFindActive: false,
-    composerRef: { current: null },
-    branchToolbarRef: { current: null },
-    closeThreadFind: () => {},
-    commands: { [command]: () => false },
-  });
-  return (
-    <div data-terminal-owner={owner ?? undefined}>
-      <input ref={focusOnMount} />
-    </div>
-  );
-}
-
-it.each([
-  ["terminal.previous", "drawer", true],
-  ["terminal.next", "drawer", true],
-  ["terminal.new", "drawer", false],
-  ["terminal.previous", "right-panel", true],
-  ["terminal.next", "right-panel", true],
-  ["terminal.previous", null, false],
-  ["terminal.next", null, false],
-] as const)("handles unavailable %s with focus owner %s", async (command, owner, prevented) => {
-  await using screen = await render(
-    <UnavailableTerminalCommand command={command} owner={owner} />,
-    options,
-  );
-  const input = screen.container.querySelector("input")!;
-  const received: string[] = [];
-  input.addEventListener("keydown", (event) => received.push(event.key));
-  const previous = command === "terminal.previous";
-  const key = previous ? "{" : "}";
-  const event = new KeyboardEvent("keydown", {
-    key,
-    code: previous ? "BracketLeft" : "BracketRight",
-    shiftKey: true,
-    metaKey: true,
-    bubbles: true,
-    cancelable: true,
-  });
-  input.dispatchEvent(event);
-  expect(event.defaultPrevented).toBe(prevented);
-  expect(received).toEqual(prevented ? [] : [key]);
 });
 
 const sideChatKeybindings: ResolvedKeybindingsConfig = [
@@ -417,7 +358,6 @@ function ChatWithSideChatPane(props: { ran: string[] }) {
     keybindings: [
       ctrlAlt("b", "rightPanel.toggle"),
       ctrlAlt("k", "rightPanel.close"),
-      ctrl("j", "terminal.toggle"),
       ctrl("x", "thread.stop", true),
     ],
     getShortcutContext: () => shortcutContext,
@@ -435,7 +375,6 @@ function ChatWithSideChatPane(props: { ran: string[] }) {
     commands: {
       "rightPanel.toggle": () => void props.ran.push("toggle"),
       "rightPanel.close": () => void props.ran.push("close"),
-      "terminal.toggle": () => void props.ran.push("terminal"),
       "thread.stop": () => void props.ran.push("stop"),
     },
   });
@@ -478,7 +417,7 @@ it("leaves the right panel alone while a context menu has focus", async () => {
   }
 });
 
-it("leaves the right panel and terminal alone while a dialog is open", async () => {
+it("leaves the right panel alone while a dialog is open", async () => {
   const ran: string[] = [];
   const view = (dialogOpen: boolean) => (
     <>
@@ -498,7 +437,6 @@ it("leaves the right panel and terminal alone while a dialog is open", async () 
   await using screen = await render(view(true), options);
   await expect.element(page.getByLabelText("Commit message")).toHaveFocus();
   await userEvent.keyboard("{Control>}{Alt>}BK{/Alt}{/Control}");
-  await userEvent.keyboard("{Control>}j{/Control}");
   await userEvent.keyboard("{Control>}{Shift>}X{/Shift}{/Control}");
   await vi.waitFor(() => expect(ran).toEqual(["stop"]));
 
@@ -508,8 +446,7 @@ it("leaves the right panel and terminal alone while a dialog is open", async () 
     .not.toBeInTheDocument();
   await expect.element(page.getByRole("dialog", { name: "Workspace panel" })).toBeVisible();
   await userEvent.keyboard("{Control>}{Alt>}BK{/Alt}{/Control}");
-  await userEvent.keyboard("{Control>}j{/Control}");
-  await vi.waitFor(() => expect(ran).toEqual(["stop", "toggle", "close", "terminal"]));
+  await vi.waitFor(() => expect(ran).toEqual(["stop", "toggle", "close"]));
 });
 
 it.each(["video", "audio"] as const)(

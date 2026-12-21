@@ -24,13 +24,7 @@ function withoutAsyncClipboard() {
 describe("markdown copy without the async clipboard", () => {
   it("copies a code block through the execCommand fallback", async () => {
     await using screen = await render(
-      <MarkdownCodeBlock
-        code="echo hi"
-        language="sh"
-        fenceTitle={null}
-        theme="light"
-        isStreaming={false}
-      >
+      <MarkdownCodeBlock code="echo hi" language="sh" fenceTitle={null} theme="light">
         <pre>
           <code>echo hi</code>
         </pre>

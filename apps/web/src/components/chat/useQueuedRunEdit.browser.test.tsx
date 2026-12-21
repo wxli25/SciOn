@@ -4,6 +4,7 @@ import {
   EnvironmentId,
   ChatAttachmentId,
   ComposerContextId,
+  type TerminalContextRecord,
   MessageId,
   ProviderInstanceId,
   RunId,
@@ -22,13 +23,11 @@ import { toastManager } from "../ui/toast";
 import { act, render } from "../../../test/render";
 import { useComposerDraftStore, useComposerThreadDraft } from "../../composerDraftStore";
 import { formatInlineContextReference } from "../../lib/composerContextReferences";
-import { INLINE_TERMINAL_CONTEXT_PLACEHOLDER } from "../../lib/terminalContext";
 import {
   environmentContextRecord,
   environmentContextReference,
   responseContextRecord,
   responseContextReference,
-  terminalContextRecord,
   threadContextReference,
 } from "../../lib/composerContextRecords";
 import { deriveComposerSendState } from "../ChatView.logic";
@@ -181,7 +180,6 @@ function Harness(props: {
     prompt: draft.prompt,
     imageCount: draft.images.length + draft.files.length,
     existingAttachmentCount: result.editingAttachments?.length ?? 0,
-    terminalContexts: draft.terminalContexts,
   });
   return result.isEditing ? (
     <ComposerPrimaryActions
@@ -516,17 +514,17 @@ describe("useQueuedRunEdit", () => {
   it("lets an edit move to the stash only when the stash can hold all of the message", async () => {
     const { hook } = setup();
     const thread = threadContextRecord(THREAD_B, "Kept in the draft");
-    const terminalDraft = {
-      id: "terminal-1",
-      threadId: THREAD_A.threadId,
-      createdAt: "2026-01-01T00:00:00.000Z",
+    const terminal: TerminalContextRecord = {
+      version: 1,
+      contextId: "terminal_terminal-1" as ComposerContextId,
+      kind: "terminal",
+      label: "Terminal 1 lines 1-2",
       terminalId: "term-1",
       terminalLabel: "Terminal 1",
       lineStart: 1,
       lineEnd: 2,
       text: "npm test",
     };
-    const terminal = terminalContextRecord(terminalDraft);
     const threadOnly = MessageId.make("message-thread");
     const withReply = MessageId.make("message-reply");
     const withStaleReply = MessageId.make("message-stale-reply");
@@ -784,32 +782,6 @@ describe("useQueuedRunEdit", () => {
         }),
       }),
     );
-  });
-
-  it("adds terminal context to the queued message being edited", async () => {
-    const { hook } = setup();
-    await using _screen = await render(view(THREAD_A, "queued", hook));
-    await beginChangedEdit(hook);
-    const target = requireHook(hook).draftTarget;
-    const inserted = useComposerDraftStore.getState().insertTerminalContext(
-      target,
-      `changed${INLINE_TERMINAL_CONTEXT_PLACEHOLDER}`,
-      {
-        id: "terminal-context-1",
-        threadId: THREAD_A.threadId,
-        createdAt: "2026-01-01T00:00:00.000Z",
-        terminalId: "default",
-        terminalLabel: "Terminal 1",
-        lineStart: 3,
-        lineEnd: 3,
-        text: "hello",
-      },
-      0,
-    );
-    expect(inserted).toBe(true);
-    expect(
-      useComposerDraftStore.getState().getComposerDraft(target)?.terminalContexts,
-    ).toHaveLength(1);
   });
 
   it("keeps an open edit when the user leaves the thread and comes back", async () => {

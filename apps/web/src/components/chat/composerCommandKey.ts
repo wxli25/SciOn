@@ -60,7 +60,6 @@ export function composerCommandKeyHandler(input: {
   readonly promptRef: ChatComposerProps["promptRef"];
   readonly composerImagesRef: ChatComposerProps["composerImagesRef"];
   readonly composerFilesRef: ChatComposerProps["composerFilesRef"];
-  readonly composerTerminalContextsRef: ChatComposerProps["composerTerminalContextsRef"];
   readonly composerPreviewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   readonly composerReviewComments: ReadonlyArray<ReviewCommentContext>;
   readonly composerEditorRef: RefObject<ComposerPromptEditorHandle | null>;
@@ -119,7 +118,6 @@ export function composerCommandKeyHandler(input: {
     promptRef,
     composerImagesRef,
     composerFilesRef,
-    composerTerminalContextsRef,
     composerPreviewAnnotations,
     composerReviewComments,
     composerEditorRef,
@@ -171,7 +169,6 @@ export function composerCommandKeyHandler(input: {
     if (
       composerImagesRef.current.length > 0 ||
       composerFilesRef.current.length > 0 ||
-      composerTerminalContextsRef.current.length > 0 ||
       composerPreviewAnnotations.length > 0 ||
       composerReviewComments.length > 0
     ) {

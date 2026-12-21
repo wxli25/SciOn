@@ -78,7 +78,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { flushSync } from "react-dom";
 import {
   clampCollapsedComposerCursor,
@@ -163,10 +163,6 @@ import { ComposerSpeechButton, ComposerSpeechRecordingPill } from "./ComposerSpe
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
-  type TerminalContextDraft,
-  type TerminalContextSelection,
-} from "../../lib/terminalContext";
-import {
   threadContextRecord,
   toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
@@ -189,7 +185,6 @@ import {
   type ComposerContextReference,
   ensureInlineContextReferences,
   formatInlineContextReference,
-  insertInlineContextReference,
   inlineContextReferenceReplacement,
 } from "~/lib/composerContextReferences";
 import {
@@ -199,8 +194,6 @@ import {
   previewAnnotationContextRecord,
   reviewCommentContextId,
   reviewCommentContextRecord,
-  terminalContextReference,
-  terminalContextRecord,
   threadContextReference,
 } from "~/lib/composerContextRecords";
 import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
@@ -236,7 +229,7 @@ import {
   buildExpandedImagePreview,
   type ExpandedImagePreview,
 } from "./ExpandedImagePreview";
-import { cn, isMacPlatform, randomUUID } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import {
   getComposerPromptLengthValidationMessage,
   getComposerSubmissionValidationMessage,
@@ -251,7 +244,6 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 import { useImportPaper } from "../research/useImportPaper";
-import { m as resolveMessage } from "../../i18n/messages";
 import { BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
@@ -370,13 +362,11 @@ export interface ChatComposerHandle {
     prompt?: string;
     detectTrigger?: boolean;
   }) => void;
-  addTerminalContext: (selection: TerminalContextSelection) => void;
   getSendContext: () => {
     answeringPendingUserInput: boolean;
     prompt: string;
     images: ComposerImageAttachment[];
     files: ComposerFileAttachment[];
-    terminalContexts: TerminalContextDraft[];
     previewAnnotations: PreviewAnnotationPayload[];
     reviewComments: ReviewCommentContext[];
     threadContexts: ThreadContextRecord[];
@@ -466,7 +456,6 @@ export interface ChatComposerProps {
   settings: UnifiedSettings;
   keybindings: ResolvedKeybindingsConfig;
   getShortcutContext: (eventTarget: EventTarget | null) => ShortcutMatchContext;
-  terminalOpen: boolean;
   gitCwd: string | null;
   onComposerOverlayHeightChange: (height: number) => void;
   /** The new-thread strip names the permissions, so the controls row hides its chip. */
@@ -475,7 +464,6 @@ export interface ChatComposerProps {
   promptRef: React.RefObject<string>;
   composerImagesRef: React.RefObject<ComposerImageAttachment[]>;
   composerFilesRef: React.RefObject<ComposerFileAttachment[]>;
-  composerTerminalContextsRef: React.RefObject<TerminalContextDraft[]>;
   composerRef: React.RefObject<ChatComposerHandle | null>;
   onPageScrollKeyDown: (key: "PageUp" | "PageDown") => void;
   onPageScrollKeyUp: (key: string) => void;
@@ -601,14 +589,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     settings,
     keybindings,
     getShortcutContext,
-    terminalOpen,
     gitCwd,
     onComposerOverlayHeightChange,
     promptRef,
     composerRef,
     composerImagesRef,
     composerFilesRef,
-    composerTerminalContextsRef,
     onPageScrollKeyDown,
     onPageScrollKeyUp,
     onPageScrollRelease,
@@ -739,7 +725,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     environmentId,
     inlineFileIdSet,
   );
-  const composerTerminalContexts = composerDraft.terminalContexts;
   const composerPreviewAnnotations = composerDraft.previewAnnotations;
   const composerReviewComments = composerDraft.reviewComments;
   const composerThreadContexts = attachmentDraft.threadContexts;
@@ -829,7 +814,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     },
   };
   const composerContextRecords = composerContextRecordsFromDraft({
-    terminalContexts: composerTerminalContexts,
     reviewComments: composerReviewComments,
     previewAnnotations: composerPreviewAnnotations,
     threadContexts: composerThreadContexts,
@@ -886,12 +870,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const replaceComposerDraftImageFile = useComposerDraftStore((store) => store.replaceImageFile);
   const addComposerDraftFiles = useComposerDraftStore((store) => store.addFiles);
   const removeComposerDraftFile = useComposerDraftStore((store) => store.removeFile);
-  const insertComposerDraftTerminalContext = useComposerDraftStore(
-    (store) => store.insertTerminalContext,
-  );
-  const setComposerDraftTerminalContexts = useComposerDraftStore(
-    (store) => store.setTerminalContexts,
-  );
   const removeComposerDraftPreviewAnnotation = useComposerDraftStore(
     (store) => store.removePreviewAnnotation,
   );
@@ -1205,7 +1183,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     prompt,
     imageCount: composerImages.length + composerFiles.length,
     existingAttachmentCount: editingQueuedAttachments?.length ?? 0,
-    terminalContexts: composerTerminalContexts,
     elementContextCount:
       composerPreviewAnnotations.length +
       composerReviewComments.length +
@@ -1220,7 +1197,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     prompt.slice(composerTrigger.rangeEnd).trim() === "" &&
     composerImages.length + composerFiles.length === 0 &&
     composerDraft.persistedAttachments.length === 0 &&
-    composerTerminalContexts.length === 0 &&
     composerPreviewAnnotations.length === 0 &&
     composerReviewComments.length === 0;
   const {
@@ -1409,9 +1385,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
     }
     const records: ComposerContextRecord[] = [
-      ...composerTerminalContexts
-        .filter((c) => wanted.has(terminalContextReference(c).contextId))
-        .map(terminalContextRecord),
       ...composerThreadContexts.filter((record) => wanted.has(record.contextId)),
       ...composerEnvironmentContexts.filter((record) => wanted.has(record.contextId)),
       ...composerReviewComments
@@ -1529,7 +1502,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const providerInputInputs = [
     composerPreviewAnnotations,
     composerReviewComments,
-    composerTerminalContexts,
     prompt,
     selectedModel,
     selectedPromptEffort,
@@ -1550,11 +1522,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   useEffect(() => {
     composerFilesRef.current = composerFiles;
   }, [composerFiles, composerFilesRef]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the shared terminal contexts ref in step with committed draft contexts for async handlers
-  useEffect(() => {
-    composerTerminalContextsRef.current = composerTerminalContexts;
-  }, [composerTerminalContexts, composerTerminalContextsRef]);
 
   const resolvedHighlightedItemId = composerMenuOpen ? activeComposerMenuItemId : null;
   const resolvedHighlightedSearchKey = composerMenuOpen ? composerMenuSearchKey : null;
@@ -1734,28 +1701,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     const referenced = new Set(contextIds);
     const retained = retainedContextPayloads;
-
-    const liveTerminalIds = new Set<string>(
-      composerTerminalContexts.map((context) => terminalContextReference(context).contextId),
-    );
-    const restoredTerminals = [...referenced].flatMap((contextId) => {
-      if (liveTerminalIds.has(contextId)) return [];
-      const context = retained.terminals.get(contextId);
-      return context ? [context] : [];
-    });
-    const nextTerminals = [
-      ...composerTerminalContexts.filter((context) =>
-        referenced.has(terminalContextReference(context).contextId),
-      ),
-      ...restoredTerminals,
-    ];
-    for (const context of composerTerminalContexts) {
-      const contextId = terminalContextReference(context).contextId;
-      if (!referenced.has(contextId)) retained.terminals.set(contextId, context);
-    }
-    if (nextTerminals.length !== composerTerminalContexts.length || restoredTerminals.length > 0) {
-      setComposerDraftTerminalContexts(composerDraftTarget, nextTerminals);
-    }
 
     const liveThreadIds = new Set<string>(composerThreadContexts.map((record) => record.contextId));
     const restoredThreads = [...referenced].flatMap((contextId) => {
@@ -2045,7 +1990,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     keybindings,
     speech: speechInput,
     disabled: dictationDisabled,
-    terminalOpen,
     modelPickerOpen: isComposerModelPickerOpen,
     ...(backgroundThread ? { targetRef: composerFormRef } : {}),
   });
@@ -2311,7 +2255,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   ? {
                       images: latestDraft.images,
                       files: latestDraft.files,
-                      terminalContexts: latestDraft.terminalContexts,
                       previewAnnotations: latestDraft.previewAnnotations,
                       reviewComments: latestDraft.reviewComments,
                       threadContexts: latestDraft.threadContexts,
@@ -2557,7 +2500,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       promptRef,
       composerImagesRef,
       composerFilesRef,
-      composerTerminalContextsRef,
       composerPreviewAnnotations,
       composerReviewComments,
       composerEditorRef,
@@ -2598,7 +2540,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       images: composerImagesRef.current,
       files: composerFilesRef.current,
     }),
-    readTerminalContexts: () => composerTerminalContextsRef.current,
     routeThreadRef,
     projectSelectionRequired,
     pendingUserInputs,
@@ -2709,7 +2650,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         providerInstanceEntries={providerInstanceEntries}
         keybindings={keybindings}
         modelOptionsByInstance={modelOptionsByInstance}
-        terminalOpen={terminalOpen}
         modelPickerOpen={isComposerModelPickerOpen}
         onModelPickerOpenChange={setIsComposerModelPickerOpen}
         modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
@@ -2723,7 +2663,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // A send waits for compressing images, so they count as attached.
   const holdsNoAttachedContext =
     composerImages.length + composerFiles.length + allPreparingComposerImages.length === 0 &&
-    composerSendState.sendableTerminalContexts.length === 0 &&
     composerPreviewAnnotations.length === 0 &&
     composerReviewComments.length === 0 &&
     composerThreadContexts.length === 0 &&
@@ -3533,50 +3472,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             : null,
         );
       },
-      addTerminalContext: (selection: TerminalContextSelection) => {
-        if (!activeThread) return;
-        // Answers are plain text, so a terminal excerpt cannot ride along with one. Writing it
-        // to the thread draft instead would hide it until the question closes.
-        if (activePendingProgress) {
-          toastManager.add({
-            type: "info",
-            title: resolveMessage(msg("Terminal output can't be added to a question answer.")),
-            description: resolveMessage(
-              msg("Answer or dismiss the question first, then add it to chat."),
-            ),
-          });
-          return;
-        }
-        const snapshot = readComposerSnapshotStable();
-        const context = {
-          id: randomUUID(),
-          threadId: activeThread.id,
-          createdAt: new Date().toISOString(),
-          ...selection,
-        };
-        const insertion = insertInlineContextReference(
-          snapshot.value,
-          snapshot.expandedCursor,
-          terminalContextReference(context),
-        );
-        const nextCollapsedCursor = collapseExpandedComposerCursor(
-          insertion.prompt,
-          insertion.cursor,
-        );
-        const inserted = insertComposerDraftTerminalContext(
-          composerDraftTarget,
-          insertion.prompt,
-          context,
-          composerTerminalContexts.length,
-        );
-        if (!inserted) return;
-        promptRef.current = insertion.prompt;
-        setComposerCursor(nextCollapsedCursor);
-        setComposerTrigger(detectComposerTrigger(insertion.prompt, insertion.cursor));
-        window.requestAnimationFrame(() => {
-          composerEditorRef.current?.focusAt(nextCollapsedCursor);
-        });
-      },
       getSendContext: () => ({
         answeringPendingUserInput: activePendingProgress !== null,
         shownPendingApprovalIds: pendingApprovals
@@ -3585,7 +3480,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         prompt: promptRef.current,
         images: composerImagesRef.current,
         files: composerFilesRef.current,
-        terminalContexts: composerTerminalContextsRef.current,
         previewAnnotations: composerPreviewAnnotations,
         reviewComments: composerReviewComments,
         threadContexts: composerThreadContexts,
@@ -3637,15 +3531,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       activePendingProgress,
       pendingApprovals,
       heldRequestIds,
-      composerTerminalContexts,
-      insertComposerDraftTerminalContext,
       setComposerDraftReplyTo,
       insertComposerTextStable,
       insertComposerTextAtEndStable,
       promptRef,
       composerImagesRef,
       composerFilesRef,
-      composerTerminalContextsRef,
       composerPreviewAnnotations,
       composerReviewComments,
       composerThreadContexts,
@@ -3948,11 +3839,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     composerFormRef={composerFormRef}
                     entries={stashQueue}
                     stashShortcutLabel={shortcutLabelForCommand(keybindings, "composer.stash", {
-                      context: {
-                        terminalFocus: false,
-                        terminalOpen,
-                        modelPickerOpen: false,
-                      },
+                      context: { modelPickerOpen: false },
                     })}
                     onRestore={restoreStashEntryStable}
                     onDelete={deleteStashEntryStable}

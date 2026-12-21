@@ -1,9 +1,4 @@
-import {
-  ThreadId,
-  type OrchestrationV2LinkOrigin,
-  type ProjectId,
-  type TerminalCwdNotFoundError,
-} from "@t3tools/contracts";
+import { ThreadId, type OrchestrationV2LinkOrigin, type ProjectId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -17,10 +12,8 @@ import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import { scratchFolderRoot } from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { makeIsManagedWorktreePath } from "../worktreesDirectory.ts";
-import { isWithinRoot } from "./KnownWorkspaces.ts";
 import { withWorkspaceLease } from "./workspaceLease.ts";
 import * as TaskFolders from "./TaskFolders.ts";
-import { TerminalCwdRecovery } from "../terminal/Manager.ts";
 
 export class WorktreeRecreateError extends Schema.TaggedError<WorktreeRecreateError>()(
   "WorktreeRecreateError",
@@ -281,45 +274,3 @@ export const layerThreadWorktreeRestore = Layer.effect(
     };
   }),
 );
-
-// Worktree setup uses terminals, so recovery must stay outside TerminalManager.
-export const makePrepareTerminalLaunch = Effect.fn(
-  "restoreMissingWorktree.makePrepareTerminalLaunch",
-)(function* <LookupError>(
-  getThreadShell: (threadId: ThreadId) => Effect.Effect<WorktreeThread | null, LookupError>,
-) {
-  const path = yield* Path.Path;
-  const restoreMissingWorktree = yield* makeRestoreMissingWorktree;
-  return Effect.fn("restoreMissingWorktree.prepareTerminalLaunch")(function* <
-    Input extends {
-      readonly threadId: string;
-      readonly cwd?: string | undefined;
-      readonly worktreePath?: string | null | undefined;
-    },
-  >(input: Input) {
-    const thread = yield* getThreadShell(ThreadId.make(input.threadId)).pipe(
-      Effect.orElseSucceed(() => null),
-    );
-    const worktreePath = thread?.worktreePath ?? null;
-    if (
-      thread === null ||
-      worktreePath === null ||
-      !isWithinRoot(path, path.resolve(input.cwd ?? worktreePath), worktreePath)
-    ) {
-      return { input, recover: TerminalCwdRecovery.defaultValue() };
-    }
-    const recover = (error: TerminalCwdNotFoundError) =>
-      restoreMissingWorktree(thread).pipe(
-        Effect.asVoid,
-        Effect.catch((cause) =>
-          Effect.logWarning("failed to recreate missing worktree", {
-            threadId: thread.id,
-            worktreePath,
-            cause,
-          }).pipe(Effect.andThen(Effect.fail(error))),
-        ),
-      );
-    // The lease must cover the worktree root, even when the terminal opens in a subdirectory.
-    return { input: { ...input, worktreePath }, recover };
-  });
-});

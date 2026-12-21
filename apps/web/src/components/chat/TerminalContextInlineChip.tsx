@@ -1,9 +1,8 @@
-import { useGT, useMessages } from "gt-react";
+import { useGT } from "gt-react";
 import { TerminalIcon } from "lucide-react";
 
 import type { ContextPresentationCapability } from "../contextPresentationRegistry";
 import { ContextChipPopover, ContextChipShell } from "../contextChipParts";
-import { terminalContextDisplayLabel } from "~/lib/terminalContext";
 
 interface TerminalContextInlineChipProps {
   terminalLabel: string;
@@ -11,16 +10,22 @@ interface TerminalContextInlineChipProps {
   lineEnd: number;
   text: string;
   detailsMode: ContextPresentationCapability["details"];
-  expired?: boolean;
 }
 
+/** A terminal excerpt an older message was sent with; conversations no longer capture them. */
 export function TerminalContextInlineChip(props: TerminalContextInlineChipProps) {
-  const { terminalLabel, lineStart, lineEnd, text, detailsMode, expired = false } = props;
+  const { terminalLabel, lineStart, lineEnd, text, detailsMode } = props;
   const gt = useGT();
-  const resolve = useMessages();
-  const label = terminalContextDisplayLabel(props, resolve);
+  const label =
+    lineStart === lineEnd
+      ? gt("{terminalLabel} line {lineStart}", { terminalLabel, lineStart })
+      : gt("{terminalLabel} lines {lineStart}-{lineEnd}", {
+          terminalLabel,
+          lineStart,
+          lineEnd,
+        });
 
-  if (!expired && text.length > 0 && detailsMode === "popover") {
+  if (text.length > 0 && detailsMode === "popover") {
     return (
       <ContextChipPopover
         kind="terminal"
@@ -55,25 +60,10 @@ export function TerminalContextInlineChip(props: TerminalContextInlineChipProps)
   return (
     <ContextChipShell
       kind="terminal"
-      {...(expired ? { state: "invalid" as const } : {})}
       icon={<TerminalIcon />}
       label={label}
-      aria-label={
-        expired
-          ? gt("Terminal excerpt, {label}, expired", { label })
-          : gt("Terminal excerpt, {label}", { label })
-      }
-      data-terminal-context-expired={expired ? "true" : undefined}
-      tooltip={
-        expired
-          ? gt(
-              "Terminal context expired. Remove and re-add {label} to include it in your message.",
-              { label },
-            )
-          : detailsMode === "none"
-            ? undefined
-            : text
-      }
+      aria-label={gt("Terminal excerpt, {label}", { label })}
+      tooltip={detailsMode === "none" ? undefined : text}
     />
   );
 }

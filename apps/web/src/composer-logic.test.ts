@@ -27,7 +27,8 @@ import {
 } from "./composer-logic";
 import { slashCommandItemsForPromptPosition } from "./components/chat/composerSlashCommandSearch";
 import { carryDisplacedCustomAnswerIntoPrompt } from "./pendingUserInput";
-import { formatTerminalContextReference } from "./lib/terminalContext";
+import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+import type { ComposerContextId } from "@t3tools/contracts";
 
 // These tests cover the pull request menu, which SciOn leaves out.
 vi.mock("~/researchWorkbench", async (original) => {
@@ -35,11 +36,10 @@ vi.mock("~/researchWorkbench", async (original) => {
   return { researchWorkbench: { ...researchWorkbench, sourceControl: true } };
 });
 
-const terminalReference = formatTerminalContextReference({
-  id: "ctx-1",
-  terminalLabel: "Terminal 1",
-  lineStart: 3,
-  lineEnd: 4,
+const terminalReference = formatComposerContextReference({
+  kind: "terminal",
+  contextId: "terminal_ctx-1" as ComposerContextId,
+  label: "Terminal 1 lines 3-4",
 });
 
 const citation: AssistantCitation = {

@@ -16,6 +16,7 @@ import {
   AuthSessionId,
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
+  AuthTerminalReadScope,
   ORCHESTRATION_PROTOCOL_VERSION,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   EnvironmentId,
@@ -2966,4 +2967,194 @@ it.effect("preparing an ACP Registry agent follows the policy's allowed provider
     yield* unmanaged[WS_METHODS.serverPrepareAcpRegistryAgent]({ agentId: "example-agent" });
     assert.deepEqual(calls, ["prepare:example-agent", "prepare:example-agent"]);
   }).pipe(Effect.provide(layerProviderRpcTest)),
+);
+
+it.effect("only opens and controls terminals for agent setup, never for conversations", () =>
+  Effect.gen(function* () {
+    const browser = yield* ServerBrowser.ServerBrowser;
+    const scopes = [AuthTerminalOperateScope, AuthTerminalReadScope];
+    const calls: string[] = [];
+    const record = (operation: string) =>
+      Effect.sync(() => {
+        calls.push(operation);
+      });
+    const metadata = yield* Queue.unbounded<unknown>();
+    const exits = yield* Queue.unbounded<string>();
+    const services = Layer.mergeAll(
+      layerUnusedConfigRpcServices,
+      Layer.mock(ThreadManagement.ThreadManagementService)({
+        getThreadShell: () => Effect.succeed(null),
+      }),
+      Layer.mock(TerminalManager.TerminalManager)({
+        subscribeMetadata: (listener) =>
+          Effect.gen(function* () {
+            const info = {
+              cwd: "/tmp",
+              worktreePath: null,
+              status: "running" as const,
+              pid: 123,
+              exitCode: null,
+              exitSignal: null,
+              label: "Setup",
+              hasRunningSubprocess: false,
+              updatedAt: "2026-01-01T00:00:00Z",
+            };
+            const valid = { ...info, ...setup };
+            const retired = { ...info, ...chat };
+            yield* listener({ type: "snapshot", terminals: [retired, valid], managerId: "test" });
+            yield* listener({ type: "upsert", terminal: retired });
+            yield* listener({ type: "remove", ...chat });
+            yield* listener({ type: "upsert", terminal: valid });
+            yield* listener({ type: "remove", ...setup });
+            return () => {};
+          }),
+        open: (input) =>
+          record("open").pipe(
+            Effect.as({
+              threadId: input.threadId,
+              terminalId: input.terminalId,
+              cwd: input.cwd,
+              worktreePath: null,
+              status: "running" as const,
+              pid: 123,
+              history: "",
+              exitCode: null,
+              exitSignal: null,
+              label: "Setup",
+              updatedAt: "2026-01-01T00:00:00Z",
+            }),
+          ),
+        attachOutputStream: () => Stream.fromEffect(record("attach")).pipe(Stream.drain),
+        observeStream: () =>
+          record("observe").pipe(Effect.andThen(Effect.die("unexpected observation"))),
+        write: () => record("write"),
+        resize: () => record("resize"),
+        clear: () => record("clear"),
+        close: () => record("close"),
+      }),
+      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+      Layer.mock(ScratchThreadPromotion.ScratchThreadPromotion)({}),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+    );
+    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
+      ...WS_RPC_SERVER_OPTIONS,
+      onFromServer: (response) =>
+        response._tag === "Chunk"
+          ? Effect.forEach(response.values, (event) => Queue.offer(metadata, event), {
+              discard: true,
+            })
+          : response._tag === "Exit"
+            ? Queue.offer(exits, response.exit._tag)
+            : Effect.void,
+    }).pipe(
+      Effect.provide(
+        layerWsRpc(
+          {
+            sessionId: AuthSessionId.make("setup-test"),
+            subject: "setup-test",
+            method: "browser-session-cookie",
+            scopes,
+          },
+          browser,
+          () => Effect.void,
+          { secretReferences: true },
+        ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+      ),
+    );
+    let serial = 0;
+    type TerminalRequest = Extract<Parameters<typeof server.write>[1], { _tag: "Request" }>;
+    const request = Effect.fnUntraced(function* (tag: TerminalRequest["tag"], payload: object) {
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId(String(++serial)),
+        tag,
+        payload,
+        headers: Headers.empty,
+      });
+      return yield* Queue.take(exits);
+    });
+    const setup = {
+      threadId: "onboarding-agent-setup",
+      terminalId: "onboarding-3d309ccc-048b-4b9d-81b2-446d217520a6",
+    };
+    const launch = { cwd: "/tmp", providerInstanceId: ProviderInstanceId.make("codex") };
+    const chat = { ...setup, threadId: "ordinary-thread" };
+    for (const [tag, payload] of [
+      [WS_METHODS.terminalOpen, { ...chat, ...launch }],
+      [WS_METHODS.terminalAttach, { ...chat, ...launch }],
+      [WS_METHODS.terminalObserve, chat],
+      [WS_METHODS.terminalWrite, { ...chat, data: "test" }],
+      [WS_METHODS.terminalResize, { ...chat, cols: 80, rows: 24 }],
+      [WS_METHODS.terminalClear, chat],
+      [WS_METHODS.terminalClose, chat],
+      [WS_METHODS.terminalClose, { threadId: chat.threadId, deleteHistory: true }],
+      [WS_METHODS.terminalOpen, { ...setup, ...launch, terminalId: "default" }],
+      [WS_METHODS.terminalAttach, { ...setup, ...launch, worktreePath: "/tmp/worktree" }],
+
+      [WS_METHODS.terminalOpen, { ...setup, ...launch, env: { EXAMPLE: "unused" } }],
+      [WS_METHODS.terminalAttach, { ...setup, ...launch, stopOnSettle: true }],
+      [WS_METHODS.terminalClose, { threadId: setup.threadId }],
+      [WS_METHODS.terminalWrite, { ...setup, terminalId: "onboarding-invalid", data: "test" }],
+    ] as const) {
+      assert.equal(yield* request(tag, payload), "Failure", tag);
+    }
+    for (const terminalId of [
+      setup.terminalId.replace("ccc", "CCC"),
+      setup.terminalId.replace("-4b9d-", "-1b9d-"),
+      setup.terminalId.replace("-81b2-", "-01b2-"),
+      setup.terminalId.slice(0, -1),
+      setup.terminalId + "0",
+    ]) {
+      const payload = { ...setup, ...launch, terminalId };
+      assert.equal(yield* request(WS_METHODS.terminalOpen, payload), "Failure", terminalId);
+    }
+    assert.deepEqual(calls, []);
+    assert.equal(yield* request(WS_METHODS.terminalOpen, { ...setup, ...launch }), "Success");
+    assert.equal(yield* request(WS_METHODS.terminalAttach, { ...setup, ...launch }), "Success");
+    assert.equal(yield* request(WS_METHODS.terminalWrite, { ...setup, data: "test" }), "Success");
+    assert.equal(
+      yield* request(WS_METHODS.terminalResize, { ...setup, cols: 80, rows: 24 }),
+      "Success",
+    );
+    assert.equal(
+      yield* request(WS_METHODS.terminalClose, { ...setup, deleteHistory: true }),
+      "Success",
+    );
+    assert.deepEqual(calls, ["open", "attach", "write", "resize", "close"]);
+    yield* server.write(0, {
+      _tag: "Request",
+      id: RpcMessage.RequestId("metadata"),
+      tag: WS_METHODS.subscribeTerminalMetadata,
+      payload: {},
+      headers: Headers.empty,
+    });
+    const snapshot = (yield* Queue.take(metadata)) as {
+      type: string;
+      terminals: { threadId: string }[];
+    };
+    assert.equal(snapshot.type, "snapshot");
+    assert.deepEqual(
+      snapshot.terminals.map((t) => t.threadId),
+      [setup.threadId],
+    );
+    const upsert = (yield* Queue.take(metadata)) as {
+      type: string;
+      terminal: { threadId: string };
+    };
+    assert.equal(upsert.type, "upsert");
+    assert.equal(upsert.terminal.threadId, setup.threadId);
+    assert.deepEqual(yield* Queue.take(metadata), { type: "remove", ...setup });
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.fresh(layerConfigSources),
+        Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
+        Layer.mock(ServerBrowser.ServerBrowser)({}),
+      ),
+    ),
+  ),
 );

@@ -13,7 +13,6 @@ function ThreadProbe(props: { threadId: string }) {
     scopeThreadRef(EnvironmentId.make("rename"), ThreadId.make(props.threadId)),
     root,
     true,
-    false,
     () => composerRef.current?.focus(),
   );
   return (

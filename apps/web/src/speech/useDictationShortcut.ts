@@ -5,7 +5,6 @@ import { useEffect, useRef, type RefObject } from "react";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useClientSettings } from "../hooks/useSettings";
 import { resolveShortcutCommand, shortcutLabelForCommand } from "../keybindings";
-import { getTerminalFocusOwner } from "../lib/terminalFocus";
 
 const HOLD_THRESHOLD_MS = 300;
 
@@ -31,7 +30,6 @@ type ShortcutInput = {
   keybindings: ResolvedKeybindingsConfig;
   speech: SpeechActions;
   disabled: boolean;
-  terminalOpen: boolean;
   modelPickerOpen: boolean;
   /** Resolve the chord as if the preview had focus; the keys arrive relayed from its guest. */
   previewFocus?: boolean;
@@ -151,12 +149,10 @@ export function useDictationShortcut(input: ShortcutInput) {
         speech.cancel();
         return;
       }
-      const { keybindings, terminalOpen, modelPickerOpen, disabled } = current.current;
+      const { keybindings, modelPickerOpen, disabled } = current.current;
       const previewFocus = current.current.previewFocus ?? false;
       const command = resolveShortcutCommand(event, keybindings, {
         context: {
-          terminalFocus: getTerminalFocusOwner() !== null,
-          terminalOpen,
           modelPickerOpen,
           previewFocus,
           previewOpen: previewFocus,
@@ -209,7 +205,5 @@ export function useDictationShortcut(input: ShortcutInput) {
     };
   }, [mode, subscribeKeys]);
 
-  return shortcutLabelForCommand(input.keybindings, "composer.dictation", {
-    context: { terminalFocus: false, terminalOpen: input.terminalOpen },
-  });
+  return shortcutLabelForCommand(input.keybindings, "composer.dictation");
 }

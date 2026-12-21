@@ -18,7 +18,6 @@ export function composerDraftContentChanged(
     !sameIds(before.images, after.images) ||
     before.images.some((image, index) => image.file !== after.images[index]?.file) ||
     !sameIds(before.files, after.files) ||
-    before.terminalContexts !== after.terminalContexts ||
     before.previewAnnotations !== after.previewAnnotations ||
     before.reviewComments !== after.reviewComments ||
     before.threadContexts !== after.threadContexts ||

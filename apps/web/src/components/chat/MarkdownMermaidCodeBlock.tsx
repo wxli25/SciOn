@@ -37,7 +37,6 @@ export function MarkdownMermaidCodeBlock({
       language="mermaid"
       fenceTitle={fenceTitle}
       theme={theme}
-      isStreaming={isStreaming}
       canWrap={!showDiagram}
       diagram={showDiagram}
       viewToggle={

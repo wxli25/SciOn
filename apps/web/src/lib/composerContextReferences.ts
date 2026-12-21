@@ -56,7 +56,7 @@ export function inlineContextReferenceReplacement(
   };
 }
 
-export function insertInlineContextReference(
+function insertInlineContextReference(
   prompt: string,
   cursorInput: number,
   reference: ComposerContextReference,

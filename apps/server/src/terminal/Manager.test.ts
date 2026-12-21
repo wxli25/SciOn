@@ -8,8 +8,6 @@ import {
   TERMINAL_BRACKETED_PASTE_START,
   TERMINAL_BRACKETED_PASTE_END,
   type TerminalWriteInput,
-  ProjectId,
-  ThreadId,
   TerminalCwdNotFoundError,
   TerminalAttachStreamEvent,
   type TerminalEvent,
@@ -46,15 +44,9 @@ import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as TestClock from "effect/testing/TestClock";
 import { expect, vi } from "vite-plus/test";
 
-import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as ProjectService from "../project/ProjectService.ts";
 import * as TerminalManager from "./Manager.ts";
-import * as GitWorkflowService from "../git/GitWorkflowService.ts";
-import { makePrepareTerminalLaunch } from "../workspace/restoreMissingWorktree.ts";
-import { layerNoTaskFolders } from "../orchestration-v2/ProviderTurnStartService.testkit.ts";
-import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
 import { terminalOutputStream } from "./OutputProtocol.ts";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import packageJson from "../../package.json" with { type: "json" };
@@ -586,89 +578,21 @@ it.layer(
   ),
   { excludeTestServices: true },
 )("TerminalManager", (it) => {
-  it.effect.each([
-    { method: "open", location: "managed" },
-    { method: "attach", location: "managed" },
-    { method: "open", location: "subdirectory" },
-    { method: "open", location: "unmanaged" },
-    { method: "open", location: "no-worktree" },
-  ] as const)(
-    "recovers $method with a $location cwd without a cleanup gap",
-    ({ method, location }) =>
+  // The terminal checks its cwd itself; recreating a worktree is turn start's recovery.
+  it.effect.each(["open", "attach"] as const)(
+    "fails %s with a missing cwd without spawning",
+    (method) =>
       Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const { manager, ptyAdapter, baseDir } = yield* createManager();
-        const worktreesDir = path.join(baseDir, "worktrees");
-        const worktreePath =
-          location === "unmanaged"
-            ? path.join(baseDir, "missing")
-            : path.join(worktreesDir, "project", "feature");
-        const cwd = location === "subdirectory" ? path.join(worktreePath, "src") : worktreePath;
-        const cleanupQueued = yield* Deferred.make<Fiber.Fiber<void>>();
-        let creations = 0;
-        const prepareLaunch = yield* makePrepareTerminalLaunch(() =>
-          Effect.succeed({
-            id: ThreadId.make("thread-1"),
-            projectId: ProjectId.make("project-1"),
-            worktreePath: location === "no-worktree" ? null : worktreePath,
-            branch: "feature",
-          }),
-        ).pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              Layer.mock(ServerConfig.ServerConfig)({
-                worktreesDir,
-              } as ServerConfig.ServerConfig["Service"]),
-              ServerSettings.layerTest(),
-              Layer.mock(ProjectService.ProjectService)({
-                getById: () => Effect.succeedSome({ workspaceRoot: baseDir } as never),
-              }),
-              layerNoTaskFolders,
-              Layer.mock(GitWorkflowService.GitWorkflowService)({
-                pruneWorktrees: () => Effect.void,
-                listLocalBranchNames: () => Effect.succeed(["feature"]),
-                createWorktree: () =>
-                  Effect.gen(function* () {
-                    creations++;
-                    yield* fs.makeDirectory(cwd, { recursive: true }).pipe(Effect.orDie);
-                    const cleanup = yield* withWorkspaceLease(
-                      worktreePath,
-                      Effect.sync(() => {
-                        assert.equal(ptyAdapter.spawnInputs.length, 1);
-                      }),
-                    ).pipe(Effect.forkChild({ startImmediately: true }));
-                    yield* Deferred.succeed(cleanupQueued, cleanup);
-                    return {} as never;
-                  }),
-              }),
-            ),
-          ),
-        );
-        const input = openInput({
-          cwd,
-          worktreePath: location === "subdirectory" ? null : worktreePath,
-        });
-        const launch = prepareLaunch(input).pipe(
-          Effect.flatMap(({ input, recover }) =>
-            (method === "attach"
-              ? manager.attachStream(input, () => Effect.void).pipe(Effect.asVoid)
-              : manager.open(input).pipe(Effect.asVoid)
-            ).pipe(Effect.provideService(TerminalManager.TerminalCwdRecovery, recover)),
-          ),
-        );
-        if (location === "unmanaged" || location === "no-worktree") {
-          const error = yield* launch.pipe(Effect.flip);
-          assert.deepEqual(error, new TerminalCwdNotFoundError({ cwd }));
-          assert.equal(creations, 0);
-          assert.equal(ptyAdapter.spawnInputs.length, 0);
-          return;
-        }
-        yield* launch;
-        yield* Fiber.join(yield* Deferred.await(cleanupQueued));
-        assert.equal(creations, 1);
-        assert.equal(ptyAdapter.spawnInputs.length, 1);
-        assert.isTrue(yield* fs.exists(cwd));
+        const cwd = path.join(baseDir, "missing");
+        const input = openInput({ cwd });
+        const launch =
+          method === "attach"
+            ? manager.attachStream(input, () => Effect.void).pipe(Effect.asVoid)
+            : manager.open(input).pipe(Effect.asVoid);
+        assert.deepEqual(yield* launch.pipe(Effect.flip), new TerminalCwdNotFoundError({ cwd }));
+        assert.equal(ptyAdapter.spawnInputs.length, 0);
       }),
   );
 

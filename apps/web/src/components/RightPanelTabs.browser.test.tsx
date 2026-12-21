@@ -62,11 +62,11 @@ function trackpad() {
 }
 
 const surfaces: RightPanelSurface[] = Array.from({ length: 16 }, (_, index) => ({
-  id: `terminal:${index}`,
-  kind: "terminal",
-  resourceId: `${index}`,
-  terminalIds: [`${index}`],
-  activeTerminalId: `${index}`,
+  id: `file:${index}`,
+  kind: "file",
+  relativePath: `src/file-${index}.ts`,
+  revealLine: null,
+  revealRequestId: 0,
 }));
 
 describe("RightPanelTabs", () => {
@@ -85,8 +85,6 @@ describe("RightPanelTabs", () => {
           mode="embedded"
           keybindings={[]}
           getShortcutContext={() => ({
-            terminalFocus: false,
-            terminalOpen: false,
             previewFocus: false,
             previewOpen: false,
             isWeb: true,
@@ -98,7 +96,6 @@ describe("RightPanelTabs", () => {
           pendingSurfaceIds={new Set()}
           previewSessions={{}}
           desktopByTabId={{}}
-          terminalLabelsById={new Map(surfaces.map((surface) => [surface.id, "Terminal"]))}
           onActivate={noop}
           onCloseSurface={noop}
           onCloseSelectedSurfaces={noop}
@@ -108,11 +105,9 @@ describe("RightPanelTabs", () => {
           onCopyFilePath={noop}
           onAddBrowser={noop}
           onAddBrowserInProfile={noop}
-          onAddTerminal={noop}
           onAddDiff={noop}
           onAddFiles={noop}
           browserAvailable={false}
-          terminalAvailable
           diffAvailable={false}
           filesAvailable={false}
         >
@@ -153,8 +148,6 @@ function panel(activeSurface: RightPanelSurface) {
     mode: "inline",
     keybindings: [],
     getShortcutContext: () => ({
-      terminalFocus: false,
-      terminalOpen: false,
       previewFocus: false,
       previewOpen: true,
       isWeb: true,
@@ -166,7 +159,6 @@ function panel(activeSurface: RightPanelSurface) {
     pendingSurfaceIds: new Set(),
     previewSessions: {},
     desktopByTabId: {},
-    terminalLabelsById: new Map(),
     onActivate: noop,
     onCloseSurface: noop,
     onCloseSelectedSurfaces: noop,
@@ -176,11 +168,9 @@ function panel(activeSurface: RightPanelSurface) {
     onCopyFilePath: noop,
     onAddBrowser: noop,
     onAddBrowserInProfile: noop,
-    onAddTerminal: noop,
     onAddDiff: noop,
     onAddFiles: noop,
     browserAvailable: true,
-    terminalAvailable: true,
     diffAvailable: true,
     filesAvailable: true,
     children: (
@@ -374,7 +364,6 @@ describe("add surface launcher", () => {
         open
         keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
         browserAvailable={false}
-        terminalAvailable={false}
         diffAvailable={false}
         filesAvailable={false}
         onAddSideChat={() => {}}

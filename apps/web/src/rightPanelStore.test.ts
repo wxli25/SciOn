@@ -209,7 +209,7 @@ describe("rightPanelStore", () => {
     ]);
   });
 
-  it("records only closed tabs when a panel is hidden or a terminal tab closes", () => {
+  it("records only closed tabs when a panel is hidden", () => {
     const store = useRightPanelStore.getState();
     store.open(refA, "diff");
     store.openFile(refA, "src/app.ts");
@@ -220,8 +220,7 @@ describe("rightPanelStore", () => {
     ]);
     store.toggleVisibility(refA);
     store.toggle(refA, "diff");
-    store.openTerminal(refA, "term-1");
-    store.closeSurface(refA, "terminal:term-1");
+    store.closeSurface(refA, "file:src/app.ts");
     expect(useClosedViewStore.getState().entries).toMatchObject([
       { kind: "panel-tab", threadRef: refA, surface: { id: "file:src/app.ts" } },
     ]);
@@ -234,24 +233,12 @@ describe("rightPanelStore", () => {
     { choice: "papers", choose: () => useRightPanelStore.getState().open(refA, "papers") },
     { choice: "browser", choose: () => useRightPanelStore.getState().openBrowser(refA, "tab-a") },
     {
-      choice: "terminal",
-      choose: () => useRightPanelStore.getState().openTerminal(refA, "term-1"),
-    },
-    {
       choice: "same tab",
       choose: () => useRightPanelStore.getState().activateSurface(refA, "diff"),
     },
     { choice: "hide", choose: () => useRightPanelStore.getState().close(refA) },
     { choice: "toggle", choose: () => useRightPanelStore.getState().toggle(refA, "diff") },
     { choice: "close all", choose: () => useRightPanelStore.getState().closeAllSurfaces(refA) },
-    {
-      choice: "terminal close",
-      choose: () => {
-        const store = useRightPanelStore.getState();
-        store.openTerminal(refA, "term-1");
-        store.closeTerminal(refA, "terminal:term-1", "term-1");
-      },
-    },
   ])("keeps a later $choice choice when automatic requests arrive", ({ choose }) => {
     const store = useRightPanelStore.getState();
     store.open(refA, "diff");
@@ -485,6 +472,36 @@ describe("rightPanelStore", () => {
     });
   });
 
+  it("drops saved terminal tabs during migration while keeping the other tabs", () => {
+    const terminal = {
+      id: "file:src/app.ts",
+      kind: "terminal",
+      resourceId: "term-1",
+      terminalIds: ["term-1"],
+      activeTerminalId: "term-1",
+    };
+    expect(
+      migratePersistedRightPanelState({
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "file:src/app.ts",
+            surfaces: [{ id: "browser:tab-a", kind: "preview", resourceId: "tab-a" }, terminal],
+          },
+        },
+      }),
+    ).toEqual({
+      byThreadKey: {
+        "env-1:thread-A": {
+          isOpen: true,
+          activeSurfaceId: "browser:tab-a",
+          surfaces: [{ id: "browser:tab-a", kind: "preview", resourceId: "tab-a" }],
+        },
+      },
+      threadPanelVisibilityByThreadKey: {},
+    });
+  });
+
   it("drops the legacy singleton terminal surface during migration", () => {
     expect(
       migratePersistedRightPanelState({
@@ -504,37 +521,6 @@ describe("rightPanelStore", () => {
           isOpen: false,
           activeSurfaceId: null,
           surfaces: [{ id: "browser:tab-a", kind: "preview", resourceId: "tab-a" }],
-        },
-      },
-      threadPanelVisibilityByThreadKey: {},
-    });
-  });
-
-  it("upgrades saved single-session terminal surfaces to split-capable surfaces", () => {
-    expect(
-      migratePersistedRightPanelState({
-        byThreadKey: {
-          "env-1:thread-A": {
-            isOpen: true,
-            activeSurfaceId: "terminal:term-1",
-            surfaces: [{ id: "terminal:term-1", kind: "terminal", resourceId: "term-1" }],
-          },
-        },
-      }),
-    ).toEqual({
-      byThreadKey: {
-        "env-1:thread-A": {
-          isOpen: true,
-          activeSurfaceId: "terminal:term-1",
-          surfaces: [
-            {
-              id: "terminal:term-1",
-              kind: "terminal",
-              resourceId: "term-1",
-              terminalIds: ["term-1"],
-              activeTerminalId: "term-1",
-            },
-          ],
         },
       },
       threadPanelVisibilityByThreadKey: {},
@@ -989,57 +975,10 @@ describe("rightPanelStore", () => {
     });
   });
 
-  it("tracks split panes and the active pane within a terminal surface", () => {
-    useRightPanelStore.getState().openTerminal(refA, "term-1");
-    useRightPanelStore.getState().splitTerminal(refA, "terminal:term-1", "term-2");
-
-    expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
-      id: "terminal:term-1",
-      kind: "terminal",
-      resourceId: "term-1",
-      terminalIds: ["term-1", "term-2"],
-      activeTerminalId: "term-2",
-    });
-
-    useRightPanelStore.getState().activateTerminal(refA, "terminal:term-1", "term-1");
-    useRightPanelStore.getState().closeTerminal(refA, "terminal:term-1", "term-1");
-    expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
-      id: "terminal:term-1",
-      kind: "terminal",
-      resourceId: "term-1",
-      terminalIds: ["term-2"],
-      activeTerminalId: "term-2",
-    });
-  });
-
-  it("closing the active split pane activates its neighbouring pane, as the drawer does", () => {
-    const store = useRightPanelStore.getState();
-    store.openTerminal(refA, "term-1");
-    store.splitTerminal(refA, "terminal:term-1", "term-2");
-    store.splitTerminal(refA, "terminal:term-1", "term-3");
-    store.activateTerminal(refA, "terminal:term-1", "term-1");
-
-    store.closeTerminal(refA, "terminal:term-1", "term-1");
-
-    const surface = selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA);
-    expect(surface?.kind === "terminal" ? surface.activeTerminalId : null).toBe("term-2");
-  });
-
-  it("closing the final terminal pane removes its surface and closes the panel", () => {
-    useRightPanelStore.getState().openTerminal(refA, "term-1");
-    useRightPanelStore.getState().closeTerminal(refA, "terminal:term-1", "term-1");
-
-    expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
-      isOpen: false,
-      activeSurfaceId: null,
-      surfaces: [],
-    });
-  });
-
   it("closing the active surface activates a neighboring surface", () => {
     useRightPanelStore.getState().openBrowser(refA, "tab-a");
-    useRightPanelStore.getState().openTerminal(refA, "term-1");
-    useRightPanelStore.getState().closeSurface(refA, "terminal:term-1");
+    useRightPanelStore.getState().openFile(refA, "src/index.ts");
+    useRightPanelStore.getState().closeSurface(refA, "file:src/index.ts");
 
     expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
       "browser:tab-a",
@@ -1049,7 +988,6 @@ describe("rightPanelStore", () => {
   it("closing surfaces to the right activates the selected surface when active was removed", () => {
     useRightPanelStore.getState().openBrowser(refA, "tab-a");
     useRightPanelStore.getState().openFile(refA, "src/index.ts");
-    useRightPanelStore.getState().openTerminal(refA, "term-1");
 
     useRightPanelStore.getState().closeSurfacesToRight(refA, "browser:tab-a");
 
@@ -1106,7 +1044,7 @@ describe("rightPanelStore", () => {
 
   it("moves a surface to a new index and keeps it there through browser reconciliation", () => {
     const store = useRightPanelStore.getState();
-    store.openTerminal(refA, "term-1");
+    store.openFile(refA, "src/app.ts");
     store.openBrowser(refA, "tab-a");
     store.open(refA, "diff");
     const revision = store.getUserActionRevision(refA);
@@ -1116,17 +1054,17 @@ describe("rightPanelStore", () => {
       );
 
     store.moveSurface(refA, "browser:tab-a", 0);
-    expect(surfaceIds()).toEqual(["browser:tab-a", "terminal:term-1", "diff"]);
+    expect(surfaceIds()).toEqual(["browser:tab-a", "file:src/app.ts", "diff"]);
     store.moveSurface(refA, "browser:tab-a", 2);
-    expect(surfaceIds()).toEqual(["terminal:term-1", "diff", "browser:tab-a"]);
+    expect(surfaceIds()).toEqual(["file:src/app.ts", "diff", "browser:tab-a"]);
     store.moveSurface(refA, "browser:tab-a", 0);
 
     store.reconcileBrowserSurfaces(refA, ["tab-a", "tab-b"]);
-    expect(surfaceIds()).toEqual(["browser:tab-a", "terminal:term-1", "diff", "browser:tab-b"]);
-    store.moveSurfaces(refA, ["terminal:term-1", "diff"], "browser:tab-b");
-    expect(surfaceIds()).toEqual(["browser:tab-a", "browser:tab-b", "terminal:term-1", "diff"]);
-    store.moveSurfaces(refA, ["terminal:term-1", "diff"], "browser:tab-a");
-    expect(surfaceIds()).toEqual(["terminal:term-1", "diff", "browser:tab-a", "browser:tab-b"]);
+    expect(surfaceIds()).toEqual(["browser:tab-a", "file:src/app.ts", "diff", "browser:tab-b"]);
+    store.moveSurfaces(refA, ["file:src/app.ts", "diff"], "browser:tab-b");
+    expect(surfaceIds()).toEqual(["browser:tab-a", "browser:tab-b", "file:src/app.ts", "diff"]);
+    store.moveSurfaces(refA, ["file:src/app.ts", "diff"], "browser:tab-a");
+    expect(surfaceIds()).toEqual(["file:src/app.ts", "diff", "browser:tab-a", "browser:tab-b"]);
     expect(store.getUserActionRevision(refA)).toBe(revision);
   });
 });

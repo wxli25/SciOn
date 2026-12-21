@@ -10,7 +10,6 @@ export const SIDEBAR_ROW_ITEMS = [
   { id: "projectName", label: msg("Subject name") },
   { id: "environment", label: msg("Environment") },
   { id: "branch", label: msg("Branch and worktree") },
-  { id: "terminals", label: msg("Running terminals") },
   { id: "pullRequest", label: msg("Pull request") },
   // Stored as "agents" from before it was named; it is the provider running the thread.
   {
@@ -78,7 +77,7 @@ type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "projectName", "spacer", "time"],
   middle: ["title"],
-  bottom: ["environment:wide", "spacer", "terminals", "subagents", "pullRequest", "agents"],
+  bottom: ["environment:wide", "spacer", "subagents", "pullRequest", "agents"],
   hidden: ["branch:wide"],
 };
 
@@ -99,7 +98,7 @@ export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
   bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents"],
+  hidden: ["projectName", "branch:wide", "subagents"],
   keep: ["middle", "bottom"],
 };
 

@@ -302,7 +302,6 @@ it.each(["thread.settle", "thread.pin"] as const)(
     const press = (repeat: boolean) =>
       shortcuts![command]({
         event: new KeyboardEvent("keydown", { key: "s", shiftKey: true, repeat }),
-        terminalFocusOwner: null,
       });
     expect(press(false)).toBeUndefined();
     await screen.rerender(
@@ -352,9 +351,7 @@ it("leaves settle, pin, and regenerate-title shortcuts alone while a menu is ope
   await expect.element(page.getByRole("menu")).toBeVisible();
 
   for (const command of ["thread.settle", "thread.pin", "thread.regenerateTitle"] as const) {
-    expect(
-      shortcuts![command]({ event: new KeyboardEvent("keydown"), terminalFocusOwner: null }),
-    ).toBe(false);
+    expect(shortcuts![command]({ event: new KeyboardEvent("keydown") })).toBe(false);
   }
   expect(settleThread).not.toHaveBeenCalled();
   expect(pinThread).not.toHaveBeenCalled();

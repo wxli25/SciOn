@@ -6,7 +6,6 @@ import {
   COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
-  COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
 } from "@t3tools/contracts";
 import type {
   ChatFileAttachment,
@@ -24,7 +23,6 @@ import type {
   PreviewAnnotationPayload,
   ResponseContextRecord,
   ReviewCommentContextRecord,
-  TerminalContextRecord,
   ThreadContextRecord,
   ThreadId,
 } from "@t3tools/contracts";
@@ -44,11 +42,6 @@ import {
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import type { AttachmentUploadState } from "./attachmentUploadState";
 import { clampPageTitle, clampPageUrl, normalizeElementContextSelection } from "./elementContext";
-import {
-  formatTerminalContextLabel,
-  normalizeTerminalContextText,
-  type TerminalContextDraft,
-} from "./terminalContext";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type { MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind } from "~/components/pullRequest/changeRequestTerm";
@@ -278,14 +271,6 @@ export function previewAnnotationContextLabel(
   return annotation.pageTitle?.trim() || (resolve ? resolve(fallback) : decodeMsg(fallback));
 }
 
-export function terminalContextReference(context: TerminalContextDraft): ComposerContextReference {
-  return {
-    kind: "terminal",
-    contextId: toKindScopedComposerContextId("terminal", context.id),
-    label: formatTerminalContextLabel(context),
-  };
-}
-
 export function reviewCommentContextId(commentId: string): ComposerContextId {
   return toKindScopedComposerContextId("review-comment", commentId);
 }
@@ -380,23 +365,6 @@ export function environmentContextRecord(
     contextId: toKindScopedComposerContextId("environment", environmentId),
     label: sanitizeComposerContextLabel(label, "environment"),
     environmentId,
-  };
-}
-
-export function terminalContextRecord(context: TerminalContextDraft): TerminalContextRecord {
-  return {
-    version: 1,
-    contextId: toKindScopedComposerContextId("terminal", context.id),
-    kind: "terminal",
-    label: sanitizeComposerContextLabel(formatTerminalContextLabel(context), "terminal"),
-    terminalId: context.terminalId,
-    terminalLabel: context.terminalLabel,
-    lineStart: context.lineStart,
-    lineEnd: context.lineEnd,
-    text: clampContextText(
-      normalizeTerminalContextText(context.text),
-      COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
-    ),
   };
 }
 
@@ -557,7 +525,6 @@ export function attachmentContextRecord(
 }
 
 export function buildMessageContext(input: {
-  terminalContexts: ReadonlyArray<TerminalContextDraft>;
   reviewComments: ReadonlyArray<ReviewCommentContext>;
   previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
@@ -571,7 +538,6 @@ export function buildMessageContext(input: {
     ),
   );
   const records: ComposerContextRecord[] = [
-    ...input.terminalContexts.map(terminalContextRecord),
     ...input.reviewComments.map(reviewCommentContextRecord),
     ...(input.threadContexts ?? []),
     ...(input.environmentContexts ?? []),
@@ -645,22 +611,6 @@ export function resolveUserMessageContext(message: {
     text: resolved.text,
     records: resolved.records,
     recordsById: new Map(resolved.records.map((record) => [record.contextId, record])),
-  };
-}
-
-export function terminalContextDraftFromRecord(
-  record: TerminalContextRecord,
-  threadId: ThreadId,
-): TerminalContextDraft {
-  return {
-    id: producerIdFromComposerContextId("terminal", record.contextId),
-    threadId,
-    createdAt: new Date().toISOString(),
-    terminalId: record.terminalId,
-    terminalLabel: record.terminalLabel,
-    lineStart: record.lineStart,
-    lineEnd: record.lineEnd,
-    text: record.text,
   };
 }
 

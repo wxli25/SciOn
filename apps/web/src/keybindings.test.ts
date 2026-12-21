@@ -16,8 +16,6 @@ import {
   formatShortcutLabel,
   isRichTextBoldShortcut,
   isSidebarToggleShortcut,
-  isTerminalNewShortcut,
-  isTerminalSplitShortcut,
   resolveShortcutCommand,
   shouldShowThreadJumpHintsForModifiers,
   shortcutLabelForCommand,
@@ -264,42 +262,6 @@ describe("thread undo shortcut", () => {
   });
 });
 
-describe("split/new/close terminal shortcuts", () => {
-  it("supports when expressions", () => {
-    const keybindings = compile([
-      {
-        shortcut: modShortcut("\\"),
-        command: "terminal.split",
-        whenAst: whenAnd(whenIdentifier("terminalOpen"), whenNot(whenIdentifier("terminalFocus"))),
-      },
-      {
-        shortcut: modShortcut("n", { shiftKey: true }),
-        command: "terminal.new",
-        whenAst: whenAnd(whenIdentifier("terminalOpen"), whenNot(whenIdentifier("terminalFocus"))),
-      },
-      { shortcut: modShortcut("j"), command: "terminal.toggle" },
-    ]);
-    assert.isTrue(
-      isTerminalSplitShortcut(event({ key: "\\", ctrlKey: true }), keybindings, {
-        platform: "Win32",
-        context: { terminalOpen: true, terminalFocus: false },
-      }),
-    );
-    assert.isFalse(
-      isTerminalSplitShortcut(event({ key: "\\", ctrlKey: true }), keybindings, {
-        platform: "Win32",
-        context: { terminalOpen: false, terminalFocus: false },
-      }),
-    );
-    assert.isTrue(
-      isTerminalNewShortcut(event({ key: "n", ctrlKey: true, shiftKey: true }), keybindings, {
-        platform: "Win32",
-        context: { terminalOpen: true, terminalFocus: false },
-      }),
-    );
-  });
-});
-
 describe("shortcutLabelForCommand", () => {
   it("returns null for commands shadowed by a later conflicting shortcut", () => {
     const bindings = compile([
@@ -345,21 +307,6 @@ describe("shortcutLabelForCommand", () => {
 });
 
 describe("thread navigation helpers", () => {
-  it("never shows jump hints while the terminal is focused, even with an unrestricted binding", () => {
-    assert.isFalse(
-      shouldShowThreadJumpHintsForModifiers(event({ metaKey: true }), DEFAULT_BINDINGS, {
-        platform: "MacIntel",
-        context: { terminalFocus: true },
-      }),
-    );
-    assert.isTrue(
-      shouldShowThreadJumpHintsForModifiers(event({ metaKey: true }), DEFAULT_BINDINGS, {
-        platform: "MacIntel",
-        context: { terminalFocus: false },
-      }),
-    );
-  });
-
   it("keeps default thread jumps off the web so the browser can switch tabs", () => {
     const input = event({ key: "1", metaKey: true });
     assert.isNull(
@@ -486,24 +433,12 @@ describe("cross-command precedence", () => {
       },
     ]);
 
-    assert.isTrue(
-      isTerminalNewShortcut(event({ key: "n", metaKey: true }), keybindings, {
-        platform: "MacIntel",
-        context: { terminalFocus: true },
-      }),
-    );
     assert.strictEqual(
       resolveShortcutCommand(event({ key: "n", metaKey: true }), keybindings, {
         platform: "MacIntel",
         context: { terminalFocus: true },
       }),
       "terminal.new",
-    );
-    assert.isFalse(
-      isTerminalNewShortcut(event({ key: "n", metaKey: true }), keybindings, {
-        platform: "MacIntel",
-        context: { terminalFocus: false },
-      }),
     );
     assert.strictEqual(
       resolveShortcutCommand(event({ key: "n", metaKey: true }), keybindings, {
@@ -524,12 +459,6 @@ describe("cross-command precedence", () => {
       { shortcut: modShortcut("n"), command: "chat.new" },
     ]);
 
-    assert.isFalse(
-      isTerminalNewShortcut(event({ key: "n", ctrlKey: true }), keybindings, {
-        platform: "Linux",
-        context: { terminalFocus: true },
-      }),
-    );
     assert.strictEqual(
       resolveShortcutCommand(event({ key: "n", ctrlKey: true }), keybindings, {
         platform: "Linux",
@@ -588,7 +517,14 @@ describe("resolveShortcutCommand", () => {
     );
   });
 
-  it("uses terminal cycling shortcuts without changing bracket history shortcuts", () => {
+  it("ships no conversation terminal commands by default", () => {
+    assert.deepEqual(
+      DEFAULT_RESOLVED_KEYBINDINGS.filter((rule) => rule.command.startsWith("terminal.")),
+      [],
+    );
+  });
+
+  it("keeps history and thread navigation without terminal cycling shortcuts", () => {
     const back = event({ key: "[", code: "BracketLeft", metaKey: true });
     const forward = event({ key: "]", code: "BracketRight", ctrlKey: true });
     assert.strictEqual(
@@ -618,7 +554,7 @@ describe("resolveShortcutCommand", () => {
             platform,
             context: { terminalFocus: true },
           }),
-          `terminal.${direction}`,
+          mac ? `thread.${direction}` : null,
         );
         if (mac) {
           assert.strictEqual(
@@ -875,22 +811,6 @@ describe("isRichTextBoldShortcut", () => {
 });
 
 describe("isSidebarToggleShortcut", () => {
-  it("leaves Ctrl+B to a focused terminal, where it is the tmux prefix", () => {
-    const ctrlB = event({ key: "b", ctrlKey: true });
-    assert.isFalse(
-      isSidebarToggleShortcut(ctrlB, DEFAULT_BINDINGS, {
-        platform: "Linux",
-        context: { terminalFocus: true },
-      }),
-    );
-    assert.isTrue(
-      isSidebarToggleShortcut(ctrlB, DEFAULT_BINDINGS, {
-        platform: "Linux",
-        context: { terminalFocus: false },
-      }),
-    );
-  });
-
   it("keeps Cmd+B toggling the sidebar from a focused terminal on macOS", () => {
     assert.isTrue(
       isSidebarToggleShortcut(event({ key: "b", metaKey: true }), DEFAULT_BINDINGS, {
@@ -902,7 +822,7 @@ describe("isSidebarToggleShortcut", () => {
 });
 
 describe("composer and pull request shortcuts", () => {
-  it("uses the dictation chord outside the terminal and preserves terminal split", () => {
+  it("uses the dictation chord outside the setup terminal without splitting it", () => {
     const chord = event({ key: "d", ctrlKey: true, shiftKey: true });
     assert.strictEqual(
       resolveShortcutCommand(chord, DEFAULT_RESOLVED_KEYBINDINGS, {
@@ -916,7 +836,7 @@ describe("composer and pull request shortcuts", () => {
         platform: "Linux",
         context: { terminalFocus: true },
       }),
-      "terminal.splitVertical",
+      null,
     );
   });
   it("fills missing number shortcuts without replacing the saved URL binding", () => {

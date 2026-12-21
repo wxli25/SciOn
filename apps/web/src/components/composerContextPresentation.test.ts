@@ -1,4 +1,4 @@
-import { ChatAttachmentId, ComposerContextId, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { ChatAttachmentId, ComposerContextId, EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { composerFileNeedsReattach } from "~/composerDraftStore";
@@ -15,16 +15,6 @@ import {
 describe("composerContextRecordsFromDraft", () => {
   it("resolves each wire reference to its own backing draft even when producer ids collide", () => {
     const id = "same.id:1";
-    const terminal = {
-      id,
-      threadId: ThreadId.make("t1"),
-      terminalId: "default",
-      terminalLabel: "Terminal",
-      lineStart: 1,
-      lineEnd: 1,
-      text: "output",
-      createdAt: "2026-01-01T00:00:00.000Z",
-    };
     const image = {
       type: "image" as const,
       id,
@@ -43,12 +33,10 @@ describe("composerContextRecordsFromDraft", () => {
       file: null,
     };
     const draftRecords = composerContextRecordsFromDraft({
-      terminalContexts: [terminal],
       images: [image],
       files: [file],
     });
     const message = buildMessageContext({
-      terminalContexts: [terminal],
       reviewComments: [],
       previewAnnotations: [],
       attachments: [
@@ -56,7 +44,7 @@ describe("composerContextRecordsFromDraft", () => {
         { attachment: file, attachmentId: "uploaded-file" },
       ],
     })!;
-    expect(draftRecords.size).toBe(3);
+    expect(draftRecords.size).toBe(2);
     for (const record of message.records) {
       expect(draftRecords.get(record.contextId)?.kind).toBe(record.kind);
     }
@@ -83,7 +71,6 @@ describe("composerContextRecordsFromDraft", () => {
       source,
     };
     const draftRecords = composerContextRecordsFromDraft({
-      terminalContexts: [],
       environmentId,
       existingAttachments: [
         {

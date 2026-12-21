@@ -9,7 +9,6 @@ import {
   CircleIcon,
   LaptopIcon,
   MinusIcon,
-  TerminalIcon,
   XIcon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -28,7 +27,6 @@ interface WorktreeSetupCardProps {
   snapshot: WorktreeSetupSnapshot;
   onCancel: (() => void) | null;
   onWorkLocally: (() => void) | null;
-  onOpenTerminal: (() => void) | null;
 }
 
 function elapsedMs(startedAt: string | null, endMs: number): number | null {
@@ -328,7 +326,6 @@ export function WorktreeSetupCard({
   snapshot,
   onCancel,
   onWorkLocally,
-  onOpenTerminal,
   embedded = false,
 }: WorktreeSetupCardProps & {
   embedded?: boolean;
@@ -337,7 +334,6 @@ export function WorktreeSetupCard({
   const running = snapshot.phase === "running";
   const [detailsOpen, setDetailsOpen] = useState(false);
   const setupStage = snapshot.stages.find((stage) => stage.id === "setup-script");
-  const showTerminal = onOpenTerminal && setupStage && setupStage.status !== "pending";
   const collapsed = embedded && !running;
   const showHeader = !embedded && !running && snapshot.phase !== "done";
   const showTail =
@@ -383,12 +379,6 @@ export function WorktreeSetupCard({
           {detailsOpen ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden />}
           <T>Details</T>
         </Button>
-        {showTerminal ? (
-          <Button type="button" size="xs" variant="ghost-muted" onClick={onOpenTerminal}>
-            <TerminalIcon aria-hidden />
-            <T>Open terminal</T>
-          </Button>
-        ) : null}
         {onWorkLocally ? (
           <Button type="button" size="xs" variant="ghost-muted" onClick={onWorkLocally}>
             <LaptopIcon aria-hidden />

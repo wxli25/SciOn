@@ -55,7 +55,6 @@ export function useTextFieldSpeech(input: {
     keybindings,
     speech,
     disabled: input.disabled ?? false,
-    terminalOpen: false,
     modelPickerOpen: false,
     targetRef: input.textareaRef,
   });

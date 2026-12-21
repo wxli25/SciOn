@@ -23,7 +23,6 @@ import {
   type DraftId,
   composerFileMatchesReattachMarker,
   composerFileNeedsReattach,
-  terminalContextDedupKey,
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { type PendingUserInput } from "../../session-logic";
@@ -37,9 +36,6 @@ import {
   reviewCommentContextId,
   reviewCommentContextRecord,
   reviewCommentFromRecord,
-  terminalContextDraftFromRecord,
-  terminalContextRecord,
-  terminalContextReference,
 } from "~/lib/composerContextRecords";
 import { assetEnvironment } from "~/state/assets";
 import { copiedComposerAttachmentFile } from "~/lib/copiedComposerAttachments";
@@ -87,7 +83,7 @@ async function downloadAttachmentBlob(url: string): Promise<Blob | null> {
 }
 
 /**
- * Imports copied composer context (terminal output, review comments, annotations, threads,
+ * Imports copied composer context (review comments, annotations, threads,
  * images and files) into the open draft, and counts the attachment slots already spoken for.
  */
 export function useComposerContextImport(input: {
@@ -110,7 +106,6 @@ export function useComposerContextImport(input: {
 }) {
   const {
     environmentId,
-    activeThread,
     activeThreadId,
     composerDraftTarget,
     attachmentDraftTarget,
@@ -126,9 +121,6 @@ export function useComposerContextImport(input: {
   } = input;
   const getComposerDraft = useComposerDraftStore((store) => store.getComposerDraft);
   const addComposerDraftImages = useComposerDraftStore((store) => store.addImages);
-  const addComposerDraftTerminalContexts = useComposerDraftStore(
-    (store) => store.addTerminalContexts,
-  );
   const addComposerDraftReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const addComposerDraftPreviewAnnotation = useComposerDraftStore(
     (store) => store.addPreviewAnnotation,
@@ -366,23 +358,19 @@ export function useComposerContextImport(input: {
       )
         continue;
       const existingRecord =
-        existing?.kind === "terminal"
-          ? terminalContextRecord(existing.record)
-          : existing?.kind === "review-comment"
-            ? reviewCommentContextRecord(existing.record)
-            : existing?.kind === "preview-annotation"
-              ? previewAnnotationContextRecord(existing.record, {
-                  screenshotContextId: composerImages.some(
-                    (image) => image.id === existing.record.id,
-                  )
-                    ? existing.record.id
-                    : undefined,
-                })
-              : existing?.kind === "thread" || existing?.kind === "environment"
-                ? existing.record
-                : existing
-                  ? (uploadedContextRecordFromDraft(existing) ?? undefined)
-                  : undefined;
+        existing?.kind === "review-comment"
+          ? reviewCommentContextRecord(existing.record)
+          : existing?.kind === "preview-annotation"
+            ? previewAnnotationContextRecord(existing.record, {
+                screenshotContextId: composerImages.some((image) => image.id === existing.record.id)
+                  ? existing.record.id
+                  : undefined,
+              })
+            : existing?.kind === "thread" || existing?.kind === "environment"
+              ? existing.record
+              : existing
+                ? (uploadedContextRecordFromDraft(existing) ?? undefined)
+                : undefined;
       if (
         existingRecord &&
         isSameComposerContextPayload(existingRecord, record) &&
@@ -395,22 +383,9 @@ export function useComposerContextImport(input: {
       }
       const conflicts = existing !== undefined;
       switch (record.kind) {
-        case "terminal": {
-          const threadId = activeThread?.id ?? activeThreadId;
-          if (!threadId) break;
-          const imported = terminalContextDraftFromRecord(record, threadId);
-          const draft = conflicts ? { ...imported, id: randomUUID() } : imported;
-          addComposerDraftTerminalContexts(composerDraftTarget, [draft], {
-            appendReference: false,
-          });
-          // The store drops an excerpt the draft already holds; point the chip at the held one.
-          const dedupKey = terminalContextDedupKey(draft);
-          const kept = getComposerDraft(composerDraftTarget)?.terminalContexts.find(
-            (entry) => terminalContextDedupKey(entry) === dedupKey,
-          );
-          rewritten.set(record.contextId, terminalContextReference(kept ?? draft).contextId);
+        case "terminal":
+          // Conversations no longer hold terminal excerpts, so an older copied one is left out.
           break;
-        }
         case "review-comment": {
           const imported = reviewCommentFromRecord(record);
           const comment = conflicts ? { ...imported, id: randomUUID() } : imported;

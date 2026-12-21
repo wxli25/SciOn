@@ -6,12 +6,18 @@ import {
   ThreadId,
   TurnItemId,
   type PreviewAnnotationPayload,
+  type TerminalContextRecord,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
+import {
+  formatComposerContextReference,
+  toKindScopedComposerContextId,
+} from "@t3tools/shared/composerContextReferences";
 
 import {
   formatInlineContextReference,
+  producerIdFromComposerContextId,
   removeInlineContextReference,
 } from "./composerContextReferences";
 import { describe, expect, it } from "vite-plus/test";
@@ -28,9 +34,6 @@ import {
   reviewCommentContextLabel,
   selectedMessageContextFragment,
   reviewCommentContextRecord,
-  terminalContextRecord,
-  terminalContextReference,
-  terminalContextDraftFromRecord,
   uploadedAttachmentContextRecord,
 } from "./composerContextRecords";
 
@@ -117,7 +120,6 @@ describe("composerContextRecords", () => {
   });
   it("does not bind an annotation screenshot to a same-ID file", () => {
     const context = buildMessageContext({
-      terminalContexts: [],
       reviewComments: [],
       previewAnnotations: [annotation],
       attachments: [
@@ -137,42 +139,9 @@ describe("composerContextRecords", () => {
     expect(context.records.map((record) => record.kind)).toEqual(["preview-annotation", "file"]);
     expect(context.records[0]).not.toHaveProperty("screenshotContextId");
   });
-  it.each(["x", "terminal_x"])(
-    "preserves canonical terminal IDs across repeated imports: %s",
-    (id) => {
-      const threadId = ThreadId.make("t1");
-      const record = terminalContextRecord({
-        id,
-        threadId,
-        terminalId: "default",
-        terminalLabel: "Terminal",
-        lineStart: 1,
-        lineEnd: 1,
-        text: "output",
-        createdAt: "2026-01-01T00:00:00.000Z",
-      });
-      const restored = terminalContextRecord(terminalContextDraftFromRecord(record, threadId));
-      expect(restored).toEqual(record);
-      expect(terminalContextRecord(terminalContextDraftFromRecord(restored, threadId))).toEqual(
-        record,
-      );
-    },
-  );
   it("scopes colliding producer ids and links the annotation to its screenshot record", () => {
     const id = "same.id:1";
     const context = buildMessageContext({
-      terminalContexts: [
-        {
-          id,
-          threadId: ThreadId.make("t1"),
-          terminalId: "default",
-          terminalLabel: "Terminal",
-          lineStart: 1,
-          lineEnd: 1,
-          text: "output",
-          createdAt: "2026-01-01T00:00:00.000Z",
-        },
-      ],
       reviewComments: [
         {
           id,
@@ -213,7 +182,7 @@ describe("composerContextRecords", () => {
         },
       ],
     })!;
-    expect(decodeMessageContext(context).records).toHaveLength(5);
+    expect(decodeMessageContext(context).records).toHaveLength(4);
     const preview = context.records.find((record) => record.kind === "preview-annotation");
     const image = context.records.find((record) => record.kind === "image");
     expect(preview).toMatchObject({ screenshotContextId: image!.contextId });
@@ -309,26 +278,20 @@ describe("composerContextRecords", () => {
     expect(record.elements?.[0]?.pageTitle).toBe(`${pageTitle.slice(0, 2_047)}…`);
   });
 
-  it("removes an expired terminal chip by its kind-scoped id, not the producer id", () => {
-    const context = {
-      id: "term-1",
-      threadId: ThreadId.make("t"),
-      createdAt: "2026-01-01T00:00:00.000Z",
-      terminalId: "default",
-      terminalLabel: "Terminal 1",
-      lineStart: 3,
-      lineEnd: 4,
-      text: "boom",
+  it("removes a context chip by its kind-scoped id, not the producer id", () => {
+    const reference = {
+      kind: "terminal",
+      contextId: "terminal_term-1" as ComposerContextId,
+      label: "Terminal 1 lines 3-4",
     };
-    const reference = terminalContextReference(context);
-    expect(reference.contextId).toBe("terminal_term-1");
+    expect(formatComposerContextReference(reference)).toContain("t3-context://v1/terminal/");
 
     const prompt = `prose ${formatInlineContextReference(reference)} tail`;
-    expect(removeInlineContextReference(prompt, context.id).prompt).toBe(prompt);
+    expect(removeInlineContextReference(prompt, "term-1").prompt).toBe(prompt);
     expect(removeInlineContextReference(prompt, reference.contextId).prompt).toBe("prose tail");
   });
 
-  it("clamps oversized review and terminal selections so the records still encode", () => {
+  it("clamps oversized review selections so the records still encode", () => {
     const build = (diffLength: number) =>
       reviewCommentContextRecord({
         id: "rc-big",
@@ -349,21 +312,6 @@ describe("composerContextRecords", () => {
     expect(overLimit.diff.endsWith("… truncated …")).toBe(true);
     expect(() => decodeMessageContext({ version: 1, records: [atLimit] })).not.toThrow();
     expect(() => decodeMessageContext({ version: 1, records: [overLimit] })).not.toThrow();
-
-    const terminal = terminalContextRecord({
-      id: "term-big",
-      threadId: ThreadId.make("t"),
-      createdAt: "2026-01-01T00:00:00.000Z",
-      terminalId: "default",
-      terminalLabel: "Terminal 1",
-      lineStart: 1,
-      lineEnd: 2_000,
-      text: `${"t".repeat(63_985)}${"😀".repeat(8)}`,
-    });
-    expect(terminal.text).toBe(`${"t".repeat(63_985)}\n… truncated …`);
-    expect(decodeMessageContext({ version: 1, records: [terminal] }).records).toMatchObject([
-      { kind: "terminal", text: terminal.text },
-    ]);
   });
 
   it("finds the destination collision for different legacy terminal messages", () => {
@@ -378,9 +326,10 @@ describe("composerContextRecords", () => {
     if (first.kind !== "terminal" || second.kind !== "terminal") {
       throw new Error("Expected legacy terminal records");
     }
-    const destinationId = terminalContextReference(
-      terminalContextDraftFromRecord(first, ThreadId.make("t")),
-    ).contextId;
+    const destinationId = toKindScopedComposerContextId(
+      "terminal",
+      producerIdFromComposerContextId("terminal", first.contextId),
+    );
 
     expect(destinationId).toBe("terminal_legacy_terminal_1");
     expect(composerContextImportLookupIds(second)[0]).toBe(destinationId);
@@ -398,7 +347,17 @@ describe("composerContextRecords", () => {
       lineEnd: 2,
       text: "A",
     };
-    const canonical = terminalContextRecord(draft);
+    const canonical: TerminalContextRecord = {
+      version: 1,
+      contextId: "terminal_term-1" as ComposerContextId,
+      kind: "terminal",
+      label: "Terminal 1 lines 1-2",
+      terminalId: draft.terminalId,
+      terminalLabel: draft.terminalLabel,
+      lineStart: draft.lineStart,
+      lineEnd: draft.lineEnd,
+      text: draft.text,
+    };
     const imported = { ...canonical, contextId: "legacy_terminal_1" as ComposerContextId };
 
     expect(isSameComposerContextPayload(canonical, imported)).toBe(true);
@@ -477,16 +436,17 @@ describe("producer ids that do not fit the grammar", () => {
 });
 
 describe("selectedMessageContextFragment", () => {
-  const terminal = terminalContextRecord({
-    id: "term-1",
-    threadId: ThreadId.make("t"),
-    createdAt: "2026-01-01T00:00:00.000Z",
+  const terminal: TerminalContextRecord = {
+    version: 1,
+    contextId: "terminal_term-1" as ComposerContextId,
+    kind: "terminal",
+    label: "Terminal 1 lines 1-2",
     terminalId: "default",
     terminalLabel: "Terminal 1",
     lineStart: 1,
-    lineEnd: 1,
+    lineEnd: 2,
     text: "A",
-  });
+  };
   const review = reviewCommentContextRecord({
     id: "rc-1",
     sectionId: "s",

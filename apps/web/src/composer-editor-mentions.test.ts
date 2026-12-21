@@ -6,18 +6,18 @@ import {
   selectionTouchesMentionBoundary,
   splitPromptIntoComposerSegments,
 } from "./composer-editor-mentions";
-import { formatTerminalContextReference } from "./lib/terminalContext";
+import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+import type { ComposerContextId } from "@t3tools/contracts";
 
-const terminalReference = formatTerminalContextReference({
-  id: "ctx-1",
-  terminalLabel: "Terminal 1",
-  lineStart: 3,
-  lineEnd: 4,
+const terminalReference = formatComposerContextReference({
+  kind: "terminal",
+  contextId: "terminal_ctx-1" as ComposerContextId,
+  label: "Terminal 1 lines 3-4",
 });
 const terminalSegment = {
   type: "context-reference" as const,
   kind: "terminal",
-  contextId: "terminal_ctx-1",
+  contextId: "terminal_ctx-1" as ComposerContextId,
   label: "Terminal 1 lines 3-4",
   source: terminalReference,
 };
@@ -126,11 +126,10 @@ describe("splitPromptIntoComposerSegments", () => {
 
   it("parses citations alongside file mentions, skills, and context references", () => {
     const source = serializeAssistantCitation(citation);
-    const reference = formatTerminalContextReference({
-      id: "ctx-1",
-      terminalLabel: "Terminal 1",
-      lineStart: 3,
-      lineEnd: 4,
+    const reference = formatComposerContextReference({
+      kind: "terminal",
+      contextId: "terminal_ctx-1" as ComposerContextId,
+      label: "Terminal 1 lines 3-4",
     });
 
     expect(
@@ -145,7 +144,7 @@ describe("splitPromptIntoComposerSegments", () => {
       {
         type: "context-reference",
         kind: "terminal",
-        contextId: "terminal_ctx-1",
+        contextId: "terminal_ctx-1" as ComposerContextId,
         label: "Terminal 1 lines 3-4",
         source: reference,
       },

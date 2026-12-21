@@ -15,17 +15,12 @@ function Workspace() {
       </div>
       <PanelLayoutControls
         showThreadPanelControl={false}
-        showTerminalControl={false}
-        terminalAvailable={false}
-        terminalOpen={false}
-        terminalShortcutLabel={null}
         threadPanelOpen={false}
         threadPanelPresentation="inline"
         threadPanelShortcutLabel={null}
         rightPanelAvailable
         rightPanelOpen={open}
         rightPanelShortcutLabel={null}
-        onToggleTerminal={() => {}}
         onToggleThreadPanel={() => {}}
         onToggleRightPanel={() => setOpen((value) => !value)}
       />

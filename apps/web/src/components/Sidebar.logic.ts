@@ -50,11 +50,9 @@ import { useDeadlinePassed } from "../hooks/useDeadline";
 import { legacyProjectCwdPreferenceKey } from "../uiStateStore";
 import { isElectron } from "../env";
 import { shouldShowThreadJumpHintsForModifiers } from "../keybindings";
-import { isTerminalFocused, subscribeToTerminalFocusChanges } from "../lib/terminalFocus";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPickerVisibility";
 import { shortcutModifierStore } from "../shortcutModifierState";
-import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 
 export function shouldNavigateAfterThreadPark(input: {
@@ -666,16 +664,9 @@ type ThreadStatusInput = Pick<
   blockedOnThreadWait?: boolean | undefined;
 };
 
-// Read at event time: subscribing Sidebar to terminal or modifier state re-renders every row.
+// Read at event time: subscribing Sidebar to modifier state re-renders every row.
 export function threadShortcutContext(routeThreadRef: ScopedThreadRef | null) {
   return {
-    terminalFocus: isTerminalFocused(),
-    terminalOpen:
-      routeThreadRef !== null &&
-      selectThreadTerminalUiState(
-        useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
-        routeThreadRef,
-      ).terminalOpen,
     previewFocus: isPreviewFocused(),
     previewOpen:
       selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, routeThreadRef) ===
@@ -733,15 +724,11 @@ function subscribeToThreadJumpHintInputs(listener: () => void): () => void {
   const unsubscribeHold = threadJumpModifierHold.subscribe(listener);
   // The snapshot reads the modifiers; the hold stays silent when it is true across a change.
   const unsubscribeModifiers = shortcutModifierStore.subscribe(listener);
-  const unsubscribeFocus = subscribeToTerminalFocusChanges(listener);
-  const unsubscribeTerminals = useTerminalUiStateStore.subscribe(listener);
   const unsubscribeRightPanels = useRightPanelStore.subscribe(listener);
   const unsubscribeModelPicker = subscribeToModelPickerVisibility(listener);
   return () => {
     unsubscribeHold();
     unsubscribeModifiers();
-    unsubscribeFocus();
-    unsubscribeTerminals();
     unsubscribeRightPanels();
     unsubscribeModelPicker();
   };

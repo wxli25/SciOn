@@ -13,13 +13,7 @@ it("follows a changed word wrap default while mounted", async () => {
   await ensureClientSettingsHydrated();
   await setWordWrap(false);
   await using screen = await render(
-    <MarkdownCodeBlock
-      code="a long line"
-      language="text"
-      fenceTitle={null}
-      theme="light"
-      isStreaming={false}
-    >
+    <MarkdownCodeBlock code="a long line" language="text" fenceTitle={null} theme="light">
       <pre>
         <code>a long line</code>
       </pre>
@@ -42,7 +36,6 @@ it("copies a fenced command without the fence's closing newline", async () => {
       language="bash"
       fenceTitle={null}
       theme="light"
-      isStreaming={false}
     >
       <pre>
         <code>sudo pacman -S patchelf</code>

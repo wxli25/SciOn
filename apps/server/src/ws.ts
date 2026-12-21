@@ -207,8 +207,12 @@ import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecr
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
-import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts";
 import { terminalOutputStream, withOutputWindow } from "./terminal/OutputProtocol.ts";
+import {
+  filterAgentSetupTerminalMetadata,
+  requireAgentSetupLaunch,
+  requireAgentSetupSession,
+} from "./terminal/setupSession.ts";
 import { withSocketHeartbeat } from "./socketHeartbeat.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
 import * as PreviewManager from "./preview/Manager.ts";
@@ -1392,9 +1396,6 @@ export const layerWsRpc = (
       const vcsProvisioning = yield* VcsProvisioningService.VcsProvisioningService;
       const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
       const terminalManager = yield* TerminalManager.TerminalManager;
-      const prepareTerminalLaunch = yield* makePrepareTerminalLaunch(
-        threadManagement.getThreadShell,
-      );
       const previewManager = yield* PreviewManager.PreviewManager;
       const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
       const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -3253,41 +3254,49 @@ export const layerWsRpc = (
         [WS_METHODS.reviewGetBranchCommits]: (input) => review.getBranchCommits(input),
         [WS_METHODS.reviewGetDiffPreview]: (input) => review.getDiffPreview(input),
         [WS_METHODS.reviewGetDiffFileContents]: (input) => review.getDiffFileContents(input),
+        // Conversations have no terminal: only the agent setup session reaches the manager.
         [WS_METHODS.terminalOpen]: (input) =>
-          prepareTerminalLaunch(input).pipe(
-            Effect.flatMap((launch) =>
-              terminalManager
-                .open(launch.input)
-                .pipe(Effect.provideService(TerminalManager.TerminalCwdRecovery, launch.recover)),
-            ),
-          ),
+          requireAgentSetupLaunch(input).pipe(Effect.andThen(() => terminalManager.open(input))),
         [WS_METHODS.terminalAttach]: (input, metadata) =>
           Stream.unwrap(
-            prepareTerminalLaunch(input).pipe(
-              Effect.map((launch) =>
-                terminalManager
-                  .attachOutputStream(launch.input, terminalViewerId(metadata))
-                  .pipe(Stream.provideService(TerminalManager.TerminalCwdRecovery, launch.recover)),
+            requireAgentSetupLaunch(input).pipe(
+              Effect.map(() =>
+                terminalManager.attachOutputStream(input, terminalViewerId(metadata)),
               ),
             ),
           ),
         [WS_METHODS.terminalWrite]: (input, metadata) =>
-          terminalManager.write(input, terminalViewerId(metadata)),
+          requireAgentSetupSession(input).pipe(
+            Effect.andThen(() => terminalManager.write(input, terminalViewerId(metadata))),
+          ),
         [WS_METHODS.terminalResize]: (input, metadata) =>
-          terminalManager.resize(input, terminalViewerId(metadata)),
-        [WS_METHODS.terminalClear]: (input) => terminalManager.clear(input),
-        [WS_METHODS.terminalClose]: (input) => terminalManager.close(input),
+          requireAgentSetupSession(input).pipe(
+            Effect.andThen(() => terminalManager.resize(input, terminalViewerId(metadata))),
+          ),
+        [WS_METHODS.terminalClear]: (input) =>
+          requireAgentSetupSession(input).pipe(Effect.andThen(() => terminalManager.clear(input))),
+        [WS_METHODS.terminalClose]: (input) =>
+          requireAgentSetupSession(input).pipe(Effect.andThen(() => terminalManager.close(input))),
         [WS_METHODS.terminalObserve]: (input) =>
-          terminalOutputStream(
-            (listener, registerCleanup) =>
-              terminalManager.observeStream(input, listener, registerCleanup),
-            (listener, registerCleanup) =>
-              terminalManager.resyncStream(input, listener, registerCleanup),
+          Stream.unwrap(
+            requireAgentSetupSession(input).pipe(
+              Effect.map(() =>
+                terminalOutputStream(
+                  (listener, registerCleanup) =>
+                    terminalManager.observeStream(input, listener, registerCleanup),
+                  (listener, registerCleanup) =>
+                    terminalManager.resyncStream(input, listener, registerCleanup),
+                ),
+              ),
+            ),
           ),
         [WS_METHODS.subscribeTerminalMetadata]: (_input) =>
           Stream.callback<TerminalMetadataStreamEvent>((queue) =>
             Effect.acquireRelease(
-              terminalManager.subscribeMetadata((event) => Queue.offer(queue, event)),
+              terminalManager.subscribeMetadata((event) => {
+                const visible = filterAgentSetupTerminalMetadata(event);
+                return visible === null ? Effect.void : Queue.offer(queue, visible);
+              }),
               (unsubscribe) => Effect.sync(unsubscribe),
             ),
           ),

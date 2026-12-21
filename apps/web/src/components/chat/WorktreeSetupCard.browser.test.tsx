@@ -43,7 +43,7 @@ function snapshot(overrides: Partial<WorktreeSetupSnapshot>): WorktreeSetupSnaps
 }
 
 const card = (value: WorktreeSetupSnapshot) => (
-  <WorktreeSetupCard snapshot={value} onCancel={null} onWorkLocally={null} onOpenTerminal={null} />
+  <WorktreeSetupCard snapshot={value} onCancel={null} onWorkLocally={null} />
 );
 
 it("ticks the running stage while finished stages keep their duration", async () => {

@@ -58,8 +58,6 @@ import {
 } from "../state/environments";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
-import { useThreadRunningTerminalIds } from "../state/terminalSessions";
-import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { readLocalApi } from "../localApi";
 import type { Project } from "../types";
@@ -88,7 +86,6 @@ vi.mock("./sidebar/SidebarThreadRow", { spy: true });
 vi.mock("../state/session", { spy: true });
 vi.mock("../state/use-orchestration-command", { spy: true });
 vi.mock("../localApi", { spy: true });
-vi.mock("../state/terminalSessions", { spy: true });
 vi.mock(import("../state/server"), async (original) => {
   const { Atom } = await import("effect/reactivity");
   const { compileResolvedKeybindingsConfig } = await import("@t3tools/shared/keybindings");
@@ -367,8 +364,7 @@ describe("sidebar project labels for older records", () => {
 
 describe("sidebar render isolation", () => {
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
-  it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
-    using stack = new DisposableStack();
+  it("does not re-render thread rows for a quick Mod shortcut", async () => {
     const activeProject = project("active");
     const threads = Array.from({ length: 5 }, (_, index) => threadShell(activeProject.id, index));
     const routeThreadRef: ScopedThreadRef = {
@@ -393,13 +389,6 @@ describe("sidebar render isolation", () => {
       routeDraftId: null,
       routeThreadRef,
     });
-    const terminal = document.createElement("div");
-    terminal.dataset.terminalOwner = "drawer";
-    const terminalInput = document.createElement("textarea");
-    terminal.append(terminalInput);
-    document.body.append(terminal);
-    stack.defer(() => terminal.remove());
-    stack.defer(() => useTerminalUiStateStore.getState().setTerminalOpen(routeThreadRef, false));
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
@@ -412,14 +401,10 @@ describe("sidebar render isolation", () => {
     const modifier = isMacPlatform(navigator.platform) ? "Meta" : "Control";
     const beforeShortcut = rowRenders();
     await userEvent.keyboard(`{${modifier}>}`);
-    await act(() => useTerminalUiStateStore.getState().setTerminalOpen(routeThreadRef, true));
-    await act(() => terminalInput.focus());
     await userEvent.keyboard(`{/${modifier}}`);
-    await act(() => terminalInput.blur());
-    expect(
-      rowRenders() - beforeShortcut,
-      "thread rows re-rendered while opening the terminal with a quick Mod shortcut",
-    ).toBe(0);
+    expect(rowRenders() - beforeShortcut, "thread rows re-rendered for a quick Mod shortcut").toBe(
+      0,
+    );
 
     const jumpLabelsSince = (start: number) =>
       vi
@@ -504,7 +489,6 @@ describe("sidebar render isolation", () => {
       history: createMemoryHistory({ initialEntries: ["/local/thread-0"] }),
       disableGlobalCatchBoundary: true,
     });
-    vi.mocked(useThreadRunningTerminalIds).mockClear();
     await using screen = await render(
       <I18nProvider>
         <RouterProvider router={router} />
@@ -516,11 +500,33 @@ describe("sidebar render isolation", () => {
     );
     const row = (index: number) =>
       page.elementLocator(screen.container.querySelector(`[data-sidebar-row="${keys[index]}"]`)!);
-    const unaffectedRowRenders = () =>
-      vi.mocked(useThreadRunningTerminalIds).mock.calls.filter(([ref]) => {
-        return ref.threadId === threads[2]!.id || ref.threadId === threads[3]!.id;
-      }).length;
+    // A row re-render with unchanged props re-runs nothing user-visible; count the ones
+    // whose props actually changed, which is what re-running a row costs its subscriptions.
+    const unaffectedRowRenders = () => {
+      const calls = vi.mocked(SortableThreadRow).mock.calls;
+      const affected = new Set([threads[2]!.id, threads[3]!.id]);
+      let renders = 0;
+      for (const [index, [props]] of calls.entries()) {
+        if (!affected.has(props.thread.id)) continue;
+        const previous = calls
+          .slice(0, index)
+          .filter(([entry]) => entry.thread.id === props.thread.id)
+          .at(-1)?.[0];
+        if (
+          previous === undefined ||
+          Object.entries(props).some(
+            ([key, value]) =>
+              key !== "children" && value !== (previous as Record<string, unknown>)[key],
+          )
+        ) {
+          renders += 1;
+        }
+      }
+      return renders;
+    };
     await expect.element(row(0)).toHaveAttribute("aria-current", "page");
+    // Rows mount in more than one pass; let the initial renders settle before counting.
+    await act(async () => {});
     const beforeSwitch = unaffectedRowRenders();
     expect(beforeSwitch).toBeGreaterThan(0);
 
@@ -1026,7 +1032,6 @@ function overflowingParts(card: HTMLElement) {
 
 describe("sidebar thread card layout", () => {
   const states = ["plain", "long", "linked", "working", "pinned"] as const;
-  const RUNNING_TERMINALS = ["term-1"];
   // Heights per thread state, in the order above, including the li's py-0.5.
   it.each([
     { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
@@ -1042,7 +1047,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "title", "spacer", "time"],
         middle: ["projectName"],
-        bottom: ["branch", "spacer", "terminals", "pullRequest", "agents"],
+        bottom: ["branch", "spacer", "pullRequest", "agents"],
       },
       heights: [82, 82, 82, 82, 82],
     },
@@ -1054,7 +1059,6 @@ describe("sidebar thread card layout", () => {
           "projectName",
           "title",
           "branch",
-          "terminals",
           "pullRequest",
           "agents",
           "spacer",
@@ -1084,7 +1088,7 @@ describe("sidebar thread card layout", () => {
         top: ["projectIcon", "title", "time"],
         middle: [],
         bottom: ["branch", "spacer", "pullRequest", "agents"],
-        hidden: ["projectName", "terminals"],
+        hidden: ["projectName"],
         keep: ["middle", "bottom"],
       },
       heights: [58, 58, 58, 58, 58],
@@ -1101,7 +1105,6 @@ describe("sidebar thread card layout", () => {
           "branch",
           "agents",
           "environment",
-          "terminals",
           "subagents",
           "pullRequest",
         ],
@@ -1115,7 +1118,7 @@ describe("sidebar thread card layout", () => {
         top: ["projectIcon", "projectName"],
         middle: ["title"],
         bottom: ["spacer", "agents"],
-        hidden: ["branch", "terminals", "pullRequest", "time"],
+        hidden: ["branch", "pullRequest", "time"],
         keep: ["middle", "bottom"],
       },
       heights: [82, 82, 82, 82, 82],
@@ -1160,7 +1163,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "projectName", "spacer"],
         middle: ["title"],
-        bottom: ["branch", "spacer", "terminals", "pullRequest", "agents"],
+        bottom: ["branch", "spacer", "pullRequest", "agents"],
         hidden: ["time"],
       },
       heights: [82, 82, 82, 82, 82],
@@ -1172,7 +1175,7 @@ describe("sidebar thread card layout", () => {
         top: ["projectIcon", "title", "time"],
         middle: [],
         bottom: ["branch", "agents"],
-        hidden: ["projectName", "terminals", "pullRequest", "environment"],
+        hidden: ["projectName", "pullRequest", "environment"],
       },
       heights: [40, 58, 58, 58, 58],
     },
@@ -1181,9 +1184,9 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "projectName", "branch:compact", "spacer", "time"],
         middle: ["title", "environment:compact"],
-        bottom: ["terminals", "pullRequest", "spacer", "agents"],
+        bottom: ["pullRequest", "spacer", "agents"],
       },
-      heights: [64, 64, 82, 64, 64],
+      heights: [64, 64, 64, 64, 64],
     },
     {
       name: "spacers in odd places",
@@ -1309,10 +1312,6 @@ describe("sidebar thread card layout", () => {
           ],
         }),
       });
-    vi.mocked(useThreadRunningTerminalIds).mockImplementation(({ threadId }) =>
-      threadId === ThreadId.make("thread-linked") ? RUNNING_TERMINALS : [],
-    );
-    stack.defer(() => vi.mocked(useThreadRunningTerminalIds).mockRestore());
     // A server config is what lets rows show linked pull requests.
     const serverConfig = {
       environment: { capabilities: {} },

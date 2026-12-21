@@ -49,7 +49,6 @@ it("shows quotes, file mentions, context references and skills as chips", async 
         { name: "review-pr", displayName: "Review PR", path: "/skills/review-pr", enabled: true },
       ]}
       contextRecords={composerContextRecordsFromDraft({
-        terminalContexts: [],
         environmentContexts: [buildHost],
       })}
       theme="light"

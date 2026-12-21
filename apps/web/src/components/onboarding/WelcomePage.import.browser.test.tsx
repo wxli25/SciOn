@@ -139,9 +139,9 @@ vi.mock(import("../../state/terminalSessions"), async (original) => {
       useAtomValue(state.runningTerminalIds as Atom.Atom<ReadonlyArray<string>>)) as never,
   };
 });
-vi.mock(import("../ThreadTerminalDrawer"), async (original) => ({
+vi.mock(import("../terminal/AgentSetupTerminal"), async (original) => ({
   ...(await original()),
-  TerminalViewport: () => <div />,
+  AgentSetupTerminal: () => <div />,
 }));
 vi.mock(import("../../state/use-atom-command"), async (original) => ({
   ...(await original()),

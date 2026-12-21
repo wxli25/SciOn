@@ -13,7 +13,6 @@ import {
 import {
   prepareRevertedMessageAttachments,
   boundAttachmentIds,
-  buildExpiredTerminalContextToastCopy,
   mergeDirectPreviewAnnotation,
   planComposerTurn,
   deriveTimelineWorking,
@@ -32,11 +31,7 @@ import {
 import { ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
 import { deriveProviderInstanceEntries } from "../providerInstances";
 import { ensureInlineContextReferences } from "../lib/composerContextReferences";
-import {
-  responseContextRecord,
-  responseContextReference,
-  terminalContextReference,
-} from "../lib/composerContextRecords";
+import { responseContextRecord, responseContextReference } from "../lib/composerContextRecords";
 import {
   CheckpointScopeId,
   CommandId,
@@ -132,27 +127,19 @@ const readySession = {
 };
 
 describe("deriveComposerSendState", () => {
-  it("keeps text sendable while excluding expired terminal pills", () => {
-    const state = deriveComposerSendState({
-      prompt: `yoo [Terminal 1](t3-context://v1/terminal/ctx-expired) waddup`,
-      imageCount: 0,
-      terminalContexts: [
-        {
-          id: "ctx-expired",
-          threadId,
-          terminalId: "default",
-          terminalLabel: "Terminal 1",
-          lineStart: 4,
-          lineEnd: 4,
-          text: "",
-          createdAt: now,
-        },
-      ],
+  it("keeps text sendable, alone or with attachments", () => {
+    expect(deriveComposerSendState({ prompt: "  yoo  ", imageCount: 0 })).toEqual({
+      trimmedPrompt: "yoo",
+      hasSendableContent: true,
     });
-
-    expect(state.trimmedPrompt).toBe("yoo  waddup");
-    expect(state.expiredTerminalContextCount).toBe(1);
-    expect(state.hasSendableContent).toBe(true);
+    expect(deriveComposerSendState({ prompt: "   ", imageCount: 2 })).toEqual({
+      trimmedPrompt: "",
+      hasSendableContent: true,
+    });
+    expect(deriveComposerSendState({ prompt: "  ", imageCount: 0 })).toEqual({
+      trimmedPrompt: "",
+      hasSendableContent: false,
+    });
   });
 });
 
@@ -173,22 +160,6 @@ describe("isThreadEnvironmentLocked", () => {
           providerThread === null ? null : ProviderThreadId.make(providerThread),
       }),
     ).toBe(expected);
-  });
-});
-
-describe("buildExpiredTerminalContextToastCopy", () => {
-  it("refers to several expired contexts as them", () => {
-    expect(buildExpiredTerminalContextToastCopy(2, "empty")).toEqual({
-      title: "Expired terminal contexts won't be sent",
-      description: "Remove them or re-add them to include terminal output.",
-    });
-    expect(buildExpiredTerminalContextToastCopy(2, "omitted")).toEqual({
-      title: "Expired terminal contexts omitted from message",
-      description: "Re-add them if you want that terminal output included.",
-    });
-    expect(buildExpiredTerminalContextToastCopy(1, "omitted").description).toBe(
-      "Re-add it if you want that terminal output included.",
-    );
   });
 });
 
@@ -1303,41 +1274,6 @@ describe("mergeDirectPreviewAnnotation", () => {
 });
 
 describe("snapshotComposerSend", () => {
-  const expired = {
-    id: "ctx-expired",
-    threadId,
-    terminalId: "default",
-    terminalLabel: "Terminal 1",
-    lineStart: 4,
-    lineEnd: 4,
-    text: "",
-    createdAt: now,
-  };
-  const live = { ...expired, id: "ctx-live", text: "pnpm test", lineStart: 9, lineEnd: 9 };
-
-  it("drops expired terminal contexts from the contexts and from the prompt", () => {
-    const snapshot = snapshotComposerSend({
-      prompt: ensureInlineContextReferences("run", [
-        terminalContextReference(expired),
-        terminalContextReference(live),
-      ]),
-      images: [],
-      files: [],
-      terminalContexts: [expired, live],
-      sendableTerminalContexts: [live],
-      previewAnnotations: [],
-      reviewComments: [],
-      threadContexts: [],
-      environmentContexts: [],
-      replyTo: null,
-    });
-
-    expect(snapshot.terminalContexts).toEqual([live]);
-    expect(snapshot.messageText).toBe(
-      ensureInlineContextReferences("run", [terminalContextReference(live)]).trim(),
-    );
-  });
-
   it("sends a reply as a reference and restores it without one", () => {
     const replyTo = responseContextRecord({
       citation: {
@@ -1359,8 +1295,6 @@ describe("snapshotComposerSend", () => {
       prompt: ensureInlineContextReferences("", [reference]) + " why there?",
       images: [],
       files: [],
-      terminalContexts: [],
-      sendableTerminalContexts: [],
       previewAnnotations: [],
       reviewComments: [],
       threadContexts: [],

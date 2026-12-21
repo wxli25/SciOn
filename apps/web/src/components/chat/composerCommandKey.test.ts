@@ -10,8 +10,6 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
   const input: Parameters<typeof composerCommandKeyHandler>[0] = {
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     getShortcutContext: () => ({
-      terminalFocus: false,
-      terminalOpen: false,
       previewFocus: false,
       previewOpen: false,
       isWeb: true,
@@ -32,7 +30,6 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
     promptRef: { current: prompt },
     composerImagesRef: { current: [] },
     composerFilesRef: { current: [] },
-    composerTerminalContextsRef: { current: [] },
     composerPreviewAnnotations: [],
     composerReviewComments: [],
     composerEditorRef: {

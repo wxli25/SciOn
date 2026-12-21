@@ -35,7 +35,6 @@ it.each([
     await using screen = await render(
       <ComposerContextRecordsContext
         value={composerContextRecordsFromDraft({
-          terminalContexts: [],
           previewAnnotations: [annotation],
         })}
       >
