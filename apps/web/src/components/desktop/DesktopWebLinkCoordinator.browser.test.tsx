@@ -159,3 +159,17 @@ it("opens a plain commit the workspace lacks like any other delivered link", asy
   expect(useDiffPanelStore.getState().byThreadKey).toEqual({});
   expect(useRightPanelStore.getState().byThreadKey).toEqual({});
 });
+
+it("opens a commit in the preview before discovery settles without querying its diff", async () => {
+  setup();
+  state.routeParams = { environmentId: "local", threadId: "thread" };
+  state.projects = [project];
+  appAtomRegistry.set(discoverySettled, false);
+  const commitUrl = `https://github.com/Effect-TS/effect/commit/${sha}`;
+  await using _coordinator = await mount(commitUrl);
+  await vi.waitFor(() => expect(state.openScratchProject).toHaveBeenCalledOnce());
+  expect(state.preview).not.toHaveBeenCalled();
+  expect(state.openLink).not.toHaveBeenCalled();
+  expect(useDiffPanelStore.getState().byThreadKey).toEqual({});
+  expect(useRightPanelStore.getState().byThreadKey).toEqual({});
+});

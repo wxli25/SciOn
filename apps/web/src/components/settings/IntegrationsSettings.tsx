@@ -828,39 +828,6 @@ function BrowserSearchEngineSetting() {
   );
 }
 
-export function CommitLinksOpenInAppSetting() {
-  const searchableSetting = useSearchableSetting();
-  const gt = useGT();
-  const openInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
-  const updateSettings = useUpdatePrimarySettings();
-
-  return (
-    <SettingsRow
-      {...searchableSetting("commit-links-open-in-app")}
-      description={gt(
-        "Open commits from this workspace in Changes. Other links use your browser settings.",
-      )}
-      resetAction={
-        openInApp ? null : (
-          <SettingResetButton
-            ariaLabel={gt("Reset commit link behavior to default")}
-            onClick={() => updateSettings({ pullRequestLinksOpenInApp: true })}
-          />
-        )
-      }
-      control={
-        <Switch
-          checked={openInApp}
-          onCheckedChange={(checked) =>
-            updateSettings({ pullRequestLinksOpenInApp: Boolean(checked) })
-          }
-          aria-label={gt("Open commit links in SciOn")}
-        />
-      }
-    />
-  );
-}
-
 function AgentBrowserAccessSetting() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();

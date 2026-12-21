@@ -1087,14 +1087,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("address bar duckduckgo google bing brave kagi ecosia custom url")],
   },
   {
-    id: "commit-links-open-in-app",
-    title: msg("Open commit links in SciOn"),
-    to: "/settings/diffs",
-    searchTerms: [
-      `commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default view panel`,
-    ],
-  },
-  {
     id: "browser-auto-show-floating-preview",
     title: msg("Auto-show floating preview"),
     to: "/settings/browser",

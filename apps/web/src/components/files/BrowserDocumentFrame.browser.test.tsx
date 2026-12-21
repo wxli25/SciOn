@@ -15,14 +15,10 @@ import { BrowserDocumentFrame, HtmlRenderDocument } from "./BrowserDocumentFrame
 
 const links = vi.hoisted(() => ({
   openLink: vi.fn(async () => undefined),
-  openChangeRequestLink: vi.fn(() => false),
   openCitationLink: vi.fn(() => true),
 }));
 vi.mock("~/lib/openCitationLink", () => ({ useOpenCitationLink: () => links.openCitationLink }));
 vi.mock("~/browser/useOpenLink", () => ({ useOpenLink: () => links.openLink }));
-vi.mock("~/lib/openPullRequestLink", () => ({
-  useOpenChangeRequestLink: () => links.openChangeRequestLink,
-}));
 
 const sizeChanged = (height: number) => ({
   jsonrpc: "2.0",
@@ -83,15 +79,38 @@ describe("HtmlRenderDocument", () => {
     const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
     const threadRef = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("thread"));
+    links.openLink.mockClear();
     await using screen = await render(
       <HtmlRenderDocument src={src} title="Links" threadRef={threadRef} />,
     );
 
     await page.frameLocator(screen.getByTitle("Links")).getByRole("link").click();
 
-    // The pull request handler checks first, then the ordinary link handler opens the URL.
-    await vi.waitFor(() => expect(links.openChangeRequestLink).toHaveBeenCalled());
-    expect(links.openLink).toHaveBeenCalledWith(issueUrl, expect.anything());
+    await vi.waitFor(() =>
+      expect(links.openLink).toHaveBeenCalledWith(issueUrl, expect.anything()),
+    );
+    expect(links.openLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a commit URL as an ordinary browser link", async () => {
+    const commitUrl = `https://github.com/pingdotgg/t3code/commit/${"a".repeat(40)}`;
+    const html = injectHtmlRenderBootstrap(
+      `<!doctype html><html><body><a href="${commitUrl}">Commit</a></body></html>`,
+    );
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    const threadRef = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("thread"));
+    links.openLink.mockClear();
+    await using screen = await render(
+      <HtmlRenderDocument src={src} title="Commit links" threadRef={threadRef} />,
+    );
+
+    await page.frameLocator(screen.getByTitle("Commit links")).getByRole("link").click();
+
+    await vi.waitFor(() =>
+      expect(links.openLink).toHaveBeenCalledWith(commitUrl, expect.anything()),
+    );
+    expect(links.openLink).toHaveBeenCalledTimes(1);
   });
 
   it("opens the source a chart names under a value, and never as a web link", async () => {
