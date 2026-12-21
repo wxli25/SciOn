@@ -141,12 +141,10 @@ export interface RightPanelTabsProps {
   onAddBrowser: () => void;
   /** Keep separate from the DOM click handler so a MouseEvent cannot become a profile id. */
   onAddBrowserInProfile: (profileId: string) => void;
-  onAddDiff: () => void;
   onAddFiles: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
-  diffAvailable: boolean;
   filesAvailable: boolean;
   sideChatAvailable?: boolean;
   /** Overrides the default reason while side chats are available but cannot start. */
@@ -161,7 +159,6 @@ function shouldOpenDefaultBrowserProfileFromMenuClick(pointerType: string | unde
 const SURFACE_DISABLED_REASONS = {
   browser: msg("Browser previews are only available in the SciOn desktop app."),
   files: msg("Files are only available when a subject is open."),
-  diff: msg("Diff is only available for server threads in Git repositories."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
 
@@ -183,7 +180,6 @@ const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
 const SURFACE_UNAVAILABLE_HINTS = {
   browser: msg("Only available in the desktop app."),
   files: msg("Available when a subject is open."),
-  diff: msg("Available for Git repositories."),
   sideChat: msg("Available after the first message."),
 } as const;
 
@@ -311,12 +307,10 @@ function RightPanelEmptyState(props: {
   onAddBrowser: () => void;
   onAddBrowserInProfile: (profileId: string) => void;
   browserProfiles: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-  onAddDiff: () => void;
   onAddFiles: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
-  diffAvailable: boolean;
   filesAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
@@ -343,18 +337,6 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
       onClick: props.onAddFiles,
     },
-    ...(!props.onOpenResearch
-      ? [
-          {
-            label: msg("Diff"),
-            icon: FileDiff,
-            shortcut: "D",
-            available: props.diffAvailable,
-            disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.diff),
-            onClick: props.onAddDiff,
-          },
-        ]
-      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -1012,18 +994,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.files),
       onClick: props.onAddFiles,
     },
-    ...(!props.onOpenResearch
-      ? [
-          {
-            label: msg("Diff"),
-            icon: FileDiff,
-            shortcut: "D",
-            available: props.diffAvailable,
-            disabledReason: messages(SURFACE_DISABLED_REASONS.diff),
-            onClick: props.onAddDiff,
-          },
-        ]
-      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -1508,12 +1478,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddBrowser={props.onAddBrowser}
             onAddBrowserInProfile={props.onAddBrowserInProfile}
             browserProfiles={browserProfiles}
-            onAddDiff={props.onAddDiff}
             onAddFiles={props.onAddFiles}
             onOpenResearch={props.onOpenResearch}
             onAddSideChat={props.onAddSideChat}
             browserAvailable={props.browserAvailable}
-            diffAvailable={props.diffAvailable}
             filesAvailable={props.filesAvailable}
             sideChatAvailable={props.sideChatAvailable === true}
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}

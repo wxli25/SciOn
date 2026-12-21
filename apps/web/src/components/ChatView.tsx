@@ -2295,7 +2295,6 @@ export default function ChatView(props: ChatViewProps) {
   };
   const {
     activateRightPanelSurfaceStable,
-    addDiffSurfaceStable,
     addFilesSurfaceStable,
     openResearchPanel,
     closePreviewPanelStable,
@@ -3874,12 +3873,10 @@ export default function ChatView(props: ChatViewProps) {
           onAddBrowser={() => createBrowserSurface()}
           onAddBrowserInProfile={createBrowserSurfaceStable}
           onDuplicateBrowser={duplicateBrowserSurfaceStable}
-          onAddDiff={addDiffSurfaceStable}
           onAddFiles={addFilesSurfaceStable}
           onOpenResearch={activeThreadRef && activeProject ? openResearchPanel : undefined}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
           browserAvailable={canOperatePreview && browserAvailable}
-          diffAvailable={diffAvailable}
           filesAvailable={activeProject !== null}
           sideChatAvailable={sideChat.available}
           sideChatDisabledReason={sideChatDisabledReason}

@@ -105,10 +105,8 @@ describe("RightPanelTabs", () => {
           onCopyFilePath={noop}
           onAddBrowser={noop}
           onAddBrowserInProfile={noop}
-          onAddDiff={noop}
           onAddFiles={noop}
           browserAvailable={false}
-          diffAvailable={false}
           filesAvailable={false}
         >
           {null}
@@ -168,10 +166,8 @@ function panel(activeSurface: RightPanelSurface) {
     onCopyFilePath: noop,
     onAddBrowser: noop,
     onAddBrowserInProfile: noop,
-    onAddDiff: noop,
     onAddFiles: noop,
     browserAvailable: true,
-    diffAvailable: true,
     filesAvailable: true,
     children: (
       <div data-testid="surface-content">
@@ -364,7 +360,6 @@ describe("add surface launcher", () => {
         open
         keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
         browserAvailable={false}
-        diffAvailable={false}
         filesAvailable={false}
         onAddSideChat={() => {}}
         sideChatAvailable={sideChatAvailable}
