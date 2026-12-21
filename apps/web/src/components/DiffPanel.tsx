@@ -1,20 +1,11 @@
 import { T, useGT, useMessages } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
-import { useAtomValue } from "@effect/atom-react";
 import type { FileDiffMetadata } from "@pierre/diffs";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { ArrowRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useFilesystemReadAccess } from "~/state/filesystem";
-import { useOpenInFileManager } from "../fileManager";
-import { useFileContextMenuHandler } from "../fileContextMenu";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
-import { openDiffFilePrimaryAction } from "../diffFileActions";
 import {
   revisionedQuery,
   workingTreeStatusRevision,
@@ -55,7 +46,6 @@ import {
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query";
-import { serverEnvironment } from "../state/server";
 import { reviewEnvironment } from "../state/review";
 import { vcsEnvironment } from "../state/vcs";
 
@@ -207,14 +197,6 @@ export default function DiffPanel({
       : null,
   );
   const activeCwd = activeThread?.worktreePath ?? activeProject?.workspaceRoot;
-  const serverConfig = useAtomValue(
-    serverEnvironment.configValueAtom(activeThread?.environmentId ?? null),
-  );
-  const onFileContextMenu = useFileContextMenuHandler(activeThread?.environmentId ?? null);
-  const openInFileManager = useOpenInFileManager(
-    activeThread?.environmentId ?? null,
-    serverConfig?.availableEditors ?? [],
-  );
   const hasGitStatusTarget =
     activeThread !== null && activeThread !== undefined && activeCwd != null;
   const gitStatusQuery = useEnvironmentQuery(
@@ -225,9 +207,6 @@ export default function DiffPanel({
         })
       : null,
   );
-  const activeRepositoryRoot =
-    gitStatusQuery.data?.workingTree.rootPath ??
-    (activeThread?.worktreePath ? undefined : activeProject?.repositoryIdentity?.rootPath);
   const storedDiffSelection = useDiffPanelStore((state) =>
     selectThreadDiffPanelSelection(state.byThreadKey, panelThreadRef),
   );
@@ -420,31 +399,6 @@ export default function DiffPanel({
   }));
   const pendingFiles = renderableFiles.filter((file) => file.cacheKey?.endsWith(":pending"));
   const diffLineStat = sourceLineStat ?? getDiffLineStat(renderableFiles);
-  const openDiffFile = (filePath: string) => {
-    openDiffFilePrimaryAction({
-      threadRef: panelThreadRef,
-      filePath,
-      activeCwd,
-      repositoryRoot: activeRepositoryRoot,
-      openInEditor: (targetPath) => {
-        void (async () => {
-          const result = await openInFileManager(targetPath);
-          if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-            console.warn("Failed to open diff file in editor.", {
-              operation: "open-diff-file",
-              ...(routeThreadRef
-                ? {
-                    environmentId: routeThreadRef.environmentId,
-                    threadId: routeThreadRef.threadId,
-                  }
-                : {}),
-              ...safeErrorLogAttributes(squashAtomCommandFailure(result)),
-            });
-          }
-        })();
-      },
-    });
-  };
   const toggleDiffFileCollapsed = useStableCallback((fileKey: string) => {
     const file = renderableFileEntries.find((file) => file.fileKey === fileKey);
     if (lazySource && file) requestFile(resolveFileDiffPath(file.fileDiff));
@@ -649,27 +603,7 @@ export default function DiffPanel({
                 className="min-h-0 flex-1 overflow-hidden"
                 onClickCapture={(event) => {
                   const action = getDiffHeaderClickAction(event.nativeEvent);
-                  if (action?.type === "open") openDiffFile(action.filePath);
-                  else if (action?.type === "toggle") toggleDiffFileCollapsed(action.fileKey);
-                }}
-                onContextMenuCapture={(event) => {
-                  const composedPath = event.nativeEvent.composedPath?.() ?? [];
-                  const title = composedPath.find(
-                    (node): node is HTMLElement =>
-                      node instanceof HTMLElement && node.hasAttribute("data-title"),
-                  );
-                  const filePath = title?.textContent?.trim();
-                  if (!filePath) return;
-                  event.preventDefault();
-                  onFileContextMenu(
-                    {
-                      environmentId: activeThread?.environmentId ?? null,
-                      filePath,
-                      workspaceRoot: activeCwd,
-                      repositoryRoot: activeRepositoryRoot,
-                    },
-                    event,
-                  );
+                  if (action?.type === "toggle") toggleDiffFileCollapsed(action.fileKey);
                 }}
               >
                 <AnnotatableCodeView

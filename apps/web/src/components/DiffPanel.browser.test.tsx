@@ -43,7 +43,6 @@ const state = vi.hoisted(() => ({
   turnItemListReads: [] as unknown[],
   checkpointSummaryReads: [] as unknown[],
   checkpointDiffReads: [] as unknown[],
-  config: null as unknown as Atom.Atom<null>,
   status: null as unknown as ResultAtom<VcsStatusResult>,
   statusByCwd: new Map<string, ResultAtom<VcsStatusResult>>(),
   taskFolder: null as ResultAtom<unknown> | null,
@@ -61,9 +60,6 @@ const state = vi.hoisted(() => ({
   }>,
 }));
 
-vi.mock("~/state/server", () => ({
-  serverEnvironment: { configValueAtom: () => state.config },
-}));
 vi.mock("~/state/review", () => ({
   reviewEnvironment: {
     diffPreview: ({ input }: { input: ReviewDiffPreviewInput }) => {
@@ -131,6 +127,9 @@ vi.mock("~/hooks/useTheme", () => ({
   getRenderedAppearance: () => "dark",
   subscribeRenderedAppearance: () => () => {},
 }));
+vi.mock("~/fileContextMenu", () => ({
+  useFileContextMenuHandler: vi.fn(() => vi.fn()),
+}));
 vi.mock("~/state/queries", () => ({
   // Only a call spy: nothing may read a checkpoint diff.
   useCheckpointDiff: (target: unknown) => {
@@ -144,8 +143,6 @@ vi.mock("~/state/queries", () => ({
   },
   useDebouncedValue: <A,>(value: A) => value,
 }));
-vi.mock("~/fileManager", () => ({ useOpenInFileManager: () => async () => {} }));
-vi.mock("~/fileContextMenu", () => ({ useFileContextMenuHandler: () => () => {} }));
 vi.mock("~/browser/useOpenLink", () => ({ useOpenLink: () => async () => {} }));
 vi.mock("./files/DiffCommentAnnotation", () => ({ DiffCommentAnnotation: () => null }));
 vi.mock(import("~/assets/assetUrls"), async (original) => ({
@@ -160,6 +157,7 @@ vi.mock("./DiffFilePathCopyButton", () => ({ DiffFilePathCopyButton: () => null 
 
 import DiffPanel from "./DiffPanel";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { useFileContextMenuHandler } from "~/fileContextMenu";
 import {
   type DiffPanelSelection,
   selectThreadBranchBaseRef,
@@ -241,7 +239,6 @@ function setup(failedBaseRef: string | null) {
   state.previews.set(null, Atom.make(AsyncResult.success(preview())));
   state.previews.set("main", Atom.make(AsyncResult.success(preview())));
   state.previews.set(failedBaseRef, Atom.make(AsyncResult.fail(new Error(errorMessage))));
-  state.config = Atom.make(null);
   state.status = Atom.make(
     AsyncResult.success({
       isRepo: true,
@@ -339,10 +336,20 @@ it("opens a repository-relative file from a nested project without a remote", as
       <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
     </RegistryContext.Provider>,
   );
-  await userEvent.click(screen.getByText(path, { exact: true }));
+  const title = screen.getByText(path, { exact: true });
+  await userEvent.click(title);
   expect(
     selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, context.threadRef),
-  ).toMatchObject({ activeSurfaceId: "file:back\\slash.txt" });
+  ).toMatchObject({ isOpen: false });
+  const contextMenuEvent = new MouseEvent("contextmenu", {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    button: 2,
+  });
+  title.element().dispatchEvent(contextMenuEvent);
+  expect(contextMenuEvent.defaultPrevented).toBe(false);
+  expect(useFileContextMenuHandler).not.toHaveBeenCalled();
 });
 
 // The Uncommitted list follows the thread folder's own Git status.
