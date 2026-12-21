@@ -1,5 +1,3 @@
-import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/shell";
-import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   trimAsciiWhitespace,
@@ -13,12 +11,6 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { resolveStorage } from "./lib/storage";
 
-export interface ToolCallDiffTarget {
-  readonly threadId: ThreadId;
-  readonly itemId: TurnItemId;
-  readonly revision: string;
-}
-
 /** A single commit picked before the commit view was retired. Saved records stay readable. */
 export interface RetiredCommitSelection {
   kind: "commit";
@@ -26,11 +18,19 @@ export interface RetiredCommitSelection {
   baseRef: string | null;
 }
 
+/** A tool call picked before the panel's tool call view was retired. Saved records stay as written. */
+export interface RetiredToolCallSelection {
+  kind: "tool-call";
+  threadId: ThreadId;
+  itemId: TurnItemId;
+  revision: string;
+}
+
 export type DiffPanelSelection =
-  | ({ kind: "tool-call" } & ToolCallDiffTarget)
   | { kind: "branch"; baseRef: string | null }
   | { kind: "unstaged" }
   | RetiredCommitSelection
+  | RetiredToolCallSelection
   | {
       kind: "turn";
       turnId: RunId;
@@ -41,8 +41,14 @@ export type DiffPanelSelection =
       repository?: string;
     };
 
-/** What the panel shows: a retired commit record reads as the branch it was opened from. */
-export type ResolvedDiffPanelSelection = Exclude<DiffPanelSelection, RetiredCommitSelection>;
+/**
+ * What the panel shows: a retired commit record reads as the branch it was opened from, and a
+ * retired tool call as the default selection.
+ */
+export type ResolvedDiffPanelSelection = Exclude<
+  DiffPanelSelection,
+  RetiredCommitSelection | RetiredToolCallSelection
+>;
 
 const DEFAULT_SELECTION: ResolvedDiffPanelSelection = { kind: "branch", baseRef: null };
 
@@ -51,7 +57,6 @@ interface DiffPanelStoreState {
   branchBaseRefByThreadKey: Record<string, string | null>;
   selectGitScope: (ref: ScopedThreadRef, scope: "branch" | "unstaged") => void;
   selectBranchBaseRef: (ref: ScopedThreadRef, baseRef: string | null) => void;
-  selectToolCall: (ref: ScopedThreadRef, target: ToolCallDiffTarget) => void;
   selectTurn: (ref: ScopedThreadRef, turnId: RunId, filePath?: string) => void;
   selectTurnRepository: (ref: ScopedThreadRef, turnId: RunId, repository: string | null) => void;
   reconcileTurnSelection: (ref: ScopedThreadRef, availableTurnIds: ReadonlyArray<RunId>) => void;
@@ -112,13 +117,6 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
             },
           };
         }),
-      selectToolCall: (ref, target) =>
-        set((state) => ({
-          byThreadKey: {
-            ...state.byThreadKey,
-            [scopedThreadKey(ref)]: { kind: "tool-call", ...target },
-          },
-        })),
       selectTurn: (ref, turnId, filePath) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
@@ -242,6 +240,9 @@ const branchRangeForRetiredCommit = new WeakMap<
 >();
 
 function resolveSelection(selection: DiffPanelSelection): ResolvedDiffPanelSelection {
+  // Nothing reads a tool call's diff any more, so its record shows the default. The record itself
+  // stays saved until the user picks another scope.
+  if (selection.kind === "tool-call") return DEFAULT_SELECTION;
   if (selection.kind !== "commit") return selection;
   let branchRange = branchRangeForRetiredCommit.get(selection);
   if (branchRange === undefined) {
@@ -264,16 +265,4 @@ export function selectThreadBranchBaseRef(
   ref: ScopedThreadRef | null | undefined,
 ): string | null {
   return ref ? branchBaseRef(state, scopedThreadKey(ref)) : null;
-}
-
-export function resolveToolCallDiffTarget(
-  target: ToolCallDiffTarget,
-  items: ReadonlyArray<ThreadStructureVisibleTurnItem>,
-): ToolCallDiffTarget {
-  const row = items.find(
-    (row) => row.sourceThreadId === target.threadId && row.sourceItemId === target.itemId,
-  );
-  if (row?.item.type !== "file_change") return target;
-  const revision = turnItemDetailRevision(row.item);
-  return revision === target.revision ? target : { ...target, revision };
 }

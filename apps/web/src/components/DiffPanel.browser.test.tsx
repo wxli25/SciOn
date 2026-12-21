@@ -40,7 +40,8 @@ const state = vi.hoisted(() => ({
     repositoryIdentity: { rootPath: string } | null;
     trackedFolders?: ReadonlyArray<unknown>;
   },
-  toolCallItem: null as unknown,
+  toolCallDetailReads: [] as unknown[],
+  turnItemListReads: [] as unknown[],
   config: null as unknown as Atom.Atom<null>,
   status: null as unknown as ResultAtom<VcsStatusResult>,
   statusByCwd: new Map<string, ResultAtom<VcsStatusResult>>(),
@@ -85,7 +86,11 @@ vi.mock("~/state/entities", () => ({
   useQuietThreadShell: () => state.thread,
   useProject: () => state.project,
   useThreadCheckpointSummaries: () => state.checkpoints,
-  useQuietThreadVisibleTurnItems: () => [],
+  // Only a call spy: nothing may list the thread's turn items to find a tool call.
+  useQuietThreadVisibleTurnItems: (ref: unknown) => {
+    state.turnItemListReads.push(ref);
+    return [];
+  },
   useQuietThreadProjection: () => null,
 }));
 vi.mock("~/state/filesystem", () => ({
@@ -105,11 +110,11 @@ vi.mock("~/hooks/useTheme", () => ({
 }));
 vi.mock("~/state/queries", () => ({
   useCheckpointDiff: () => ({ data: state.checkpointDiff, error: null, isPending: false }),
-  useTurnItemDetail: () => ({
-    data: state.toolCallItem ? { item: state.toolCallItem } : null,
-    error: null,
-    isPending: false,
-  }),
+  // Only a call spy: nothing may read a tool call's recorded patch.
+  useTurnItemDetail: (target: unknown) => {
+    state.toolCallDetailReads.push(target);
+    return { data: null, error: null, isPending: false };
+  },
   useDebouncedValue: <A,>(value: A) => value,
 }));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => async () => {} }));
@@ -184,6 +189,8 @@ function setup(failedBaseRef: string | null) {
     state.previewInputs.length = 0;
     state.commitListReads = 0;
     state.refListReads = 0;
+    state.toolCallDetailReads.length = 0;
+    state.turnItemListReads.length = 0;
     useDiffPanelStore.setState({
       byThreadKey: {},
       branchBaseRefByThreadKey: {},
@@ -201,7 +208,6 @@ function setup(failedBaseRef: string | null) {
   state.project = { workspaceRoot: "/project", repositoryIdentity: null };
   state.statusByCwd.clear();
   state.taskFolder = null;
-  state.toolCallItem = null;
   state.checkpoints = [];
   state.checkpointDiff = null;
   const patch = Atom.make<AsyncResult.AsyncResult<ReviewDiffPreviewSource, Error>>(
@@ -679,44 +685,52 @@ it.each([
     .toHaveAttribute("aria-expanded", "true");
 });
 
-it("opens a tool call diff expanded and uses the path its agent recorded", async () => {
-  using context = setup("origin/orphan");
-  state.diffFilesCollapsed = true;
-  // A local thread in a project that is the repository's apps/web folder.
-  state.thread = { ...state.thread!, worktreePath: null };
-  state.project = { workspaceRoot: "/repo/apps/web", repositoryIdentity: { rootPath: "/repo" } };
-  const status = AsyncResult.getOrThrow(context.registry.get(state.status));
-  state.status = Atom.make(
-    AsyncResult.success({ ...status, workingTree: { ...status.workingTree, rootPath: "/repo" } }),
-  );
-  // Claude's Edit can record a path relative to the workspace, unlike the repository's diffs.
-  state.toolCallItem = {
-    type: "file_change",
-    fileName: "src/a.ts",
-    diffStr: "--- src/a.ts\n+++ src/a.ts\n@@ -1 +1 @@\n-before\n+after\n",
-  };
-  useDiffPanelStore.getState().selectToolCall(context.threadRef, {
-    threadId: context.threadRef.threadId,
-    itemId: TurnItemId.make("edit"),
-    revision: "1",
-  });
-  await using screen = await render(
-    <RegistryContext.Provider value={context.registry}>
-      <div className="flex h-[600px] flex-col">
+// A build before the panel's tool call view was retired saved tool call selections.
+it.each([
+  { label: "no base ref", baseRef: null },
+  { label: "a base ref", baseRef: "main" },
+])(
+  "opens a saved tool call selection on Git changes with $label, without reading the tool call",
+  async ({ baseRef }) => {
+    using context = setup("origin/orphan");
+    const key = scopedThreadKey(context.threadRef);
+    const saved: DiffPanelSelection = {
+      kind: "tool-call",
+      threadId: ThreadId.make("child"),
+      itemId: TurnItemId.make("edit"),
+      revision: "1",
+    };
+    const branchBaseRefByThreadKey: Record<string, string | null> =
+      baseRef === null ? {} : { [key]: baseRef };
+    useDiffPanelStore.setState({ byThreadKey: { [key]: saved }, branchBaseRefByThreadKey });
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
         <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
-      </div>
-    </RegistryContext.Provider>,
-  );
-  await expect
-    .element(screen.getByRole("button", { name: "Collapse src/a.ts", exact: true }))
-    .toHaveAttribute("aria-expanded", "true");
-  await userEvent.click(screen.getByText("src/a.ts", { exact: true }));
-  await vi.waitFor(() =>
-    expect(
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, context.threadRef),
-    ).toMatchObject({ activeSurfaceId: "file:src/a.ts" }),
-  );
-});
+      </RegistryContext.Provider>,
+    );
+    await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
+      .toBeVisible();
+
+    // Every diff read is the branch range against the automatic base. None asked for the tool
+    // call's recorded patch, and nothing listed turn items to find it.
+    expect(state.previewInputs.length).toBeGreaterThan(0);
+    for (const input of state.previewInputs) {
+      expect(input).toMatchObject({ cwd, sourceKind: "branch-range" });
+      expect(input).not.toHaveProperty("baseRef");
+    }
+    expect(state.toolCallDetailReads).toEqual([]);
+    expect(state.turnItemListReads).toEqual([]);
+
+    // The saved record is left as it was, and the base ref stays remembered on its own.
+    expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+    expect(useDiffPanelStore.getState().branchBaseRefByThreadKey).toBe(branchBaseRefByThreadKey);
+    expect(selectThreadBranchBaseRef(useDiffPanelStore.getState(), context.threadRef)).toBe(
+      baseRef,
+    );
+  },
+);
 
 // The comparison target is text to read, however its base was chosen.
 it.each([

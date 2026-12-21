@@ -1,11 +1,9 @@
 import { EnvironmentId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {
   type DiffPanelSelection,
-  resolveToolCallDiffTarget,
   selectThreadBranchBaseRef,
   selectThreadDiffPanelSelection,
   useDiffPanelSessionStore,
@@ -21,26 +19,51 @@ describe("diffPanelStore", () => {
     useDiffPanelSessionStore.setState({ collapsedFileKeysByScopeKey: {} });
   });
 
-  it("keeps a tool call selection independent of checkpoints and allows returning to Git changes", () => {
-    const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
-    const target = {
-      threadId: ThreadId.make("child"),
-      itemId: TurnItemId.make("edit"),
-      revision: "1",
-    };
-    const store = useDiffPanelStore.getState();
-    store.selectToolCall(ref, target);
-    store.reconcileTurnSelection(ref, []);
-    expect(useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)]).toEqual({
-      kind: "tool-call",
-      ...target,
-    });
-    store.selectGitScope(ref, "branch");
-    expect(useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)]).toEqual({
-      kind: "branch",
-      baseRef: null,
-    });
-  });
+  // A build before the panel's tool call view was retired saved tool call selections.
+  it.each([
+    { remembered: "no base ref", baseRef: null },
+    { remembered: "a base ref", baseRef: "main" },
+  ])(
+    "reads a retired tool call selection as the default with $remembered and leaves the saved record alone",
+    ({ baseRef }) => {
+      const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
+      const key = scopedThreadKey(ref);
+      const saved: DiffPanelSelection = {
+        kind: "tool-call",
+        threadId: ThreadId.make("child"),
+        itemId: TurnItemId.make("edit"),
+        revision: "1",
+      };
+      const branchBaseRefByThreadKey: Record<string, string | null> =
+        baseRef === null ? {} : { [key]: baseRef };
+      useDiffPanelStore.setState({ byThreadKey: { [key]: saved }, branchBaseRefByThreadKey });
+      const selection = () =>
+        selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, ref);
+
+      // Its diff is no longer read: the thread shows Git changes against the automatic base,
+      // whatever base ref it remembers.
+      expect(selection()).toEqual({ kind: "branch", baseRef: null });
+      // A store selector hands React one object until the saved record is replaced.
+      expect(selection()).toBe(selection());
+      // Reading wrote nothing back, and there is no way left to pick a tool call.
+      expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+      expect(useDiffPanelStore.getState().branchBaseRefByThreadKey).toBe(branchBaseRefByThreadKey);
+      expect("selectToolCall" in useDiffPanelStore.getState()).toBe(false);
+      // Saved state is still read as it was written: no new version to migrate or drop it.
+      expect(useDiffPanelStore.persist.getOptions().version).toBe(2);
+      expect(useDiffPanelStore.persist.getOptions().migrate).toBeUndefined();
+
+      // The base ref stays remembered on its own, for the Git scope picked next.
+      expect(selectThreadBranchBaseRef(useDiffPanelStore.getState(), ref)).toBe(baseRef);
+      useDiffPanelStore.getState().reconcileTurnSelection(ref, []);
+      expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+      useDiffPanelStore.getState().selectGitScope(ref, "branch");
+      expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({
+        kind: "branch",
+        baseRef,
+      });
+    },
+  );
 
   it("keeps Unicode whitespace at the edges of a picked base branch", () => {
     const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
@@ -55,52 +78,6 @@ describe("diffPanelStore", () => {
       kind: "branch",
       baseRef: null,
     });
-  });
-
-  it("refreshes a live tool-call target when its source item completes", () => {
-    const target = {
-      threadId: ThreadId.make("child"),
-      itemId: TurnItemId.make("edit"),
-      revision: "live",
-    };
-    const now = DateTime.makeUnsafe("2026-10-28T00:00:00Z");
-    const row = {
-      position: 0,
-      visibility: "local" as const,
-      sourceThreadId: target.threadId,
-      sourceItemId: target.itemId,
-      item: {
-        id: target.itemId,
-        threadId: target.threadId,
-        runId: null,
-        nodeId: null,
-        providerThreadId: null,
-        providerTurnId: null,
-        nativeItemRef: null,
-        parentItemId: null,
-        ordinal: 1,
-        status: "running" as const,
-        title: null,
-        startedAt: now,
-        completedAt: null,
-        updatedAt: now,
-        type: "file_change" as const,
-        fileName: "a.ts",
-      },
-    };
-    expect(resolveToolCallDiffTarget(target, [row])).toBe(target);
-    const completed = {
-      ...row,
-      item: { ...row.item, status: "completed" as const, completedAt: now },
-    };
-    expect(resolveToolCallDiffTarget(target, [completed])).toEqual({
-      ...target,
-      revision: DateTime.formatIso(now),
-    });
-    expect(
-      resolveToolCallDiffTarget(target, [{ ...completed, sourceThreadId: ThreadId.make("other") }]),
-    ).toBe(target);
-    expect(resolveToolCallDiffTarget(target, [])).toBe(target);
   });
 
   it("retains fold choices when a panel consumer returns with fresh defaults", () => {

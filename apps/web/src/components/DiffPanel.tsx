@@ -32,8 +32,7 @@ import { useOpenInFileManager } from "../fileManager";
 import { useFileContextMenuHandler } from "../fileContextMenu";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { openDiffFilePrimaryAction, resolveDiffPathForWorkspace } from "../diffFileActions";
-import { toolCallDiff } from "../lib/toolCallDiff";
-import { useCheckpointDiff, useTurnItemDetail } from "~/state/queries";
+import { useCheckpointDiff } from "~/state/queries";
 import {
   revisionedQuery,
   workingTreeStatusRevision,
@@ -41,7 +40,6 @@ import {
 import { cn } from "~/lib/utils";
 import {
   type ResolvedDiffPanelSelection,
-  resolveToolCallDiffTarget,
   selectThreadBranchBaseRef,
   selectThreadDiffPanelSelection,
   useDiffPanelSessionStore,
@@ -68,7 +66,6 @@ import {
   useProject,
   useThreadCheckpointSummaries,
   useQuietThreadShell,
-  useQuietThreadVisibleTurnItems,
   useQuietThreadProjection,
 } from "../state/entities";
 import { useClientSettings, updateClientSettings } from "../hooks/useSettings";
@@ -335,30 +332,13 @@ export default function DiffPanel({
   // way into the panel lands on its latest turn.
   const turnDiffsOnly = !isGitRepo && hasRepositoryChanges;
   const diffSelection: ResolvedDiffPanelSelection =
-    turnDiffsOnly &&
-    latestTurn !== undefined &&
-    storedDiffSelection.kind !== "turn" &&
-    storedDiffSelection.kind !== "tool-call"
+    turnDiffsOnly && latestTurn !== undefined && storedDiffSelection.kind !== "turn"
       ? { kind: "turn", turnId: latestTurn.runId, filePath: null, revealRequestId: 0 }
       : storedDiffSelection;
   const rememberedBaseRef = useDiffPanelStore((state) =>
     selectThreadBranchBaseRef(state, panelThreadRef),
   );
-  const toolCallSelection = diffSelection.kind === "tool-call" ? diffSelection : null;
-  // Turn and git diffs name files from the repository root; a tool call's diff names them as
-  // its provider recorded them, absolute or relative to the workspace.
-  const diffPathRepositoryRoot = toolCallSelection ? undefined : activeRepositoryRoot;
   const isGitSelection = diffSelection.kind === "branch" || diffSelection.kind === "unstaged";
-  const toolCallItems = useQuietThreadVisibleTurnItems(toolCallSelection ? routeThreadRef : null);
-  const toolCallDetail = useTurnItemDetail(
-    toolCallSelection && routeThreadRef
-      ? {
-          ...resolveToolCallDiffTarget(toolCallSelection, toolCallItems),
-          environmentId: routeThreadRef.environmentId,
-        }
-      : null,
-  );
-  const toolCallItem = toolCallDetail.data?.item;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- rewrites the persisted diff store selection to the latest turn when the selected turn disappears
   useEffect(() => {
@@ -381,11 +361,7 @@ export default function DiffPanel({
       : (orderedTurnDiffSummaries.find((summary) => summary.runId === selectedRunId) ??
         orderedTurnDiffSummaries[0]);
   const selectedCheckpointTurnCount = selectedTurn?.checkpointTurnCount;
-  const reviewSectionId = toolCallSelection
-    ? `tool-call:${toolCallSelection.threadId}:${toolCallSelection.itemId}`
-    : selectedTurn
-      ? `turn:${selectedTurn.runId}`
-      : selectedGitScope;
+  const reviewSectionId = selectedTurn ? `turn:${selectedTurn.runId}` : selectedGitScope;
   const collapseScopeKey = panelThreadRef
     ? `${panelThreadRef.environmentId}:${panelThreadRef.threadId}:${reviewSectionId}`
     : null;
@@ -462,18 +438,13 @@ export default function DiffPanel({
     gt("Automatic", { $context: "compare against the default base ref" });
   const selectedGitScopeLabel = selectedGitScope === "unstaged" ? gt("Uncommitted") : gt("Changes");
   const selectedTurnLabel = gt("Turn {count}", { count: selectedCheckpointTurnCount ?? "?" });
-  const selectedScopeLabel = toolCallSelection
-    ? gt("Tool call")
-    : selectedRunId === null
+  const selectedScopeLabel =
+    selectedRunId === null
       ? selectedGitScopeLabel
       : selectedTurn?.runId === latestTurn?.runId
         ? gt("Latest turn")
         : selectedTurnLabel;
-  const reviewSectionTitle = toolCallSelection
-    ? gt("Tool call")
-    : selectedTurn
-      ? selectedTurnLabel
-      : selectedGitScopeLabel;
+  const reviewSectionTitle = selectedTurn ? selectedTurnLabel : selectedGitScopeLabel;
   const refreshPreviewQuery = branchDiffPreview.refresh;
   const refreshDiffFromUserAction = refreshPreviewQuery;
 
@@ -481,10 +452,6 @@ export default function DiffPanel({
   const preview = branchDiffPreview.data;
   const gitDiff = selectedGitSource?.diff;
 
-  const toolCallPreview =
-    toolCallSelection && toolCallItem?.type === "file_change"
-      ? toolCallDiff(toolCallItem, activeCwd, messages)
-      : null;
   const turnSections =
     selectedTurn && activeCheckpointDiff.data
       ? turnDiffSections(activeCheckpointDiff.data, threadFolderName)
@@ -498,33 +465,21 @@ export default function DiffPanel({
   const selectedSection =
     repositorySections.find((section) => section.key === repositoryFilter) ?? null;
   const shownSections = selectedSection ? [selectedSection] : repositorySections;
-  const selectedPatch = toolCallSelection
-    ? toolCallPreview?.patch
-    : selectedTurn
-      ? shownSections.length > 0
-        ? shownSections.map((section) => section.diff).join("\n")
-        : activeCheckpointDiff.data?.diff
-      : gitDiff;
+  const selectedPatch = selectedTurn
+    ? shownSections.length > 0
+      ? shownSections.map((section) => section.diff).join("\n")
+      : activeCheckpointDiff.data?.diff
+    : gitDiff;
   const isSelectedPatchTruncated =
-    toolCallPreview?.truncated === true ||
     (isGitSelection && selectedGitSource?.truncated === true) ||
-    (!toolCallSelection &&
-      selectedTurn !== undefined &&
+    (selectedTurn !== undefined &&
       selectedPatch?.endsWith(CHECKPOINT_DIFF_TRUNCATED_MARKER) === true);
-  const selectedPatchQuery = toolCallSelection
-    ? toolCallDetail
-    : selectedTurn
-      ? activeCheckpointDiff
-      : branchDiffPreview;
+  const selectedPatchQuery = selectedTurn ? activeCheckpointDiff : branchDiffPreview;
   const isLoadingSelectedPatch =
     selectedPatchQuery.isPending &&
     (selectedPatchQuery.data === null ||
       (isGitSelection && preview?.incomplete === true && selectedGitSource?.files?.length === 0));
-  const selectedPatchError = toolCallSelection
-    ? toolCallDetail.error
-    : selectedTurn
-      ? activeCheckpointDiff.error
-      : branchDiffPreview.error;
+  const selectedPatchError = selectedTurn ? activeCheckpointDiff.error : branchDiffPreview.error;
   const hasResolvedPatch = typeof selectedPatch === "string";
   const hasNoNetChanges =
     hasResolvedPatch &&
@@ -543,20 +498,9 @@ export default function DiffPanel({
       : getRenderablePatch(
           lazySource ? undefined : selectedPatch,
           `diff-panel:${resolvedTheme}`,
-          {
-            compactPartialHunkOffsets: isGitSelection,
-            ...(toolCallSelection ? { ignoreWhitespace: diffIgnoreWhitespace } : {}),
-          },
+          { compactPartialHunkOffsets: isGitSelection },
           messages,
         );
-  const recordedToolCallFileCount =
-    toolCallSelection && toolCallItem?.type === "file_change"
-      ? (toolCallItem.changes?.length ?? 0)
-      : 0;
-  const omittedToolCallFiles =
-    renderablePatch?.kind === "files"
-      ? Math.max(0, recordedToolCallFileCount - renderablePatch.files.length)
-      : 0;
   const fileStats = new Map(lazySource?.files?.map((file) => [file.path, file]));
   const sourceLineStat =
     isGitSelection && selectedGitSource?.files
@@ -643,10 +587,9 @@ export default function DiffPanel({
     return { ...entry, fileKey: `${pathKey}:${occurrence}` };
   });
   const diffFileKeys = renderableFileEntries.map((file) => file.fileKey);
-  const defaultCollapsedDiffFileKeys =
-    !toolCallSelection && settings.diffFilesCollapsed
-      ? new Set(diffFileKeys)
-      : EMPTY_COLLAPSED_DIFF_FILE_KEYS;
+  const defaultCollapsedDiffFileKeys = settings.diffFilesCollapsed
+    ? new Set(diffFileKeys)
+    : EMPTY_COLLAPSED_DIFF_FILE_KEYS;
   const storedCollapsedDiffFileKeys = useDiffPanelSessionStore((state) =>
     collapseScopeKey ? state.collapsedFileKeysByScopeKey[collapseScopeKey] : undefined,
   );
@@ -793,7 +736,7 @@ export default function DiffPanel({
       threadRef: repositoryFile?.insideThreadFolder === false ? null : panelThreadRef,
       filePath: repositoryFile?.insideThreadFolder === false ? repositoryFile.path : filePath,
       activeCwd: repositoryFile?.insideThreadFolder === false ? repositoryFile.cwd : activeCwd,
-      repositoryRoot: repositoryFile ? undefined : diffPathRepositoryRoot,
+      repositoryRoot: repositoryFile ? undefined : activeRepositoryRoot,
       openInEditor: (targetPath) => {
         void (async () => {
           const result = await openInFileManager(targetPath);
@@ -864,9 +807,8 @@ export default function DiffPanel({
     if (selectedGitScope === "unstaged") selectGitScope("unstaged");
   };
   const selectedTurnValue = selectedTurn ? `turn:${selectedTurn.runId}` : "";
-  const selectedScopeValue = toolCallSelection
-    ? ""
-    : selectedRunId === null
+  const selectedScopeValue =
+    selectedRunId === null
       ? selectedGitScope
       : selectedTurn?.runId === latestTurn?.runId
         ? "latest"
@@ -1186,7 +1128,7 @@ export default function DiffPanel({
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
           <T>Select a thread to inspect turn diffs.</T>
         </div>
-      ) : !isGitRepo && !hasRepositoryChanges && !toolCallSelection ? (
+      ) : !isGitRepo && !hasRepositoryChanges ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
           <T>Turn diffs are unavailable because this subject is not a git repository.</T>
         </div>
@@ -1223,52 +1165,20 @@ export default function DiffPanel({
                   : gt("This preview exceeds the size limit. Changes shown are incomplete.")}
               </p>
             )}
-            {omittedToolCallFiles > 0 && (
-              <p className="shrink-0 border-b border-border/70 bg-muted/40 px-3 py-1.5 text-2xs text-muted-foreground">
-                {gt(
-                  "This tool call changed {recorded} files. The recorded patch omits {omitted} of them.",
-                  {
-                    recorded: recordedToolCallFileCount,
-                    omitted: omittedToolCallFiles,
-                  },
-                )}
-              </p>
-            )}
             {selectedPatchError && !renderablePatch && (
               <div className="px-3">
                 <p className="mb-2 text-2xs text-error/80">{selectedPatchError}</p>
               </div>
             )}
-            {!renderablePatch && toolCallPreview && toolCallPreview.content.length > 0 ? (
-              <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 text-xs">
-                <p className="text-muted-foreground">
-                  <T>The provider recorded file content without a diff.</T>
-                </p>
-                {toolCallPreview.content.map(({ label, text }) => (
-                  <div key={label} className="space-y-1">
-                    <p className="text-muted-foreground">{label}</p>
-                    <pre
-                      className={cn(
-                        "overflow-auto font-mono text-2xs",
-                        wordWrap && "whitespace-pre-wrap wrap-break-word",
-                      )}
-                    >
-                      {text === "" ? gt("Empty content.") : text}
-                    </pre>
-                  </div>
-                ))}
-              </div>
-            ) : !renderablePatch && !lazySource ? (
+            {!renderablePatch && !lazySource ? (
               isLoadingSelectedPatch ? (
                 <DiffPanelLoadingState
                   label={
-                    toolCallSelection
-                      ? gt("Loading tool call diff...")
-                      : selectedTurn
-                        ? gt("Loading checkpoint diff...")
-                        : selectedGitScope === "unstaged"
-                          ? gt("Loading uncommitted changes...")
-                          : gt("Loading changes...")
+                    selectedTurn
+                      ? gt("Loading checkpoint diff...")
+                      : selectedGitScope === "unstaged"
+                        ? gt("Loading uncommitted changes...")
+                        : gt("Loading changes...")
                   }
                 />
               ) : (
@@ -1304,7 +1214,7 @@ export default function DiffPanel({
                           environmentId: activeThread?.environmentId ?? null,
                           filePath,
                           workspaceRoot: activeCwd,
-                          repositoryRoot: repositoryFile ? undefined : diffPathRepositoryRoot,
+                          repositoryRoot: repositoryFile ? undefined : activeRepositoryRoot,
                         }
                       : {
                           environmentId: activeThread?.environmentId ?? null,
