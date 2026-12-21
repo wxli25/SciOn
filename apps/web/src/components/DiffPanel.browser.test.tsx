@@ -3,15 +3,12 @@ import { scopeProjectRef, scopedThreadKey } from "@t3tools/client-runtime/enviro
 import {
   DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
-  CheckpointRef,
-  CheckpointScopeId,
   ProjectId,
   RunId,
   ThreadId,
   TurnItemId,
   type AssetResource,
   type ClientSettings,
-  type OrchestrationGetTurnDiffResult,
   type ReviewDiffPreviewInput,
   type ReviewDiffPreviewResult,
   type ReviewDiffPreviewSource,
@@ -42,6 +39,8 @@ const state = vi.hoisted(() => ({
   },
   toolCallDetailReads: [] as unknown[],
   turnItemListReads: [] as unknown[],
+  checkpointSummaryReads: [] as unknown[],
+  checkpointDiffReads: [] as unknown[],
   config: null as unknown as Atom.Atom<null>,
   status: null as unknown as ResultAtom<VcsStatusResult>,
   statusByCwd: new Map<string, ResultAtom<VcsStatusResult>>(),
@@ -49,8 +48,6 @@ const state = vi.hoisted(() => ({
   previewInputs: [] as ReviewDiffPreviewInput[],
   commitListReads: 0,
   refListReads: 0,
-  checkpoints: [] as unknown[],
-  checkpointDiff: null as Partial<OrchestrationGetTurnDiffResult> | null,
 }));
 
 vi.mock("~/state/server", () => ({
@@ -85,7 +82,11 @@ vi.mock("~/state/vcs", () => ({
 vi.mock("~/state/entities", () => ({
   useQuietThreadShell: () => state.thread,
   useProject: () => state.project,
-  useThreadCheckpointSummaries: () => state.checkpoints,
+  // Only a call spy: nothing may read the thread's turn summaries.
+  useThreadCheckpointSummaries: (ref: unknown) => {
+    state.checkpointSummaryReads.push(ref);
+    return [];
+  },
   // Only a call spy: nothing may list the thread's turn items to find a tool call.
   useQuietThreadVisibleTurnItems: (ref: unknown) => {
     state.turnItemListReads.push(ref);
@@ -109,7 +110,11 @@ vi.mock("~/hooks/useTheme", () => ({
   subscribeRenderedAppearance: () => () => {},
 }));
 vi.mock("~/state/queries", () => ({
-  useCheckpointDiff: () => ({ data: state.checkpointDiff, error: null, isPending: false }),
+  // Only a call spy: nothing may read a checkpoint diff.
+  useCheckpointDiff: (target: unknown) => {
+    state.checkpointDiffReads.push(target);
+    return { data: null, error: null, isPending: false };
+  },
   // Only a call spy: nothing may read a tool call's recorded patch.
   useTurnItemDetail: (target: unknown) => {
     state.toolCallDetailReads.push(target);
@@ -191,6 +196,8 @@ function setup(failedBaseRef: string | null) {
     state.refListReads = 0;
     state.toolCallDetailReads.length = 0;
     state.turnItemListReads.length = 0;
+    state.checkpointSummaryReads.length = 0;
+    state.checkpointDiffReads.length = 0;
     useDiffPanelStore.setState({
       byThreadKey: {},
       branchBaseRefByThreadKey: {},
@@ -208,8 +215,6 @@ function setup(failedBaseRef: string | null) {
   state.project = { workspaceRoot: "/project", repositoryIdentity: null };
   state.statusByCwd.clear();
   state.taskFolder = null;
-  state.checkpoints = [];
-  state.checkpointDiff = null;
   const patch = Atom.make<AsyncResult.AsyncResult<ReviewDiffPreviewSource, Error>>(
     AsyncResult.initial(),
   );
@@ -544,29 +549,24 @@ it.each([
   await expect.element(image).not.toHaveAttribute("src", firstSrc);
 });
 
-it("says a turn diff cut off at the server's size limit is incomplete", async () => {
+it("says a Git diff cut off at the server's size limit is incomplete", async () => {
   using context = setup("origin/orphan");
-  state.checkpoints = [
-    {
-      runId: "run",
-      checkpointTurnCount: 1,
-      checkpointRef: "ref",
-      status: "ready",
-      files: [],
-      assistantMessageId: null,
-      completedAt: "2026-01-01T00:00:00Z",
-    },
-  ];
-  state.checkpointDiff = {
-    diff: "diff --git a/first.txt b/first.txt\n--- a/first.txt\n+++ b/first.txt\n@@ -0,0 +1 @@\n+visible\n\n[truncated]",
+  const metadata = preview();
+  // The server cut the patch and says so; it lists no files to load one by one.
+  const source: ReviewDiffPreviewSource = {
+    id: "branch",
+    kind: "branch-range",
+    title: "Changes",
+    baseRef: "main",
+    headRef: "dev",
+    diff: "diff --git a/first.txt b/first.txt\n--- a/first.txt\n+++ b/first.txt\n@@ -0,0 +1 @@\n+visible\n",
+    diffHash: "cut",
+    truncated: true,
   };
-  // A turn picked before the panel's turn menu was retired.
-  const key = scopedThreadKey(context.threadRef);
-  useDiffPanelStore.setState({
-    byThreadKey: {
-      [key]: { kind: "turn", turnId: RunId.make("run"), filePath: null, revealRequestId: 1 },
-    },
-  });
+  state.previews.set(
+    "origin/orphan",
+    Atom.make(AsyncResult.success({ ...metadata, sources: [source] })),
+  );
   await using screen = await render(
     <RegistryContext.Provider value={context.registry}>
       <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
@@ -578,163 +578,8 @@ it("says a turn diff cut off at the server's size limit is incomplete", async ()
   await expect
     .element(screen.getByText("This preview exceeds the size limit. Changes shown are incomplete."))
     .toBeVisible();
-});
-
-it("shows a turn's repositories in a folder that is not a Git repository", async () => {
-  using context = setup("origin/orphan");
-  state.status = Atom.make(
-    AsyncResult.success({
-      isRepo: false,
-      hasPrimaryRemote: false,
-      isDefaultRef: false,
-      refName: null,
-      hasWorkingTreeChanges: false,
-      workingTree: { files: [], insertions: 0, deletions: 0 },
-      hasUpstream: false,
-      aheadCount: 0,
-      behindCount: 0,
-      pr: null,
-    }),
-  );
-  const patch = (path: string) =>
-    `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-before\n+after\n`;
-  const repository = (name: string) => ({
-    scopeId: CheckpointScopeId.make(`scope-${name}`),
-    name,
-    repositoryPath: `${cwd}/${name}`,
-    cwd: `${cwd}/${name}`,
-    relativePath: name,
-    files: [{ path: "README.md", kind: "modified", additions: 1, deletions: 1 }],
-    baselineMissing: false,
-  });
-  state.checkpoints = [
-    {
-      runId: RunId.make("run-1"),
-      checkpointTurnCount: 1,
-      checkpointRef: CheckpointRef.make("refs/t3/root-1"),
-      status: "missing",
-      files: [],
-      repositories: [repository("api"), repository("web")],
-      assistantMessageId: null,
-      completedAt: "2026-11-10T00:00:00.000Z",
-    },
-  ];
-  state.checkpointDiff = {
-    threadId: context.threadRef.threadId,
-    fromTurnCount: 0,
-    toTurnCount: 1,
-    diff: "",
-    repositories: ["api", "web"].map((name) => ({
-      name,
-      repositoryPath: `${cwd}/${name}`,
-      relativePath: name,
-      diff: patch("README.md"),
-    })),
-  };
-  await using screen = await render(
-    <RegistryContext.Provider value={context.registry}>
-      <div style={{ height: 600, width: 390, display: "flex", flexDirection: "column" }}>
-        <DiffPanel
-          mode="embedded"
-          composerDraftTarget={context.threadRef}
-          workspaceMutationId={null}
-          visible
-        />
-      </div>
-    </RegistryContext.Provider>,
-  );
-  const api = screen.getByRole("button", { name: "Collapse api/README.md", exact: true });
-  const web = screen.getByRole("button", { name: "Collapse web/README.md", exact: true });
-  await expect.element(api).toBeVisible();
-  await expect.element(web).toBeVisible();
-  // The turn's label stays readable in a phone-width panel, as text to read: no picker offers
-  // another turn or a single repository, so both repositories show.
-  await expect.element(screen.getByText("Latest turn", { exact: true })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
-  expect(screen.getByRole("button", { name: "Repository:" }).query()).toBeNull();
-});
-
-// A build before the panel's turn menu was retired saved the turn and the repository it showed.
-it("shows the latest turn's repositories over a saved turn whose run is gone, and keeps the record", async () => {
-  using context = setup("origin/orphan");
-  // A plain folder holding repositories: its turns are the only diff the panel has.
-  state.status = Atom.make(
-    AsyncResult.success({
-      isRepo: false,
-      hasPrimaryRemote: false,
-      isDefaultRef: false,
-      refName: null,
-      hasWorkingTreeChanges: false,
-      workingTree: { files: [], insertions: 0, deletions: 0 },
-      hasUpstream: false,
-      aheadCount: 0,
-      behindCount: 0,
-      pr: null,
-    }),
-  );
-  const patch = (path: string) =>
-    `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-before\n+after\n`;
-  const repository = (name: string) => ({
-    scopeId: CheckpointScopeId.make(`scope-${name}`),
-    name,
-    repositoryPath: `${cwd}/${name}`,
-    cwd: `${cwd}/${name}`,
-    relativePath: name,
-    files: [{ path: "README.md", kind: "modified", additions: 1, deletions: 1 }],
-    baselineMissing: false,
-  });
-  const checkpoint = (runId: string, turnCount: number, names: string[]) => ({
-    runId: RunId.make(runId),
-    checkpointTurnCount: turnCount,
-    checkpointRef: CheckpointRef.make(`refs/t3/root-${turnCount}`),
-    status: "missing",
-    files: [],
-    repositories: names.map(repository),
-    assistantMessageId: null,
-    completedAt: `2026-11-${String(turnCount).padStart(2, "0")}T00:00:00.000Z`,
-  });
-  state.checkpoints = [
-    checkpoint("run-older", 1, ["api"]),
-    checkpoint("run-latest", 2, ["api", "web"]),
-  ];
-  state.checkpointDiff = {
-    threadId: context.threadRef.threadId,
-    fromTurnCount: 1,
-    toTurnCount: 2,
-    diff: "",
-    repositories: ["api", "web"].map((name) => ({
-      name,
-      repositoryPath: `${cwd}/${name}`,
-      relativePath: name,
-      diff: patch("README.md"),
-    })),
-  };
-  const key = scopedThreadKey(context.threadRef);
-  // Saved as that build wrote it: narrowed to one repository, from a run the thread no longer has.
-  const saved: DiffPanelSelection = {
-    kind: "turn",
-    turnId: RunId.make("run-gone"),
-    filePath: null,
-    revealRequestId: 3,
-    repository: `${cwd}/web`,
-  };
-  useDiffPanelStore.setState({ byThreadKey: { [key]: saved } });
-  await using screen = await render(
-    <RegistryContext.Provider value={context.registry}>
-      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
-        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
-      </div>
-    </RegistryContext.Provider>,
-  );
-  const api = screen.getByRole("button", { name: "Collapse api/README.md", exact: true });
-  const web = screen.getByRole("button", { name: "Collapse web/README.md", exact: true });
-  await expect.element(api).toBeVisible();
-  await expect.element(web).toBeVisible();
-  // The label names the turn actually shown, which is the latest one, not the one saved.
-  await expect.element(screen.getByText("Latest turn", { exact: true })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
-  // Showing that turn wrote nothing back: the gone run and the filter stay as saved.
-  expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+  expect(state.checkpointSummaryReads).toEqual([]);
+  expect(state.checkpointDiffReads).toEqual([]);
 });
 
 // Paths as git's numstat reports them; the parsed patch keeps their edge whitespace.
@@ -742,25 +587,20 @@ it.each([
   { path: " leading.ts", name: " leading.ts" },
   { path: "src/trailing.ts ", name: "src/trailing.ts " },
 ])(
-  "leaves the saved turn file $path collapsed, toggles it on click and keeps the record",
+  "shows Git changes over a saved turn file $path without revealing it, and keeps the record",
   async ({ path, name }) => {
     using context = setup("origin/orphan");
     state.diffFilesCollapsed = true;
-    state.checkpoints = [
-      {
-        runId: "run",
-        checkpointTurnCount: 1,
-        checkpointRef: "ref",
-        status: "ready",
-        files: [],
-        assistantMessageId: null,
-        completedAt: "2026-01-01T00:00:00Z",
-      },
-    ];
-    state.checkpointDiff = {
+    const metadata = preview();
+    const source = {
+      ...metadata.sources[0]!,
       diff: `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\t\n@@ -0,0 +1 @@\n+revealed\n`,
+      patchesDeferred: false,
+      files: [{ path, previousPath: null, additions: 1, deletions: 0 }],
     };
-    // A turn file picked before the panel's turn menu was retired.
+    state.previews.set(null, Atom.make(AsyncResult.success({ ...metadata, sources: [source] })));
+    // A turn file picked before the panel's turn view was retired. The base ref set up with the
+    // thread stays remembered apart from it, and no diff of it answers.
     const key = scopedThreadKey(context.threadRef);
     const saved: DiffPanelSelection = {
       kind: "turn",
@@ -791,12 +631,172 @@ it.each([
     await userEvent.click(expanded);
     await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
 
-    // Neither showing that turn nor folding its file wrote anything back to the saved record.
+    // Every diff read is the thread folder's branch range against the automatic base: neither the
+    // remembered base ref nor anything saved with the turn names a request.
+    expect(state.previewInputs.length).toBeGreaterThan(0);
+    for (const input of state.previewInputs) {
+      expect(input).toMatchObject({ cwd, sourceKind: "branch-range" });
+      expect(input).not.toHaveProperty("baseRef");
+    }
+    // No turn summary or checkpoint is read to find a diff.
+    expect(state.checkpointSummaryReads).toEqual([]);
+    expect(state.checkpointDiffReads).toEqual([]);
+
+    // Neither showing the changes nor folding a file wrote anything back to the saved record or
+    // to the base ref remembered apart from it.
     const record = useDiffPanelStore.getState().byThreadKey[key];
     expect(record).toBe(saved);
     expect(record).toMatchObject({ filePath: path, revealRequestId: 1 });
+    expect(useDiffPanelStore.getState().branchBaseRefByThreadKey).toEqual({
+      [key]: "origin/orphan",
+    });
   },
 );
+
+// A build before the panel's turn view was retired saved the turn and the repository it showed.
+it("shows the thread folder's Git changes over a saved turn's gone run and repository, and keeps the record", async () => {
+  using context = setup("origin/orphan");
+  // The saved repository is one the thread can still pick, so a saved filter left in use would
+  // change what shows.
+  const repository = `${cwd}/web`;
+  state.project = { ...state.project, trackedFolders: [{}] };
+  state.taskFolder = Atom.make(
+    AsyncResult.success({
+      taskFolder: {
+        root: cwd,
+        repositories: [{ repositoryPath: repository, name: "web", worktreePath: repository }],
+      },
+    }),
+  );
+  const key = scopedThreadKey(context.threadRef);
+  // Saved as that build wrote it: narrowed to one repository, from a run the thread no longer
+  // has, over a base ref that stays remembered apart from it.
+  const saved: DiffPanelSelection = {
+    kind: "turn",
+    turnId: RunId.make("run-gone"),
+    filePath: null,
+    revealRequestId: 3,
+    repository,
+  };
+  useDiffPanelStore.setState({
+    byThreadKey: { [key]: saved },
+    branchBaseRefByThreadKey: { [key]: "main" },
+  });
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </div>
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+  // The default scope is checked and named; no turn is.
+  await expect
+    .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
+    .toBeVisible();
+  await expect.element(screen.getByText("Latest turn", { exact: true })).not.toBeInTheDocument();
+  // The thread folder is the repository read, not the one saved with the turn.
+  await expect
+    .element(screen.getByRole("button", { name: "Repository: Subject folder", exact: true }))
+    .toBeVisible();
+
+  // Every diff read is the thread folder's branch range against the automatic base: the gone
+  // run, the saved repository and the remembered base ref name none of them.
+  expect(state.previewInputs.length).toBeGreaterThan(0);
+  for (const input of state.previewInputs) {
+    expect(input).toMatchObject({ cwd, sourceKind: "branch-range" });
+    expect(input).not.toHaveProperty("baseRef");
+  }
+  // No turn summary or checkpoint is read to find the gone run's diff.
+  expect(state.checkpointSummaryReads).toEqual([]);
+  expect(state.checkpointDiffReads).toEqual([]);
+
+  // Showing the changes wrote nothing back: the record and the base ref stay as saved.
+  expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+  expect(useDiffPanelStore.getState().branchBaseRefByThreadKey).toEqual({ [key]: "main" });
+});
+
+const unavailableMessage = "Changes are unavailable because this subject is not a Git repository.";
+
+function notARepository(): ResultAtom<VcsStatusResult> {
+  return Atom.make(
+    AsyncResult.success({
+      isRepo: false,
+      hasPrimaryRemote: false,
+      isDefaultRef: false,
+      refName: null,
+      hasWorkingTreeChanges: false,
+      workingTree: { files: [], insertions: 0, deletions: 0 },
+      hasUpstream: false,
+      aheadCount: 0,
+      behindCount: 0,
+      pr: null,
+    }),
+  );
+}
+
+// A build before the panel's turn view was retired saved a plain folder's turns, which were the
+// only diff it had.
+it("says changes are unavailable in a folder that is not a Git repository, without reading a saved turn", async () => {
+  using context = setup("origin/orphan");
+  state.status = notARepository();
+  const key = scopedThreadKey(context.threadRef);
+  const saved: DiffPanelSelection = {
+    kind: "turn",
+    turnId: RunId.make("run"),
+    filePath: "README.md",
+    revealRequestId: 2,
+    repository: `${cwd}/api`,
+  };
+  useDiffPanelStore.setState({ byThreadKey: { [key]: saved } });
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </div>
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
+  // No scope or repository is there to pick, and nothing asked for a diff.
+  expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+  expect(screen.getByRole("button", { name: "Repository:" }).query()).toBeNull();
+  expect(state.previewInputs).toEqual([]);
+  // The saved turn is no way around it: no turn summary or checkpoint is read.
+  expect(state.checkpointSummaryReads).toEqual([]);
+  expect(state.checkpointDiffReads).toEqual([]);
+  expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+});
+
+it("says changes are unavailable in a plain folder that is not a Git repository, without asking for a diff", async () => {
+  using context = setup("origin/orphan");
+  state.status = notARepository();
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <div style={{ height: 600, width: 390, display: "flex", flexDirection: "column" }}>
+        <DiffPanel
+          mode="embedded"
+          composerDraftTarget={context.threadRef}
+          workspaceMutationId={null}
+          visible
+        />
+      </div>
+    </RegistryContext.Provider>,
+  );
+  // The notice stays readable in a phone-width panel.
+  await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
+  // No scope or repository is there to pick, and nothing asked for a diff.
+  expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+  expect(screen.getByRole("button", { name: "Repository:" }).query()).toBeNull();
+  expect(state.previewInputs).toEqual([]);
+  expect(state.checkpointSummaryReads).toEqual([]);
+  expect(state.checkpointDiffReads).toEqual([]);
+  // The Git scope saved for the thread is left as it was.
+  const key = scopedThreadKey(context.threadRef);
+  expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({
+    kind: "branch",
+    baseRef: "origin/orphan",
+  });
+});
 
 // A build before the panel's tool call view was retired saved tool call selections.
 it.each([

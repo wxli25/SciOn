@@ -8,7 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { CHECKPOINT_DIFF_TRUNCATED_MARKER, type ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts";
 import { ArrowRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import { useFilesystemReadAccess } from "~/state/filesystem";
@@ -16,7 +16,6 @@ import { useOpenInFileManager } from "../fileManager";
 import { useFileContextMenuHandler } from "../fileContextMenu";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { openDiffFilePrimaryAction, resolveDiffPathForWorkspace } from "../diffFileActions";
-import { useCheckpointDiff } from "~/state/queries";
 import {
   revisionedQuery,
   workingTreeStatusRevision,
@@ -39,18 +38,12 @@ import {
   buildFileDiffEntries,
   getDiffLineStat,
   getRenderablePatch,
-  getRenderablePatchSections,
   useDiffThemeName,
   resolveFileDiffPath,
 } from "../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../lib/syntaxHighlighting";
 import { LIVE_REFRESH_MIN_INTERVAL_MS, useLiveRefresh } from "../hooks/useLiveRefresh";
-import {
-  useProject,
-  useThreadCheckpointSummaries,
-  useQuietThreadShell,
-  useQuietThreadProjection,
-} from "../state/entities";
+import { useProject, useQuietThreadProjection, useQuietThreadShell } from "../state/entities";
 import { useClientSettings } from "../hooks/useSettings";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
@@ -81,25 +74,18 @@ import { DiffFileLoadingBoundary } from "./diffs/DiffFileLoadingBoundary";
 import { DiffFileStatus } from "./diffs/DiffFileStatus";
 import { useThreadRouteRef } from "../hooks/useThreadRouteTarget";
 import {
-  isRelativePathInsideFolder,
-  repositorySectionForPath,
   threadChangedRepositories,
   threadGitRepositories,
-  turnDiffSections,
-  type TurnDiffSection,
 } from "@t3tools/client-runtime/state/thread-repositories";
 
 type DiffThemeType = "light" | "dark";
-/**
- * The selection as the panel reads it. A saved turn's file and reveal request served the retired
- * file reveal: the record keeps them, and nothing reads them.
- */
-type ShownDiffSelection =
-  | Exclude<ResolvedDiffPanelSelection, { kind: "turn" }>
-  | Pick<Extract<ResolvedDiffPanelSelection, { kind: "turn" }>, "kind" | "turnId">;
+/** The selection as the panel reads it: a Git scope, which is all it can show. */
+type GitDiffSelection = Exclude<ResolvedDiffPanelSelection, { kind: "turn" }>;
+// A turn picked before the panel's turn view was retired reads as the default branch. The record
+// keeps its turn, file and repository: nothing reads them, and nothing is written back.
+const TURN_READ_AS_DEFAULT: GitDiffSelection = { kind: "branch", baseRef: null };
 const THREAD_FOLDER = "__thread_folder__";
 const NO_GIT_REPOSITORIES: ReturnType<typeof threadChangedRepositories> = Object.freeze([]);
-const NO_TURN_DIFF_SECTIONS: ReadonlyArray<TurnDiffSection> = [];
 
 const EMPTY_COLLAPSED_DIFF_FILE_KEYS: ReadonlySet<string> = new Set();
 
@@ -213,7 +199,6 @@ export default function DiffPanel({
   const diffIgnoreWhitespace = settings.diffIgnoreWhitespace;
 
   const routeThreadRef = useThreadRouteRef();
-  const activeThreadId = routeThreadRef?.threadId ?? null;
   const serverThread = useQuietThreadShell(routeThreadRef);
   // A new thread has no server thread yet; its draft names the checkout to diff.
   const draftThread = useComposerDraftStore((store) =>
@@ -262,7 +247,6 @@ export default function DiffPanel({
   );
   const threadFolderIsRepo = gitStatusQuery.data?.isRepo ?? true;
   // The checkout the Git scopes read: the thread's folder, or a repository the thread changed.
-  // A plain folder has no history of its own, so it starts on the latest one changed.
   const repositoryStructure = useQuietThreadProjection(routeThreadRef);
   const tracksFolders = (activeProject?.trackedFolders?.length ?? 0) > 0;
   const threadWorktreePath = activeThread?.worktreePath ?? null;
@@ -298,63 +282,20 @@ export default function DiffPanel({
     (threadFolderIsRepo ? null : (gitRepositories[0] ?? null));
   const gitCwd = gitRepository?.cwd ?? activeCwd;
   const isGitRepo = threadFolderIsRepo || gitRepository !== null;
-  const turnDiffSummaries = useThreadCheckpointSummaries(routeThreadRef);
-  const orderedTurnDiffSummaries = turnDiffSummaries.toSorted((left, right) => {
-    if (left.checkpointTurnCount !== right.checkpointTurnCount) {
-      return right.checkpointTurnCount - left.checkpointTurnCount;
-    }
-    return right.completedAt.localeCompare(left.completedAt);
-  });
-  const latestTurn = orderedTurnDiffSummaries[0];
-  const hasRepositoryChanges = turnDiffSummaries.some(
-    (summary) => summary.repositories !== undefined,
-  );
-  // A plain folder holding tracked repositories has no branch or working tree of its own; every
-  // way into the panel lands on its latest turn.
-  const turnDiffsOnly = !isGitRepo && hasRepositoryChanges;
-  const diffSelection: ShownDiffSelection =
-    turnDiffsOnly && latestTurn !== undefined && storedDiffSelection.kind !== "turn"
-      ? { kind: "turn", turnId: latestTurn.runId }
-      : storedDiffSelection;
   const rememberedBaseRef = useDiffPanelStore((state) =>
     selectThreadBranchBaseRef(state, panelThreadRef),
   );
-  const isGitSelection = diffSelection.kind === "branch" || diffSelection.kind === "unstaged";
-
-  const selectedRunId = diffSelection.kind === "turn" ? diffSelection.turnId : null;
+  const diffSelection: GitDiffSelection =
+    storedDiffSelection.kind === "turn" ? TURN_READ_AS_DEFAULT : storedDiffSelection;
   const selectedGitScope = diffSelection.kind === "unstaged" ? "unstaged" : "branch";
   const selectedBaseRef = diffSelection.kind === "branch" ? diffSelection.baseRef : null;
-  const selectedTurn =
-    selectedRunId === null
-      ? undefined
-      : (orderedTurnDiffSummaries.find((summary) => summary.runId === selectedRunId) ??
-        orderedTurnDiffSummaries[0]);
-  const selectedCheckpointTurnCount = selectedTurn?.checkpointTurnCount;
-  const reviewSectionId = selectedTurn ? `turn:${selectedTurn.runId}` : selectedGitScope;
+  const reviewSectionId = selectedGitScope;
   const collapseScopeKey = panelThreadRef
     ? `${panelThreadRef.environmentId}:${panelThreadRef.threadId}:${reviewSectionId}`
     : null;
   const codeViewMountKey = collapseScopeKey ?? reviewSectionId;
-  const selectedCheckpointRange =
-    typeof selectedCheckpointTurnCount === "number"
-      ? {
-          fromTurnCount: Math.max(0, selectedCheckpointTurnCount - 1),
-          toTurnCount: selectedCheckpointTurnCount,
-        }
-      : null;
-  const activeCheckpointDiff = useCheckpointDiff(
-    {
-      environmentId: activeThread?.environmentId ?? null,
-      threadId: activeThreadId,
-      fromTurnCount: selectedCheckpointRange?.fromTurnCount ?? null,
-      toTurnCount: selectedCheckpointRange?.toTurnCount ?? null,
-      ignoreWhitespace: diffIgnoreWhitespace,
-      cacheScope: selectedTurn ? `turn:${selectedTurn.runId}` : null,
-    },
-    { enabled: (isGitRepo || hasRepositoryChanges) && selectedTurn !== undefined },
-  );
   const branchDiffPreviewInput =
-    canReadFiles && isGitSelection && activeThread && gitCwd
+    canReadFiles && isGitRepo && activeThread && gitCwd
       ? {
           cwd: gitCwd,
           ...(selectedBaseRef ? { baseRef: selectedBaseRef } : {}),
@@ -364,7 +305,7 @@ export default function DiffPanel({
             selectedGitScope === "unstaged" ? ("working-tree" as const) : ("branch-range" as const),
         }
       : undefined;
-  const canRefreshGitDiff = isGitRepo && isGitSelection && activeThread != null && gitCwd != null;
+  const canRefreshGitDiff = isGitRepo && activeThread != null && gitCwd != null;
   // The repository the preview reads; the same query as the thread folder's when they match.
   const gitCwdStatusQuery = useEnvironmentQuery(
     selectedGitScope === "unstaged" && activeThread && gitCwd
@@ -406,45 +347,19 @@ export default function DiffPanel({
     selectedBaseRef ??
     gt("Automatic", { $context: "compare against the default base ref" });
   const selectedGitScopeLabel = selectedGitScope === "unstaged" ? gt("Uncommitted") : gt("Changes");
-  const selectedTurnLabel = gt("Turn {count}", { count: selectedCheckpointTurnCount ?? "?" });
-  const selectedScopeLabel =
-    selectedRunId === null
-      ? selectedGitScopeLabel
-      : selectedTurn?.runId === latestTurn?.runId
-        ? gt("Latest turn")
-        : selectedTurnLabel;
-  const reviewSectionTitle = selectedTurn ? selectedTurnLabel : selectedGitScopeLabel;
+  const reviewSectionTitle = selectedGitScopeLabel;
   const refreshPreviewQuery = branchDiffPreview.refresh;
   const refreshDiffFromUserAction = refreshPreviewQuery;
 
   const threadFolderName = activeProject?.title ?? gt("Subject folder");
   const preview = branchDiffPreview.data;
-  const gitDiff = selectedGitSource?.diff;
-
-  const turnSections =
-    selectedTurn && activeCheckpointDiff.data
-      ? turnDiffSections(activeCheckpointDiff.data, threadFolderName)
-      : NO_TURN_DIFF_SECTIONS;
-  // Sections only matter when a repository changed; otherwise the turn has its one patch. Every
-  // section shows: a saved repository filter narrows nothing.
-  const repositorySections = turnSections.some((section) => section.repositoryPath !== null)
-    ? turnSections
-    : NO_TURN_DIFF_SECTIONS;
-  const selectedPatch = selectedTurn
-    ? repositorySections.length > 0
-      ? repositorySections.map((section) => section.diff).join("\n")
-      : activeCheckpointDiff.data?.diff
-    : gitDiff;
-  const isSelectedPatchTruncated =
-    (isGitSelection && selectedGitSource?.truncated === true) ||
-    (selectedTurn !== undefined &&
-      selectedPatch?.endsWith(CHECKPOINT_DIFF_TRUNCATED_MARKER) === true);
-  const selectedPatchQuery = selectedTurn ? activeCheckpointDiff : branchDiffPreview;
+  const selectedPatch = selectedGitSource?.diff;
+  const isSelectedPatchTruncated = selectedGitSource?.truncated === true;
   const isLoadingSelectedPatch =
-    selectedPatchQuery.isPending &&
-    (selectedPatchQuery.data === null ||
-      (isGitSelection && preview?.incomplete === true && selectedGitSource?.files?.length === 0));
-  const selectedPatchError = selectedTurn ? activeCheckpointDiff.error : branchDiffPreview.error;
+    branchDiffPreview.isPending &&
+    (branchDiffPreview.data === null ||
+      (preview?.incomplete === true && selectedGitSource?.files?.length === 0));
+  const selectedPatchError = branchDiffPreview.error;
   const hasResolvedPatch = typeof selectedPatch === "string";
   const hasNoNetChanges =
     hasResolvedPatch &&
@@ -452,33 +367,28 @@ export default function DiffPanel({
     !preview?.incomplete &&
     (!selectedGitSource?.patchesDeferred || selectedGitSource.files?.length === 0);
   const lazySource =
-    isGitSelection &&
     (selectedGitSource?.truncated || selectedGitSource?.patchesDeferred) &&
     selectedGitSource.files?.length
       ? selectedGitSource
       : null;
-  const renderablePatch =
-    repositorySections.length > 0
-      ? getRenderablePatchSections(repositorySections, `diff-panel:${resolvedTheme}`)
-      : getRenderablePatch(
-          lazySource ? undefined : selectedPatch,
-          `diff-panel:${resolvedTheme}`,
-          { compactPartialHunkOffsets: isGitSelection },
-          messages,
-        );
+  const renderablePatch = getRenderablePatch(
+    lazySource ? undefined : selectedPatch,
+    `diff-panel:${resolvedTheme}`,
+    { compactPartialHunkOffsets: true },
+    messages,
+  );
   const fileStats = new Map(lazySource?.files?.map((file) => [file.path, file]));
-  const sourceLineStat =
-    isGitSelection && selectedGitSource?.files
-      ? selectedGitSource.files.reduce(
-          (total, file) => ({
-            additions: total.additions + file.additions,
-            deletions: total.deletions + file.deletions,
-          }),
-          { additions: 0, deletions: 0 },
-        )
-      : null;
+  const sourceLineStat = selectedGitSource?.files
+    ? selectedGitSource.files.reduce(
+        (total, file) => ({
+          additions: total.additions + file.additions,
+          deletions: total.deletions + file.deletions,
+        }),
+        { additions: 0, deletions: 0 },
+      )
+    : null;
   const currentLoadDiffFiles =
-    isGitSelection && activeThread && preview && selectedGitSource && canReadFiles
+    activeThread && preview && selectedGitSource && canReadFiles
       ? createGitDiffFileContentsLoader(getDiffFileContents, {
           environmentId: activeThread.environmentId,
           cwd: preview.cwd,
@@ -543,7 +453,6 @@ export default function DiffPanel({
   const isRefreshingDiff = branchDiffPreview.isPending || areFilePatchesPending;
   const pathOccurrences = new Map<string, number>();
   const renderableFileEntries = buildFileDiffEntries(renderableFiles).map((entry) => {
-    if (!isGitSelection) return entry;
     const { fileDiff } = entry;
     // Metadata's change type can be missing or differ from the patch's; key each path's identity by path.
     const pathKey = JSON.stringify([fileDiff.prevName ?? fileDiff.name, fileDiff.name]);
@@ -581,26 +490,16 @@ export default function DiffPanel({
   }));
   const pendingFiles = renderableFiles.filter((file) => file.cacheKey?.endsWith(":pending"));
   const diffLineStat = sourceLineStat ?? getDiffLineStat(renderableFiles);
-  // A tracked repository's file is named from the thread's folder; on disk it belongs to the
-  // repository's own folder, which may sit outside the thread's.
+  // A repository's Git scope lists paths from the repository's folder, which may sit outside the
+  // thread's.
   const repositoryFileTarget = (filePath: string) => {
-    // A Git scope of a repository lists paths from that repository's folder.
-    if (isGitSelection && gitRepository !== null) {
-      return { path: filePath, insideThreadFolder: false, cwd: gitRepository.cwd };
-    }
-    const match = repositorySectionForPath(repositorySections, filePath);
-    if (match === null) return null;
-    return {
-      path: match.path,
-      insideThreadFolder: isRelativePathInsideFolder(match.section.relativePath),
-      cwd: selectedTurn?.repositories?.find(
-        (repository) => repository.repositoryPath === match.section.repositoryPath,
-      )?.cwd,
-    };
+    return gitRepository !== null
+      ? { path: filePath, insideThreadFolder: false, cwd: gitRepository.cwd }
+      : null;
   };
   // Uncommitted and branch changes end at the working tree, the one version that can be shown.
   const workingTreeImagePath = (filePath: string) => {
-    if (!isGitSelection || !activeCwd || !isWorkspaceImagePreviewPath(filePath)) {
+    if (!activeCwd || !isWorkspaceImagePreviewPath(filePath)) {
       return null;
     }
     if (gitRepository !== null) return resolvePathLinkTarget(filePath, gitRepository.cwd);
@@ -713,8 +612,6 @@ export default function DiffPanel({
     selectBranchBaseRef(null);
     if (selectedGitScope === "unstaged") selectGitScope("unstaged");
   };
-  // A saved turn is not on the menu, so no scope is checked until a Git one is picked.
-  const selectedScopeValue = selectedRunId === null ? selectedGitScope : null;
   const selectScopeValue = (value: string) => {
     if (value === "unstaged" || value === "branch") selectGitScope(value);
   };
@@ -722,24 +619,20 @@ export default function DiffPanel({
   const headerRow = (
     <>
       <div className="@container/diff-refs flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
-        {/* A plain folder has no Git scope to pick, and no menu picks a turn: its label is text. */}
-        {turnDiffsOnly ? (
-          <span className="min-w-0 truncate text-xs text-muted-foreground">
-            {selectedScopeLabel}
-          </span>
-        ) : (
+        {/* A folder with no Git repository to read has no scope to pick. */}
+        {isGitRepo && (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={<Button size="xs" variant="secondary" />}
               className="max-w-full"
-              aria-label={gt("Diff scope: {scope}", { scope: selectedScopeLabel })}
+              aria-label={gt("Diff scope: {scope}", { scope: selectedGitScopeLabel })}
               data-workspace-focus-default
             >
-              <span className="truncate">{selectedScopeLabel}</span>
+              <span className="truncate">{selectedGitScopeLabel}</span>
               <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuRadioGroup value={selectedScopeValue} onValueChange={selectScopeValue}>
+              <DropdownMenuRadioGroup value={selectedGitScope} onValueChange={selectScopeValue}>
                 <DropdownMenuRadioItem value="branch" closeOnClick>
                   <span>
                     <T>Changes</T>
@@ -754,7 +647,7 @@ export default function DiffPanel({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        {isGitSelection && gitRepositories.length > 0 && (
+        {gitRepositories.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={<Button size="xs" variant="ghost-muted" />}
@@ -823,7 +716,7 @@ export default function DiffPanel({
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
-        {codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length) ? (
+        {codeViewFiles.length > 0 || (selectedGitSource?.files?.length ?? 0) > 0 ? (
           <DiffStatLabel
             additions={diffLineStat.additions}
             deletions={diffLineStat.deletions}
@@ -855,17 +748,13 @@ export default function DiffPanel({
     <DiffPanelShell mode={mode} header={headerRow}>
       {!activeThread ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
-          <T>Select a thread to inspect turn diffs.</T>
+          <T>Select a thread to inspect its changes.</T>
         </div>
-      ) : !isGitRepo && !hasRepositoryChanges ? (
+      ) : !isGitRepo ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
-          <T>Turn diffs are unavailable because this subject is not a git repository.</T>
+          <T>Changes are unavailable because this subject is not a Git repository.</T>
         </div>
-      ) : selectedRunId !== null && orderedTurnDiffSummaries.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
-          <T>No completed turns yet.</T>
-        </div>
-      ) : isGitSelection && !canReadFiles ? (
+      ) : !canReadFiles ? (
         fileAccess.isPending ? (
           <DiffPanelLoadingState label={gt("Checking file access...")} />
         ) : (
@@ -887,7 +776,7 @@ export default function DiffPanel({
             )}
             {isSelectedPatchTruncated && !lazySource && (
               <p className="shrink-0 border-b border-border/70 bg-muted/40 px-3 py-1.5 text-2xs text-muted-foreground">
-                {isGitSelection && selectedGitSource?.files && !preview?.incomplete
+                {selectedGitSource?.files && !preview?.incomplete
                   ? gt(
                       "This preview exceeds the size limit. Changes shown are incomplete. Totals include all changes.",
                     )
@@ -903,11 +792,9 @@ export default function DiffPanel({
               isLoadingSelectedPatch ? (
                 <DiffPanelLoadingState
                   label={
-                    selectedTurn
-                      ? gt("Loading checkpoint diff...")
-                      : selectedGitScope === "unstaged"
-                        ? gt("Loading uncommitted changes...")
-                        : gt("Loading changes...")
+                    selectedGitScope === "unstaged"
+                      ? gt("Loading uncommitted changes...")
+                      : gt("Loading changes...")
                   }
                 />
               ) : (
