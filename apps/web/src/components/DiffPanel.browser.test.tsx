@@ -798,6 +798,61 @@ it("says changes are unavailable in a plain folder that is not a Git repository,
   });
 });
 
+// The thread folder's Git status decides what the panel can show. Until it answers the panel knows
+// of no repository: it reads no diff, offers no scope, and does not call the folder plain.
+it.each([
+  { folder: "a Git repository", repo: true, waiting: false },
+  { folder: "a folder that is not one", repo: false, waiting: false },
+  { folder: "a Git repository", repo: true, waiting: true },
+  { folder: "a folder that is not one", repo: false, waiting: true },
+])(
+  "waits for the thread folder's Git status before reading a diff or calling the folder $folder, query waiting $waiting",
+  async ({ repo, waiting }) => {
+    using context = setup("origin/orphan");
+    useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
+    const ready = context.registry.get(repo ? state.status : notARepository());
+    const delayed = Atom.make<AsyncResult.AsyncResult<VcsStatusResult, Error>>(
+      AsyncResult.initial(waiting),
+    );
+    state.status = delayed;
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+          <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+        </div>
+      </RegistryContext.Provider>,
+    );
+    // The folder is still loading: no diff is read, no scope is offered, and no verdict shows.
+    expect(state.previewInputs).toEqual([]);
+    expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+    await expect.element(screen.getByText(unavailableMessage)).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("status", { name: "Loading changes...", exact: true }))
+      .toBeVisible();
+
+    // Only the answer decides: a repository gets the scope and its diff, a plain folder the notice.
+    await act(() => context.registry.set(delayed, ready));
+    if (repo) {
+      await expect
+        .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
+        .toBeVisible();
+      await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+      await expect.element(screen.getByText(unavailableMessage)).not.toBeInTheDocument();
+      expect(state.previewInputs.length).toBeGreaterThan(0);
+      for (const input of state.previewInputs) {
+        expect(input).toMatchObject({ cwd, sourceKind: "branch-range", baseRef: "main" });
+      }
+    } else {
+      await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
+      expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+      expect(state.previewInputs).toEqual([]);
+    }
+    // Waiting for the folder reads no turn summary or checkpoint either.
+    expect(state.checkpointSummaryReads).toEqual([]);
+    expect(state.checkpointDiffReads).toEqual([]);
+  },
+);
+
 // A build before the panel's tool call view was retired saved tool call selections.
 it.each([
   { label: "no base ref", baseRef: null },

@@ -231,8 +231,10 @@ export default function DiffPanel({
     serverConfig?.availableEditors ?? [],
   );
   const getDiffFileContents = useAtomCommand(reviewEnvironment.diffFileContents);
+  const hasGitStatusTarget =
+    activeThread !== null && activeThread !== undefined && activeCwd != null;
   const gitStatusQuery = useEnvironmentQuery(
-    activeThread !== null && activeThread !== undefined && activeCwd != null
+    hasGitStatusTarget
       ? vcsEnvironment.status({
           environmentId: activeThread.environmentId,
           input: { cwd: activeCwd },
@@ -245,7 +247,15 @@ export default function DiffPanel({
   const storedDiffSelection = useDiffPanelStore((state) =>
     selectThreadDiffPanelSelection(state.byThreadKey, panelThreadRef),
   );
-  const threadFolderIsRepo = gitStatusQuery.data?.isRepo ?? true;
+  // What the thread's folder is, once its Git status answers: null until then, so a folder still
+  // loading is neither read as a repository nor called plain. A status that failed with nothing
+  // to show reads as a repository: the diff read then reports what went wrong.
+  const threadFolderIsRepo: boolean | null =
+    gitStatusQuery.data !== null
+      ? gitStatusQuery.data.isRepo
+      : hasGitStatusTarget && gitStatusQuery.error === null
+        ? null
+        : true;
   // The checkout the Git scopes read: the thread's folder, or a repository the thread changed.
   const repositoryStructure = useQuietThreadProjection(routeThreadRef);
   const tracksFolders = (activeProject?.trackedFolders?.length ?? 0) > 0;
@@ -279,9 +289,12 @@ export default function DiffPanel({
   const [gitRepositoryPath, setGitRepositoryPath] = useState<string | null>(null);
   const gitRepository =
     gitRepositories.find((repository) => repository.repositoryPath === gitRepositoryPath) ??
-    (threadFolderIsRepo ? null : (gitRepositories[0] ?? null));
+    (threadFolderIsRepo === false ? (gitRepositories[0] ?? null) : null);
   const gitCwd = gitRepository?.cwd ?? activeCwd;
-  const isGitRepo = threadFolderIsRepo || gitRepository !== null;
+  // Until the folder's status answers no repository is confirmed, so none is read and no scope is
+  // offered, unless one of the thread's repositories is picked.
+  const isGitRepo = threadFolderIsRepo === true || gitRepository !== null;
+  const isGitStatusPending = threadFolderIsRepo === null && gitRepository === null;
   const rememberedBaseRef = useDiffPanelStore((state) =>
     selectThreadBranchBaseRef(state, panelThreadRef),
   );
@@ -664,7 +677,7 @@ export default function DiffPanel({
                 value={gitRepository?.repositoryPath ?? THREAD_FOLDER}
                 onValueChange={selectGitRepository}
               >
-                {threadFolderIsRepo ? (
+                {threadFolderIsRepo !== false ? (
                   <DropdownMenuRadioItem value={THREAD_FOLDER} closeOnClick>
                     <span className="min-w-0 truncate">{threadFolderName}</span>
                   </DropdownMenuRadioItem>
@@ -750,6 +763,8 @@ export default function DiffPanel({
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
           <T>Select a thread to inspect its changes.</T>
         </div>
+      ) : isGitStatusPending ? (
+        <DiffPanelLoadingState label={gt("Loading changes...")} />
       ) : !isGitRepo ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
           <T>Changes are unavailable because this subject is not a Git repository.</T>
