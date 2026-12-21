@@ -499,18 +499,18 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         }));
         return revision;
       },
-      open: (ref, kind) =>
+      open: (ref, kind) => {
+        if (isRetiredPanelKind(kind)) return;
         set((state) =>
-          isRetiredPanelKind(kind)
-            ? state
-            : userAction(state, scopedThreadKey(ref), (current) => {
-                if (kind === "preview") {
-                  const existing = current.surfaces.find((surface) => surface.kind === "preview");
-                  return upsertSurface(current, existing ?? browserSurface(null));
-                }
-                return upsertSurface(current, singletonSurface(kind));
-              }),
-        ),
+          userAction(state, scopedThreadKey(ref), (current) => {
+            if (kind === "preview") {
+              const existing = current.surfaces.find((surface) => surface.kind === "preview");
+              return upsertSurface(current, existing ?? browserSurface(null));
+            }
+            return upsertSurface(current, singletonSurface(kind));
+          }),
+        );
+      },
       openThread: (ref, threadId) =>
         set((state) =>
           rightPanelHostRef(ref).threadId === threadId
@@ -784,24 +784,24 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             isOpen: !current.isOpen,
           })),
         ),
-      toggle: (ref, kind) =>
+      toggle: (ref, kind) => {
+        if (isRetiredPanelKind(kind)) return;
         set((state) =>
-          isRetiredPanelKind(kind)
-            ? state
-            : userAction(state, scopedThreadKey(ref), (current) => {
-                const active = current.surfaces.find(
-                  (surface) => surface.id === current.activeSurfaceId,
-                );
-                if (current.isOpen && active?.kind === kind) {
-                  return { ...current, isOpen: false };
-                }
-                if (kind === "preview") {
-                  const existing = current.surfaces.find((surface) => surface.kind === "preview");
-                  return upsertSurface(current, existing ?? browserSurface(null));
-                }
-                return upsertSurface(current, singletonSurface(kind));
-              }),
-        ),
+          userAction(state, scopedThreadKey(ref), (current) => {
+            const active = current.surfaces.find(
+              (surface) => surface.id === current.activeSurfaceId,
+            );
+            if (current.isOpen && active?.kind === kind) {
+              return { ...current, isOpen: false };
+            }
+            if (kind === "preview") {
+              const existing = current.surfaces.find((surface) => surface.kind === "preview");
+              return upsertSurface(current, existing ?? browserSurface(null));
+            }
+            return upsertSurface(current, singletonSurface(kind));
+          }),
+        );
+      },
       setThreadPanelOpen: (ref, presentation, open) =>
         set((state) => ({
           threadPanelVisibilityByThreadKey: updateThreadPanelVisibilityMap(

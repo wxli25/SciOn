@@ -1,6 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
 import {
@@ -277,6 +277,27 @@ describe("rightPanelStore", () => {
 
     expect(useRightPanelStore.getState().byThreadKey).toBe(before);
     expect(store.getUserActionRevision(refA)).toBe(revision);
+  });
+
+  it("saves nothing and notifies nobody for retired diff actions while a normal open still saves", () => {
+    const store = useRightPanelStore.getState();
+    const { storage } = useRightPanelStore.persist.getOptions();
+    const setItem = vi.spyOn(storage!, "setItem");
+    const listener = vi.fn();
+    const unsubscribe = useRightPanelStore.subscribe(listener);
+    try {
+      Reflect.apply(store.open, store, [refA, "diff"]);
+      Reflect.apply(store.toggle, store, [refA, "diff"]);
+      expect(listener).not.toHaveBeenCalled();
+      expect(setItem).not.toHaveBeenCalled();
+
+      store.open(refA, "notes");
+      expect(listener).toHaveBeenCalledOnce();
+      expect(setItem).toHaveBeenCalledOnce();
+    } finally {
+      unsubscribe();
+      setItem.mockRestore();
+    }
   });
 
   it("does not treat resource reconciliation as a manual choice", () => {

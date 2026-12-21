@@ -19,7 +19,7 @@ import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it, onTestFinished, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
@@ -27,11 +27,12 @@ import { AppRoot } from "~/AppRoot";
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
 import stylesheet from "~/index.css?inline";
 import { environmentContextRecord } from "~/lib/composerContextRecords";
 import { startWorkspaceFocus } from "~/lib/workspaceFocus";
 import { usePromptStashStore } from "~/promptStashStore";
+import { researchWorkbench } from "~/researchWorkbench";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -1181,51 +1182,69 @@ it("opening Settings without a page event closes the composer model picker and p
   await expect.element(permissions).not.toBeInTheDocument();
 });
 
-it("a new thread on a branch with changes shows totals in thread details without opening diff", async () => {
+async function renderDraftOnChangedBranch(key: string, sourceControl: boolean) {
+  await using stack = new AsyncDisposableStack();
   const style = document.createElement("style");
   style.textContent = stylesheet;
   document.head.append(style);
-  using _style = { [Symbol.dispose]: () => style.remove() };
-  using _environment = installFakeEnvironment([]);
-  using _status = answerRpc(WS_METHODS.subscribeVcsStatus, () =>
-    Stream.concat(
-      Stream.make({
-        _tag: "snapshot" as const,
-        local: {
-          isRepo: true,
-          hasPrimaryRemote: false,
-          isDefaultRef: false,
-          refName: "feature",
-          hasWorkingTreeChanges: false,
-          workingTree: { files: [], insertions: 0, deletions: 0 },
-          branchChanges: { baseRef: "main", insertions: 150, deletions: 97 },
-        },
-        remote: null,
-      }),
-      Stream.never,
+  stack.use({ [Symbol.dispose]: () => style.remove() });
+  stack.use(installFakeEnvironment([]));
+  stack.use(
+    answerRpc(WS_METHODS.subscribeVcsStatus, () =>
+      Stream.concat(
+        Stream.make({
+          _tag: "snapshot" as const,
+          local: {
+            isRepo: true,
+            hasPrimaryRemote: false,
+            isDefaultRef: false,
+            refName: "feature",
+            hasWorkingTreeChanges: false,
+            workingTree: { files: [], insertions: 0, deletions: 0 },
+            branchChanges: { baseRef: "main", insertions: 150, deletions: 97 },
+          },
+          remote: null,
+        }),
+        Stream.never,
+      ),
     ),
   );
+  const previousSourceControl = researchWorkbench.sourceControl;
+  const previousSettings = getClientSettings();
+  onTestFinished(() => {
+    researchWorkbench.sourceControl = previousSourceControl;
+    __setClientSettingsForTests(previousSettings);
+  });
+  researchWorkbench.sourceControl = sourceControl;
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    threadDetailsItems: { changes: true },
   });
-  const draftId = DraftId.make("draft-43905");
+  const draftId = DraftId.make(`draft-${key}`);
   useComposerDraftStore
     .getState()
     .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
-      threadId: ThreadId.make("thread-43905"),
+      threadId: ThreadId.make(`thread-${key}`),
       // Its own checkout, so the status subscription is this test's and not an earlier one's.
-      worktreePath: "/workspace/render-43905",
+      worktreePath: `/workspace/render-${key}`,
     });
 
   await page.viewport(1400, 900);
   const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
   await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
-  const details = page.getByRole("region", { name: "Thread details" });
+  // AppRoot brings its own router.
+  stack.use(await render(<AppRoot router={router} />, { router: false }));
+  const disposables = stack.move();
+  return {
+    details: page.getByRole("region", { name: "Thread details" }),
+    [Symbol.asyncDispose]: () => disposables.disposeAsync(),
+  };
+}
+
+it("a new thread on a branch with changes shows totals in thread details without opening diff", async () => {
+  await using view = await renderDraftOnChangedBranch("43905", true);
+  const { details } = view;
   await expect.element(details).toBeVisible();
   await expect.element(details.getByText("Changes", { exact: true })).toBeVisible();
   await expect.element(details.getByText("vs main", { exact: true })).toBeVisible();
@@ -1243,6 +1262,23 @@ it("a new thread on a branch with changes shows totals in thread details without
       .some((surface) => surface.kind === "diff"),
   ).toBe(false);
   expect(page.getByRole("button", { name: "Diff", exact: true }).elements()).toHaveLength(0);
+});
+
+it("a new thread on a branch with changes has no Changes entry in thread details while source control is off, even with the item turned on", async () => {
+  expect(researchWorkbench.sourceControl).toBe(false);
+  expect(getClientSettings().threadDetailsItems.changes).not.toBe(true);
+  await using view = await renderDraftOnChangedBranch("43906", researchWorkbench.sourceControl);
+  const { details } = view;
+  await expect.element(details).toBeVisible();
+  await expect.element(details.getByRole("button", { name: "Choose what to show" })).toBeVisible();
+  expect(details.getByText("Changes", { exact: true }).elements()).toHaveLength(0);
+  expect(details.getByText("vs main", { exact: true }).elements()).toHaveLength(0);
+  expect(details.getByRole("button", { name: /^(Changes|Diff)\b/i }).elements()).toHaveLength(0);
+  expect(
+    Object.values(useRightPanelStore.getState().byThreadKey)
+      .flatMap((panel) => panel.surfaces)
+      .some((surface) => surface.kind === "diff"),
+  ).toBe(false);
 });
 
 async function renderRunningThread(name: string) {
