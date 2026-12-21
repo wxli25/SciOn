@@ -13,7 +13,7 @@ vi.mock(import("../../hooks/useTheme"), async (original) => ({
 
 import { buildFileDiffEntries, getRenderablePatch } from "../../lib/diffRendering";
 import { getDiffHeaderClickAction } from "./diffHeaderClick";
-import { StyledDiffCodeView } from "./StyledDiffCodeView";
+import { StyledDiffCodeView } from "../files/StyledDiffCodeView";
 
 /** Records each worker pool's initialization so the test can wait for highlighting. */
 function captureWorkerPools() {

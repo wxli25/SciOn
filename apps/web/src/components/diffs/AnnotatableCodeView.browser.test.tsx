@@ -20,7 +20,7 @@ type ViewerProps = Omit<ComponentProps<typeof StyledDiffCodeView<unknown>>, "opt
 };
 
 // Replace only the virtualized viewer; comment editing and submission use the real components.
-vi.mock("./StyledDiffCodeView", () => ({
+vi.mock("../files/StyledDiffCodeView", () => ({
   StyledDiffCodeView: (props: ViewerProps) =>
     props.items
       ?.filter((item) => item.type === "diff")
@@ -51,7 +51,7 @@ vi.mock("./StyledDiffCodeView", () => ({
 }));
 
 import { AnnotatableCodeView } from "./AnnotatableCodeView";
-import type { StyledDiffCodeView } from "./StyledDiffCodeView";
+import type { StyledDiffCodeView } from "../files/StyledDiffCodeView";
 
 const target = DraftId.make("diff-draft-test");
 const defaultRange: SelectedLineRange = { start: 1, end: 1, side: "additions" };

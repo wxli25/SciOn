@@ -5,7 +5,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { registerCommands } from "~/shortcuts/dispatcher";
 import { act, render } from "../../../test/render";
 import { RightPanelSheet } from "../RightPanelSheet";
-import { DiffCommentAnnotation } from "./DiffCommentAnnotation";
+import { DiffCommentAnnotation } from "../files/DiffCommentAnnotation";
 
 it("leaves IME keys in a diff comment to the composition", async () => {
   const onCancel = vi.fn();

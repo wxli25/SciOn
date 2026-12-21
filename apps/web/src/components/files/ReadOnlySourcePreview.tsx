@@ -2,7 +2,7 @@ import type { CodeViewItem, File as FileInstance, FileDiff, PostRenderPhase } fr
 import type { FileOptions } from "@pierre/diffs/react";
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import { StyledDiffCodeView } from "~/components/diffs/StyledDiffCodeView";
+import { StyledDiffCodeView } from "~/components/files/StyledDiffCodeView";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useRenderedAppearance } from "~/hooks/useTheme";
 import { useDiffThemeName } from "~/lib/diffRendering";
