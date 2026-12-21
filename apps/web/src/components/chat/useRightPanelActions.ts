@@ -1,7 +1,6 @@
 import { msg } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
-import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ThreadPreviewState } from "../../previewStateStore";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
@@ -45,7 +44,6 @@ interface RightPanelActionsInput {
   readonly activeRightPanelSurface: RightPanelSurface | null;
   readonly activePreviewState: ThreadPreviewState;
   readonly threadPanelPresentation: ThreadPanelPresentation;
-  readonly isServerThread: boolean;
   /** A side chat pane; the main view already answers preview bus actions. */
   readonly embedded: boolean;
   /** The thread has a diff to show: a Git folder, or turns that changed tracked repositories. */
@@ -73,7 +71,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     activeRightPanelSurface,
     activePreviewState,
     threadPanelPresentation,
-    isServerThread,
     embedded,
     diffAvailable,
     browserAvailable,
@@ -278,12 +275,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     });
   };
   const copyRightPanelFilePathStable = useStableCallback(copyRightPanelFilePath);
-  const onOpenToolDiffStable = useStableCallback((target: ToolCallDiffTarget) => {
-    if (!isServerThread || !activeThreadRef) return;
-    useDiffPanelStore.getState().selectToolCall(activeThreadRef, target);
-    useRightPanelStore.getState().open(activeThreadRef, "diff");
-    onDiffPanelOpen?.();
-  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the preview action bus to toggle the preview panel
   useEffect(
     () =>
@@ -316,7 +307,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     createBrowserSurfaceStable,
     duplicateBrowserSurfaceStable,
     moveRightPanelSurfacesStable,
-    onOpenToolDiffStable,
     onToggleDiffStable,
     openChangesFromThreadPanelStable,
     openFileSurfaceStable,

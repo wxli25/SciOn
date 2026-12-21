@@ -2304,7 +2304,6 @@ export default function ChatView(props: ChatViewProps) {
     createBrowserSurfaceStable,
     duplicateBrowserSurfaceStable,
     moveRightPanelSurfacesStable,
-    onOpenToolDiffStable,
     openChangesFromThreadPanelStable,
     openFileSurfaceStable,
     toggleRightPanelMaximizedStable,
@@ -2317,7 +2316,6 @@ export default function ChatView(props: ChatViewProps) {
     activeRightPanelSurface,
     activePreviewState,
     threadPanelPresentation,
-    isServerThread,
     embedded,
     diffAvailable,
     browserAvailable,
@@ -3126,7 +3124,6 @@ export default function ChatView(props: ChatViewProps) {
   // Above the early return, where React Compiler can cache it for the side chat pane.
   const sideChatParentPanel = {
     hostRef: scopeThreadRef(environmentId, threadId),
-    openToolDiff: onOpenToolDiffStable,
   };
 
   if (!activeThread) {
@@ -3382,7 +3379,6 @@ export default function ChatView(props: ChatViewProps) {
                   routeThreadKey={displayedTimelineKey}
                   displayThreadKey={displayedTimelineKey}
                   announceTurnStatus={!isProviderSubagent}
-                  onOpenToolDiff={parentPanel?.openToolDiff ?? onOpenToolDiffStable}
                   // A fork would promote the side chat.
                   {...(embedded ? {} : { onForkFromRun: onForkFromRunStable })}
                   onOpenThread={onOpenRelatedThreadStable}
