@@ -1,5 +1,5 @@
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { RunId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -84,7 +84,6 @@ export interface ThreadRightPanelState {
   activeSurfaceId: string | null;
   surfaces: RightPanelSurface[];
   maximized?: true;
-  proactiveDiffTurnId?: RunId;
 }
 
 export interface ThreadPanelVisibility {
@@ -102,12 +101,6 @@ interface RightPanelStoreState {
   closeRevisionByThreadKey: Record<string, number>;
   getUserActionRevision: (ref: ScopedThreadRef) => number;
   markUserAction: (ref: ScopedThreadRef) => number;
-  /** Refused if the user chose a panel after expectedUserActionRevision was read. */
-  openProactive: (
-    ref: ScopedThreadRef,
-    request: { kind: "diff"; turnId: RunId },
-    expectedUserActionRevision: number,
-  ) => boolean;
   open: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "thread">) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
@@ -224,12 +217,7 @@ const updateThreadStateMap = (
 ): Record<string, ThreadRightPanelState> => {
   const current = byThreadKey[threadKey] ?? EMPTY_THREAD_STATE;
   const next = updater(current);
-  if (
-    !next.isOpen &&
-    next.activeSurfaceId === null &&
-    next.surfaces.length === 0 &&
-    next.proactiveDiffTurnId === undefined
-  ) {
+  if (!next.isOpen && next.activeSurfaceId === null && next.surfaces.length === 0) {
     if (!(threadKey in byThreadKey)) return byThreadKey;
     const { [threadKey]: _removed, ...rest } = byThreadKey;
     return rest;
@@ -444,9 +432,6 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                   isOpen,
                   surfaces,
                   activeSurfaceId,
-                  ...(typeof validThreadState?.proactiveDiffTurnId === "string"
-                    ? { proactiveDiffTurnId: RunId.make(validThreadState.proactiveDiffTurnId) }
-                    : {}),
                   ...(validThreadState?.maximized === true ? { maximized: true as const } : {}),
                 },
               ];
@@ -499,24 +484,6 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
           },
         }));
         return revision;
-      },
-      openProactive: (ref, request, expectedUserActionRevision) => {
-        let opened = false;
-        set((state) => {
-          const threadKey = scopedThreadKey(ref);
-          const current = selectThreadRightPanelState(state.byThreadKey, ref);
-          if (current.proactiveDiffTurnId === request.turnId) return state;
-          const activePanel = selectActiveRightPanel(state.byThreadKey, ref);
-          opened =
-            (state.userActionRevisionByThreadKey[threadKey] ?? 0) === expectedUserActionRevision &&
-            activePanel !== "diff";
-          // Record the offer even when refused, so a revisit does not retry this turn.
-          return automaticUpdate(state, threadKey, (thread) => ({
-            ...(opened ? upsertSurface(thread, singletonSurface("diff")) : thread),
-            proactiveDiffTurnId: request.turnId,
-          }));
-        });
-        return opened;
       },
       open: (ref, kind) =>
         set((state) =>

@@ -766,12 +766,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("stacked split side by side unified inline view")],
   },
   {
-    id: "proactive-panels",
-    title: msg("Open Changes automatically"),
-    to: "/settings/diffs",
-    searchTerms: [msg("proactive automatically open diff right panel agent completion")],
-  },
-  {
     id: "skills-in-slash-menu",
     title: msg("Show skills in slash menu"),
     to: "/settings/chat",
