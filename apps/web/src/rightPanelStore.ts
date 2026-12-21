@@ -367,8 +367,9 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
             .map(([threadKey, threadState]) => {
               const validThreadState =
                 threadState && typeof threadState === "object" ? threadState : null;
-              const surfaces = Array.isArray(validThreadState?.surfaces)
-                ? validThreadState.surfaces.flatMap<RightPanelSurface>((surface) => {
+              const savedSurfaces = validThreadState?.surfaces;
+              const surfaces = Array.isArray(savedSurfaces)
+                ? savedSurfaces.flatMap<RightPanelSurface>((surface) => {
                     if (!surface || typeof surface !== "object") return [];
                     const kind = (surface as { kind?: string }).kind;
                     if (kind === "diff") return [];
@@ -414,6 +415,16 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                 savedActiveSurfaceId.startsWith("side-chat:")
                   ? `thread:${savedActiveSurfaceId.slice("side-chat:".length)}`
                   : savedActiveSurfaceId;
+              const hadActiveDiffSurface =
+                savedActiveSurfaceId === "diff" &&
+                Array.isArray(savedSurfaces) &&
+                savedSurfaces.some(
+                  (surface) =>
+                    surface &&
+                    typeof surface === "object" &&
+                    (surface as { id?: unknown }).id === "diff" &&
+                    (surface as { kind?: unknown }).kind === "diff",
+                );
               const persistedActiveSurfaceId = surfaces.some(
                 (surface) => surface.id === rawActiveSurfaceId,
               )
@@ -423,7 +434,7 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                 surfaces.length > 0 &&
                 (typeof validThreadState?.isOpen === "boolean"
                   ? validThreadState.isOpen
-                  : persistedActiveSurfaceId !== null);
+                  : persistedActiveSurfaceId !== null || hadActiveDiffSurface);
               const activeSurfaceId =
                 persistedActiveSurfaceId ??
                 (isOpen || rawActiveSurfaceId === "agents" ? (surfaces[0]?.id ?? null) : null);

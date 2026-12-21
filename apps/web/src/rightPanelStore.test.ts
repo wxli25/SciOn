@@ -433,6 +433,93 @@ describe("rightPanelStore", () => {
     });
   });
 
+  it("infers legacy open state only from an actual active diff surface", () => {
+    const diff = { id: "diff", kind: "diff" };
+    const notes = { id: "notes", kind: "notes" };
+    const file = {
+      id: "file:diff",
+      kind: "file",
+      relativePath: "diff",
+      revealLine: 3,
+      revealRequestId: 5,
+    };
+    const browser = { id: "browser:page", kind: "preview", resourceId: "page" };
+    const migrated = migratePersistedRightPanelState({
+      byThreadKey: {
+        "env-1:thread-A": {
+          activeSurfaceId: "diff",
+          surfaces: [diff, null, file, notes, browser],
+        },
+        "env-1:thread-B": {
+          isOpen: "false",
+          activeSurfaceId: "diff",
+          surfaces: [diff, notes],
+        },
+        "env-1:thread-C": {
+          isOpen: false,
+          activeSurfaceId: "diff",
+          surfaces: [diff, notes],
+          maximized: true,
+        },
+        "env-1:thread-D": {
+          activeSurfaceId: "diff",
+          surfaces: [diff],
+          maximized: true,
+        },
+        "env-1:thread-E": {
+          activeSurfaceId: "diff",
+          surfaces: [notes],
+        },
+        "env-1:thread-F": {
+          activeSurfaceId: "diff",
+          surfaces: [{ id: "wrong", kind: "diff" }, notes],
+        },
+        "env-1:thread-G": {
+          activeSurfaceId: "unknown",
+          surfaces: [diff, notes],
+        },
+      },
+    });
+    expect(migrated.byThreadKey).toEqual({
+      "env-1:thread-A": {
+        isOpen: true,
+        activeSurfaceId: "file:diff",
+        surfaces: [file, notes, browser],
+      },
+      "env-1:thread-B": {
+        isOpen: true,
+        activeSurfaceId: "notes",
+        surfaces: [notes],
+      },
+      "env-1:thread-C": {
+        isOpen: false,
+        activeSurfaceId: null,
+        surfaces: [notes],
+        maximized: true,
+      },
+      "env-1:thread-D": {
+        isOpen: false,
+        activeSurfaceId: null,
+        surfaces: [],
+      },
+      "env-1:thread-E": {
+        isOpen: false,
+        activeSurfaceId: null,
+        surfaces: [notes],
+      },
+      "env-1:thread-F": {
+        isOpen: false,
+        activeSurfaceId: null,
+        surfaces: [notes],
+      },
+      "env-1:thread-G": {
+        isOpen: false,
+        activeSurfaceId: null,
+        surfaces: [notes],
+      },
+    });
+  });
+
   it("drops saved linked threads and surfaces it cannot show", () => {
     const linked = {
       id: "linked-thread:stale-id",
