@@ -47,19 +47,17 @@ interface RightPanelActionsInput {
   readonly embedded: boolean;
   readonly browserAvailable: boolean;
   readonly canOperatePreview: boolean;
-  readonly diffOpen: boolean;
   readonly previewPanelOpen: boolean;
   readonly rightPanelOpen: boolean;
   readonly canMaximizeRightPanel: boolean;
   readonly rightPanelMaximized: boolean;
   readonly gitCwd: string | null;
   readonly activeProjectCwd: string | null;
-  readonly onDiffPanelOpen: (() => void) | undefined;
 }
 
 /**
- * Opening, closing, and arranging the right panel's surfaces: browser, diff, files and pull
- * requests.
+ * Opening, closing, and arranging the right panel's surfaces: research, browser, files, and side
+ * chats.
  */
 export function useRightPanelActions(input: RightPanelActionsInput) {
   const {
@@ -71,26 +69,15 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     embedded,
     browserAvailable,
     canOperatePreview,
-    diffOpen,
     previewPanelOpen,
     rightPanelOpen,
     canMaximizeRightPanel,
     rightPanelMaximized,
     gitCwd,
     activeProjectCwd,
-    onDiffPanelOpen,
   } = input;
 
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
-  const onToggleDiff = () => {
-    if (!diffOpen) {
-      onDiffPanelOpen?.();
-    }
-    if (activeThreadRef) {
-      useRightPanelStore.getState().toggle(activeThreadRef, "diff");
-    }
-  };
-  const onToggleDiffStable = useStableCallback(onToggleDiff);
   const createBrowserSurface = (profileId?: string, duplicateFrom?: PreviewSessionSnapshot) => {
     if (!activeThreadRef || !canOperatePreview) return;
     void addBrowserSurface({
@@ -183,9 +170,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
           : { area: "panel" },
       );
     }
-    if (surface.kind === "diff" && !diffOpen) {
-      onDiffPanelOpen?.();
-    }
   };
   const activateRightPanelSurfaceStable = useStableCallback(activateRightPanelSurface);
   const toggleRightPanel = () => {
@@ -277,7 +261,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       if (!event.repeat) toggleRightPanelMaximized();
     },
     "threadPanel.toggle": () => toggleThreadPanel(),
-    "diff.toggle": () => onToggleDiff(),
   } satisfies ChatShortcutCommands;
 
   return {
@@ -291,7 +274,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     createBrowserSurfaceStable,
     duplicateBrowserSurfaceStable,
     moveRightPanelSurfacesStable,
-    onToggleDiffStable,
     openFileSurfaceStable,
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
