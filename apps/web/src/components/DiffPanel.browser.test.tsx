@@ -741,41 +741,62 @@ it("shows the latest turn's repositories over a saved turn whose run is gone, an
 it.each([
   { path: " leading.ts", name: " leading.ts" },
   { path: "src/trailing.ts ", name: "src/trailing.ts " },
-])("reveals the turn file $path picked from the changed files", async ({ path, name }) => {
-  using context = setup("origin/orphan");
-  state.diffFilesCollapsed = true;
-  state.checkpoints = [
-    {
-      runId: "run",
-      checkpointTurnCount: 1,
-      checkpointRef: "ref",
-      status: "ready",
-      files: [],
-      assistantMessageId: null,
-      completedAt: "2026-01-01T00:00:00Z",
-    },
-  ];
-  state.checkpointDiff = {
-    diff: `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\t\n@@ -0,0 +1 @@\n+revealed\n`,
-  };
-  // A turn file picked before the panel's turn menu was retired.
-  const key = scopedThreadKey(context.threadRef);
-  useDiffPanelStore.setState({
-    byThreadKey: {
-      [key]: { kind: "turn", turnId: RunId.make("run"), filePath: path, revealRequestId: 1 },
-    },
-  });
-  await using screen = await render(
-    <RegistryContext.Provider value={context.registry}>
-      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
-        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
-      </div>
-    </RegistryContext.Provider>,
-  );
-  await expect
-    .element(screen.getByRole("button", { name: `Collapse ${name}`, exact: true }))
-    .toHaveAttribute("aria-expanded", "true");
-});
+])(
+  "leaves the saved turn file $path collapsed, toggles it on click and keeps the record",
+  async ({ path, name }) => {
+    using context = setup("origin/orphan");
+    state.diffFilesCollapsed = true;
+    state.checkpoints = [
+      {
+        runId: "run",
+        checkpointTurnCount: 1,
+        checkpointRef: "ref",
+        status: "ready",
+        files: [],
+        assistantMessageId: null,
+        completedAt: "2026-01-01T00:00:00Z",
+      },
+    ];
+    state.checkpointDiff = {
+      diff: `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\t\n@@ -0,0 +1 @@\n+revealed\n`,
+    };
+    // A turn file picked before the panel's turn menu was retired.
+    const key = scopedThreadKey(context.threadRef);
+    const saved: DiffPanelSelection = {
+      kind: "turn",
+      turnId: RunId.make("run"),
+      filePath: path,
+      revealRequestId: 1,
+    };
+    useDiffPanelStore.setState({ byThreadKey: { [key]: saved } });
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+          <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+        </div>
+      </RegistryContext.Provider>,
+    );
+    // Nothing reveals the saved file: like every file it starts as the collapse preference says.
+    const toggle = screen.getByRole("button", { name: `Expand ${name}`, exact: true });
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByRole("button", { name: `Collapse ${name}`, exact: true }).query(),
+    ).toBeNull();
+    expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+
+    await userEvent.click(toggle);
+    const expanded = screen.getByRole("button", { name: `Collapse ${name}`, exact: true });
+    await expect.element(expanded).toHaveAttribute("aria-expanded", "true");
+    await expect.element(screen.getByText("revealed", { exact: true })).toBeVisible();
+    await userEvent.click(expanded);
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+
+    // Neither showing that turn nor folding its file wrote anything back to the saved record.
+    const record = useDiffPanelStore.getState().byThreadKey[key];
+    expect(record).toBe(saved);
+    expect(record).toMatchObject({ filePath: path, revealRequestId: 1 });
+  },
+);
 
 // A build before the panel's tool call view was retired saved tool call selections.
 it.each([

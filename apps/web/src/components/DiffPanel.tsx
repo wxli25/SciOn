@@ -10,9 +10,7 @@ import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { CHECKPOINT_DIFF_TRUNCATED_MARKER, type ScopedThreadRef } from "@t3tools/contracts";
 import { ArrowRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
-import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
+import { useState } from "react";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInFileManager } from "../fileManager";
 import { useFileContextMenuHandler } from "../fileContextMenu";
@@ -57,7 +55,7 @@ import { useClientSettings } from "../hooks/useSettings";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
 import { DiffStatLabel } from "./chat/DiffStatLabel";
-import { AnnotatableCodeView, type AnnotatableCodeViewHandle } from "./diffs/AnnotatableCodeView";
+import { AnnotatableCodeView } from "./diffs/AnnotatableCodeView";
 import { getDiffHeaderClickAction } from "./diffs/diffHeaderClick";
 import { Button } from "./ui/button";
 import {
@@ -92,6 +90,13 @@ import {
 } from "@t3tools/client-runtime/state/thread-repositories";
 
 type DiffThemeType = "light" | "dark";
+/**
+ * The selection as the panel reads it. A saved turn's file and reveal request served the retired
+ * file reveal: the record keeps them, and nothing reads them.
+ */
+type ShownDiffSelection =
+  | Exclude<ResolvedDiffPanelSelection, { kind: "turn" }>
+  | Pick<Extract<ResolvedDiffPanelSelection, { kind: "turn" }>, "kind" | "turnId">;
 const THREAD_FOLDER = "__thread_folder__";
 const NO_GIT_REPOSITORIES: ReturnType<typeof threadChangedRepositories> = Object.freeze([]);
 const NO_TURN_DIFF_SECTIONS: ReadonlyArray<TurnDiffSection> = [];
@@ -307,9 +312,9 @@ export default function DiffPanel({
   // A plain folder holding tracked repositories has no branch or working tree of its own; every
   // way into the panel lands on its latest turn.
   const turnDiffsOnly = !isGitRepo && hasRepositoryChanges;
-  const diffSelection: ResolvedDiffPanelSelection =
+  const diffSelection: ShownDiffSelection =
     turnDiffsOnly && latestTurn !== undefined && storedDiffSelection.kind !== "turn"
-      ? { kind: "turn", turnId: latestTurn.runId, filePath: null, revealRequestId: 0 }
+      ? { kind: "turn", turnId: latestTurn.runId }
       : storedDiffSelection;
   const rememberedBaseRef = useDiffPanelStore((state) =>
     selectThreadBranchBaseRef(state, panelThreadRef),
@@ -319,9 +324,6 @@ export default function DiffPanel({
   const selectedRunId = diffSelection.kind === "turn" ? diffSelection.turnId : null;
   const selectedGitScope = diffSelection.kind === "unstaged" ? "unstaged" : "branch";
   const selectedBaseRef = diffSelection.kind === "branch" ? diffSelection.baseRef : null;
-  const selectedFilePath = diffSelection.kind === "turn" ? (diffSelection.filePath ?? null) : null;
-  const selectedFileRevealRequestId =
-    diffSelection.kind === "turn" ? diffSelection.revealRequestId : 0;
   const selectedTurn =
     selectedRunId === null
       ? undefined
@@ -579,54 +581,6 @@ export default function DiffPanel({
   }));
   const pendingFiles = renderableFiles.filter((file) => file.cacheKey?.endsWith(":pending"));
   const diffLineStat = sourceLineStat ?? getDiffLineStat(renderableFiles);
-  const codeViewReveal = useCodeViewFileReveal();
-  // Lazy files that sat above the saved position load again only when asked for.
-  const codeViewScroll = useCodeViewScrollRestore(
-    collapseScopeKey,
-    !isRefreshingDiff && remainingFileCount === 0,
-    remainingFileCount > 0 ? loadNextFiles : null,
-  );
-  const attachCodeView = useStableCallback((handle: AnnotatableCodeViewHandle | null) => {
-    codeViewScroll.attach(handle);
-    codeViewReveal.attach(handle);
-  });
-  const flushCodeView = useStableCallback(() => {
-    codeViewScroll.flush();
-    codeViewReveal.flush();
-  });
-  const revealDiffFile = (filePath: string) => {
-    const index = renderableFileEntries.findIndex(
-      (candidate) => resolveFileDiffPath(candidate.fileDiff) === filePath,
-    );
-    const file = renderableFileEntries[index];
-    if (!file) return false;
-    codeViewScroll.discard();
-    updateCollapsedDiffFiles((current) => {
-      const next = new Set(current);
-      next.delete(file.fileKey);
-      return next;
-    });
-    if (lazySource) requestFile(filePath);
-    codeViewReveal.request(file.fileKey);
-    return true;
-  };
-
-  // A file another view asked to reveal (a chat diff link): retried as the diff loads until it
-  // holds the file, then not again until a new request, so it does not undo what the user did since.
-  const externalRevealRef = useRef<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveals an externally requested file in the diff viewer, retrying as the diff DOM loads
-  useEffect(() => {
-    if (!selectedFilePath) {
-      externalRevealRef.current = null;
-      return;
-    }
-    const key = JSON.stringify([collapseScopeKey, selectedFilePath, selectedFileRevealRequestId]);
-    if (externalRevealRef.current === key) return;
-    if (revealDiffFile(selectedFilePath)) {
-      externalRevealRef.current = key;
-    }
-  }, [collapseScopeKey, selectedFilePath, selectedFileRevealRequestId, revealDiffFile]);
-
   // A tracked repository's file is named from the thread's folder; on disk it belongs to the
   // repository's own folder, which may sit outside the thread's.
   const repositoryFileTarget = (filePath: string) => {
@@ -1004,8 +958,6 @@ export default function DiffPanel({
                   key={collapseScopeKey ?? reviewSectionId}
                   environmentId={activeThread?.environmentId}
                   projectId={activeThread?.projectId}
-                  viewerRef={attachCodeView}
-                  onScroll={codeViewScroll.onScroll}
                   codeViewKey={codeViewMountKey}
                   className="h-full min-h-0 overflow-auto"
                   files={codeViewFiles}
@@ -1067,7 +1019,6 @@ export default function DiffPanel({
                     preferredHighlighter: PREFERRED_HIGHLIGHTER,
                     themeType: resolvedTheme as DiffThemeType,
                     stickyHeaders: true,
-                    onPostRender: flushCodeView,
                     ...(currentLoadDiffFiles ? { loadDiffFiles } : {}),
                   }}
                 />
