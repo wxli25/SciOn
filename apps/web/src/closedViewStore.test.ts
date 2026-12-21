@@ -11,8 +11,8 @@ import { type ClosedViewEntry, useClosedViewStore } from "./closedViewStore";
 
 const refA = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-A"));
 const refB = scopeThreadRef("env-2" as EnvironmentId, ThreadId.make("thread-A"));
-const diff = (threadRef: typeof refA) =>
-  ({ kind: "panel-tab", threadRef, surface: { kind: "diff", id: "diff" } }) as const;
+const memory = (threadRef: typeof refA) =>
+  ({ kind: "panel-tab", threadRef, surface: { kind: "memory", id: "memory" } }) as const;
 const files = (threadRef: typeof refA) =>
   ({ kind: "panel-tab", threadRef, surface: { kind: "files", id: "files" } }) as const;
 
@@ -95,7 +95,7 @@ describe("closedViewStore", () => {
 
   it("keeps private tabs available in memory without saving their metadata", async () => {
     const store = useClosedViewStore.getState();
-    const publicId = store.remember(diff(refA));
+    const publicId = store.remember(memory(refA));
     const privateId = store.remember({ kind: "browser", threadRef: refA, snapshot });
     expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([
       privateId,

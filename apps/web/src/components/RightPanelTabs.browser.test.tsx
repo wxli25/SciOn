@@ -138,7 +138,7 @@ const BROWSER_SURFACE: RightPanelSurface = {
   kind: "preview",
   resourceId: "tab-1",
 };
-const DIFF_SURFACE: RightPanelSurface = { id: "diff", kind: "diff" };
+const MEMORY_SURFACE: RightPanelSurface = { id: "memory", kind: "memory" };
 
 function panel(activeSurface: RightPanelSurface) {
   const noop = () => {};
@@ -151,7 +151,7 @@ function panel(activeSurface: RightPanelSurface) {
       isWeb: true,
       isDesktop: false,
     }),
-    surfaces: [BROWSER_SURFACE, DIFF_SURFACE],
+    surfaces: [BROWSER_SURFACE, MEMORY_SURFACE],
     environmentId: EnvironmentId.make("environment-local"),
     activeSurfaceId: activeSurface.id,
     pendingSurfaceIds: new Set(),
@@ -197,9 +197,9 @@ it("shows scroll arrows only when the panel tabs and add button cannot fit", asy
   container.style.cssText = "width: 320px; height: 200px; display: flex";
   await using screen = await render(
     <RightPanelTabs
-      {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+      {...(panel(MEMORY_SURFACE).props as RightPanelTabsProps)}
       mode="embedded"
-      surfaces={[DIFF_SURFACE, ...files]}
+      surfaces={[MEMORY_SURFACE, ...files]}
     >
       {null}
     </RightPanelTabs>,
@@ -238,15 +238,15 @@ it("drags a Shift-clicked range and closes it from a selected tab's menu", async
   const onCloseSelectedSurfaces = vi.fn();
   await using screen = await render(
     <RightPanelTabs
-      {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
-      surfaces={[DIFF_SURFACE, files, notes]}
+      {...(panel(MEMORY_SURFACE).props as RightPanelTabsProps)}
+      surfaces={[MEMORY_SURFACE, files, notes]}
       onMoveSurfaces={onMoveSurfaces}
       onCloseSelectedSurfaces={onCloseSelectedSurfaces}
     >
       {null}
     </RightPanelTabs>,
   );
-  const diffTab = screen.getByRole("button", { name: "Diff", exact: true });
+  const memoryTab = screen.getByRole("button", { name: "Memory", exact: true });
   const filesTab = screen.getByRole("button", { name: "Files", exact: true });
   const notesTab = screen.getByRole("button", { name: "Notes", exact: true });
 
@@ -256,7 +256,7 @@ it("drags a Shift-clicked range and closes it from a selected tab's menu", async
   await expect.element(filesTab).toHaveAttribute("aria-pressed", "false");
 
   await userEvent.click(filesTab, { modifiers: ["Shift"] });
-  await expect.element(diffTab).toHaveAttribute("aria-pressed", "true");
+  await expect.element(memoryTab).toHaveAttribute("aria-pressed", "true");
   await expect.element(filesTab).toHaveAttribute("aria-pressed", "true");
   await expect.element(notesTab).toHaveAttribute("aria-pressed", "false");
 
@@ -267,18 +267,18 @@ it("drags a Shift-clicked range and closes it from a selected tab's menu", async
     await userEvent.hover(notesTab, { force: true });
     await vi.waitFor(() => {
       const dragged = getComputedStyle(filesTab.element().closest("[data-selected-tab]")!);
-      const peer = getComputedStyle(diffTab.element().closest("[data-selected-tab]")!);
+      const peer = getComputedStyle(memoryTab.element().closest("[data-selected-tab]")!);
       expect(dragged.transform).not.toBe("none");
       expect(peer.transform).toBe(dragged.transform);
     });
   } finally {
     await commands.pointerUp();
   }
-  expect(onMoveSurfaces).toHaveBeenCalledExactlyOnceWith(["diff", "files"], "notes");
+  expect(onMoveSurfaces).toHaveBeenCalledExactlyOnceWith(["memory", "files"], "notes");
 
-  await userEvent.click(diffTab, { button: "right" });
+  await userEvent.click(memoryTab, { button: "right" });
   await userEvent.click(page.getByRole("menuitem", { name: "Close selected tabs" }));
-  expect(onCloseSelectedSurfaces).toHaveBeenCalledExactlyOnceWith([DIFF_SURFACE, files]);
+  expect(onCloseSelectedSurfaces).toHaveBeenCalledExactlyOnceWith([MEMORY_SURFACE, files]);
 });
 
 // Chromium focuses on an uncancelled mousedown and runs history back/forward on an
@@ -302,7 +302,7 @@ const STAYS_PUT = { focusMoved: false, routerMoved: false };
 
 describe("right panel thumb buttons", () => {
   it("keep the app router still over a surface that is not a browser", async () => {
-    await using screen = await render(panel(DIFF_SURFACE));
+    await using screen = await render(panel(MEMORY_SURFACE));
     const tabStrip = screen.container.querySelector("[data-right-panel-tabbar]")!;
     const content = screen.getByTestId("surface-content").element();
 
@@ -356,7 +356,7 @@ describe("add surface launcher", () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     const tabs = (sideChatAvailable: boolean) => (
       <RightPanelTabs
-        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        {...(panel(MEMORY_SURFACE).props as RightPanelTabsProps)}
         open
         keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
         browserAvailable={false}
@@ -388,7 +388,7 @@ describe("add surface launcher", () => {
     const onAddFiles = vi.fn();
     const tabs = (open: boolean) => (
       <RightPanelTabs
-        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        {...(panel(MEMORY_SURFACE).props as RightPanelTabsProps)}
         open={open}
         surfaces={[]}
         activeSurfaceId={null}
@@ -428,7 +428,7 @@ describe("add surface launcher", () => {
     const onAddFiles = vi.fn();
     await using _screen = await render(
       <RightPanelTabs
-        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        {...(panel(MEMORY_SURFACE).props as RightPanelTabsProps)}
         open
         surfaces={[]}
         activeSurfaceId={null}

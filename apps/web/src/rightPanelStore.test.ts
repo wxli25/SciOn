@@ -153,7 +153,7 @@ describe("rightPanelStore", () => {
     store.openFile(refA, "src/app.ts");
     store.open(refA, "notes");
     store.open(refA, "papers");
-    store.open(refA, "diff");
+    store.open(refA, "memory");
     store.closeSurface(refA, "papers");
     store.closeSurfacesToRight(refA, "notes");
     store.closeOtherSurfaces(refA, "file:src/app.ts");
@@ -161,19 +161,19 @@ describe("rightPanelStore", () => {
       useClosedViewStore
         .getState()
         .entries.map((entry) => (entry.kind === "panel-tab" ? entry.surface.id : null)),
-    ).toEqual(["notes", "diff", "papers"]);
+    ).toEqual(["notes", "memory", "papers"]);
   });
 
   it.each(["all", "selected"])("reopens the active tab first after closing %s tabs", (mode) => {
     const store = useRightPanelStore.getState();
     store.open(refA, "files");
-    store.open(refA, "diff");
+    store.open(refA, "memory");
     store.open(refA, "notes");
-    store.activateSurface(refA, "diff");
+    store.activateSurface(refA, "memory");
     if (mode === "selected") {
       store.openBrowser(refA, "tab-a");
-      store.activateSurface(refA, "diff");
-      store.closeSurfaces(refA, ["files", "diff", "notes"]);
+      store.activateSurface(refA, "memory");
+      store.closeSurfaces(refA, ["files", "memory", "notes"]);
       expect(
         selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id,
       ).toBe("browser:tab-a");
@@ -185,7 +185,7 @@ describe("rightPanelStore", () => {
       useClosedViewStore
         .getState()
         .entries.map((entry) => entry.kind === "panel-tab" && entry.surface.id),
-    ).toEqual(["diff", "notes", "files"]);
+    ).toEqual(["memory", "notes", "files"]);
   });
 
   it("does not save an incidental Files replacement when opening an existing file", () => {
@@ -211,7 +211,7 @@ describe("rightPanelStore", () => {
 
   it("records only closed tabs when a panel is hidden", () => {
     const store = useRightPanelStore.getState();
-    store.open(refA, "diff");
+    store.open(refA, "memory");
     store.openFile(refA, "src/app.ts");
     store.closeSurface(refA, "file:src/app.ts");
     store.close(refA);
@@ -219,7 +219,7 @@ describe("rightPanelStore", () => {
       { kind: "panel-tab", threadRef: refA, surface: { id: "file:src/app.ts" } },
     ]);
     store.toggleVisibility(refA);
-    store.toggle(refA, "diff");
+    store.toggle(refA, "memory");
     store.closeSurface(refA, "file:src/app.ts");
     expect(useClosedViewStore.getState().entries).toMatchObject([
       { kind: "panel-tab", threadRef: refA, surface: { id: "file:src/app.ts" } },
@@ -233,14 +233,14 @@ describe("rightPanelStore", () => {
     { choice: "browser", choose: () => useRightPanelStore.getState().openBrowser(refA, "tab-a") },
     {
       choice: "same tab",
-      choose: () => useRightPanelStore.getState().activateSurface(refA, "diff"),
+      choose: () => useRightPanelStore.getState().activateSurface(refA, "memory"),
     },
     { choice: "hide", choose: () => useRightPanelStore.getState().close(refA) },
-    { choice: "toggle", choose: () => useRightPanelStore.getState().toggle(refA, "diff") },
+    { choice: "toggle", choose: () => useRightPanelStore.getState().toggle(refA, "memory") },
     { choice: "close all", choose: () => useRightPanelStore.getState().closeAllSurfaces(refA) },
   ])("counts a later $choice choice as a manual user action", ({ choose }) => {
     const store = useRightPanelStore.getState();
-    store.open(refA, "diff");
+    store.open(refA, "memory");
     const revision = store.getUserActionRevision(refA);
 
     choose();
@@ -282,7 +282,7 @@ describe("rightPanelStore", () => {
   it("keeps a maximized panel per thread without counting it as a manual choice", () => {
     const store = useRightPanelStore.getState();
     store.open(refA, "preview");
-    store.open(refB, "diff");
+    store.open(refB, "memory");
     const revision = store.getUserActionRevision(refA);
     store.setMaximized(refA, true);
     store.setMaximized(refB, true);
@@ -556,11 +556,11 @@ describe("rightPanelStore", () => {
     const store = useRightPanelStore.getState();
     const child = ThreadId.make("child");
     store.openThread(refA, child);
-    store.open(refA, "diff");
+    store.open(refA, "memory");
     store.openThread(refA, child);
     store.openThread(refA, refA.threadId);
     const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
-    expect(panel.surfaces.map((surface) => surface.id)).toEqual(["thread:child", "diff"]);
+    expect(panel.surfaces.map((surface) => surface.id)).toEqual(["thread:child", "memory"]);
     expect(panel.activeSurfaceId).toBe("thread:child");
   });
 
@@ -762,7 +762,7 @@ describe("rightPanelStore", () => {
 
   it("closes the popover atomically when the real right panel opens", () => {
     useRightPanelStore.getState().setThreadPanelOpen(refA, "popover", true);
-    useRightPanelStore.getState().open(refA, "diff");
+    useRightPanelStore.getState().open(refA, "memory");
 
     expect(
       selectThreadPanelVisibility(
@@ -774,7 +774,7 @@ describe("rightPanelStore", () => {
 
   it("keeps an open popover visible by promoting it to inline when the real panel closes", () => {
     const store = useRightPanelStore.getState();
-    store.open(refA, "diff");
+    store.open(refA, "memory");
     store.setThreadPanelOpen(refA, "inline", false);
     store.setThreadPanelOpen(refA, "popover", true);
     store.close(refA);
@@ -1044,15 +1044,15 @@ describe("rightPanelStore", () => {
 
   it("removes persisted file surfaces when their workspace no longer exists", () => {
     useRightPanelStore.getState().openFile(refA, "src/index.ts");
-    useRightPanelStore.getState().open(refA, "diff");
+    useRightPanelStore.getState().open(refA, "memory");
     useRightPanelStore.getState().openFile(refA, "README.md");
 
     useRightPanelStore.getState().reconcileFileSurfaces(refA, false);
 
     expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
-      isOpen: true,
-      activeSurfaceId: "diff",
-      surfaces: [{ id: "diff", kind: "diff" }],
+      isOpen: false,
+      activeSurfaceId: null,
+      surfaces: [],
     });
 
     useRightPanelStore.getState().openFile(refB, "conductor.json");
@@ -1153,18 +1153,18 @@ describe("rightPanelStore", () => {
     });
 
     store.openBrowser(refA, "tab-b");
-    store.open(refA, "diff");
+    store.open(refA, "memory");
     store.reconcileBrowserSurfaces(refA, []);
     expect(
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA),
-    ).toMatchObject({ isOpen: true, activeSurfaceId: "diff" });
+    ).toMatchObject({ isOpen: true, activeSurfaceId: "memory" });
   });
 
   it("moves a surface to a new index and keeps it there through browser reconciliation", () => {
     const store = useRightPanelStore.getState();
     store.openFile(refA, "src/app.ts");
     store.openBrowser(refA, "tab-a");
-    store.open(refA, "diff");
+    store.open(refA, "memory");
     const revision = store.getUserActionRevision(refA);
     const surfaceIds = () =>
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces.map(
@@ -1172,17 +1172,17 @@ describe("rightPanelStore", () => {
       );
 
     store.moveSurface(refA, "browser:tab-a", 0);
-    expect(surfaceIds()).toEqual(["browser:tab-a", "file:src/app.ts", "diff"]);
+    expect(surfaceIds()).toEqual(["browser:tab-a", "file:src/app.ts", "memory"]);
     store.moveSurface(refA, "browser:tab-a", 2);
-    expect(surfaceIds()).toEqual(["file:src/app.ts", "diff", "browser:tab-a"]);
+    expect(surfaceIds()).toEqual(["file:src/app.ts", "memory", "browser:tab-a"]);
     store.moveSurface(refA, "browser:tab-a", 0);
 
     store.reconcileBrowserSurfaces(refA, ["tab-a", "tab-b"]);
-    expect(surfaceIds()).toEqual(["browser:tab-a", "file:src/app.ts", "diff", "browser:tab-b"]);
-    store.moveSurfaces(refA, ["file:src/app.ts", "diff"], "browser:tab-b");
-    expect(surfaceIds()).toEqual(["browser:tab-a", "browser:tab-b", "file:src/app.ts", "diff"]);
-    store.moveSurfaces(refA, ["file:src/app.ts", "diff"], "browser:tab-a");
-    expect(surfaceIds()).toEqual(["file:src/app.ts", "diff", "browser:tab-a", "browser:tab-b"]);
+    expect(surfaceIds()).toEqual(["browser:tab-a", "file:src/app.ts", "memory", "browser:tab-b"]);
+    store.moveSurfaces(refA, ["file:src/app.ts", "memory"], "browser:tab-b");
+    expect(surfaceIds()).toEqual(["browser:tab-a", "browser:tab-b", "file:src/app.ts", "memory"]);
+    store.moveSurfaces(refA, ["file:src/app.ts", "memory"], "browser:tab-a");
+    expect(surfaceIds()).toEqual(["file:src/app.ts", "memory", "browser:tab-a", "browser:tab-b"]);
     expect(store.getUserActionRevision(refA)).toBe(revision);
   });
 });
