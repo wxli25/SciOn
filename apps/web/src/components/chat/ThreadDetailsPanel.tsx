@@ -75,7 +75,6 @@ interface ThreadDetailsPanelProps extends Pick<
   startFromOrigin: boolean;
   onStartFromOriginChange: (startFromOrigin: boolean) => void;
   onComposerFocusRequest: () => void;
-  onOpenChanges?: () => void;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
 }
@@ -210,7 +209,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 workspaceMutationId={props.workspaceMutationId}
                 activeThreadRef={activeThreadRef}
                 {...(props.draftId ? { draftId: props.draftId } : {})}
-                {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
               />
             ) : null,
           repositories: show.repositories ? (

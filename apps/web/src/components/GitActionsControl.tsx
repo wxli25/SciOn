@@ -123,6 +123,7 @@ import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
+  THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
 } from "./chat/threadDetailsPanelStyles";
@@ -156,7 +157,6 @@ interface GitActionsViewProps {
   compact?: boolean;
   showActions?: boolean;
   showChanges?: boolean;
-  onOpenChanges?: () => void;
   workspaceMutationId?: string | null;
 }
 
@@ -1003,7 +1003,6 @@ function CheckoutGitActionsControl({
   compact = false,
   showActions = true,
   showChanges = true,
-  onOpenChanges,
   workspaceMutationId = null,
 }: GitActionsControlProps) {
   const gt = useGT();
@@ -1707,13 +1706,11 @@ function CheckoutGitActionsControl({
         <Tooltip>
           <TooltipTrigger
             render={
-              <ThreadDetailsControl
-                type="button"
-                variant="ghost"
-                size="sm"
-                part="row"
-                disabled={!onOpenChanges}
-                onClick={onOpenChanges}
+              <div
+                className={cn(
+                  "flex shrink-0 items-center whitespace-nowrap",
+                  THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
+                )}
               />
             }
           >
