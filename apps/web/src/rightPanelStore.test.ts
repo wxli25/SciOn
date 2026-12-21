@@ -266,6 +266,19 @@ describe("rightPanelStore", () => {
     ).toBe("file");
   });
 
+  it("ignores retired diff actions without changing panels or manual choices", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "notes");
+    const before = useRightPanelStore.getState().byThreadKey;
+    const revision = store.getUserActionRevision(refA);
+
+    Reflect.apply(store.open, store, [refA, "diff"]);
+    Reflect.apply(store.toggle, store, [refA, "diff"]);
+
+    expect(useRightPanelStore.getState().byThreadKey).toBe(before);
+    expect(store.getUserActionRevision(refA)).toBe(revision);
+  });
+
   it("does not treat resource reconciliation as a manual choice", () => {
     const store = useRightPanelStore.getState();
     store.openFile(refA, "src/app.ts");
@@ -420,7 +433,7 @@ describe("rightPanelStore", () => {
     ).toEqual({ inlineOpen: false, popoverOpen: false });
 
     const saved = await storage!.getItem(name!);
-    expect(saved?.version).toBe(20);
+    expect(saved?.version).toBe(21);
     expect(JSON.stringify(saved)).not.toContain('"kind":"diff"');
     expect(JSON.stringify(saved)).not.toContain("proactiveDiffTurnId");
 
@@ -431,6 +444,92 @@ describe("rightPanelStore", () => {
       surfaces: [file, notes, browser, migratedSideChat],
       maximized: true,
     });
+  });
+
+  it("rehydrates version 20 state twice without diff tabs while preserving supported state", async () => {
+    const file = {
+      id: "file:diff",
+      kind: "file",
+      relativePath: "diff",
+      revealLine: 3,
+      revealRequestId: 5,
+      folderTrail: "src/diff",
+    };
+    const notes = { id: "notes", kind: "notes" };
+    const browser = { id: "browser:page", kind: "preview", resourceId: "page" };
+    const diff = { id: "diff", kind: "diff" };
+    const sideChat = { id: "thread:side", kind: "thread", threadId: "side" };
+    const { storage, name } = useRightPanelStore.persist.getOptions();
+    expect(name).toBe("t3code:right-panel-state:v2");
+    await storage!.setItem(name!, {
+      state: {
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "diff",
+            surfaces: [diff, file, notes, browser, sideChat],
+            proactiveDiffTurnId: "turn-legacy",
+            maximized: true,
+          },
+          "env-1:thread-B": {
+            isOpen: false,
+            activeSurfaceId: "diff",
+            surfaces: [diff, file, notes],
+            maximized: true,
+          },
+          "env-1:thread-C": {
+            activeSurfaceId: "file:diff",
+            surfaces: [diff, file, notes],
+          },
+          "env-1:thread-D": {
+            isOpen: true,
+            activeSurfaceId: "notes",
+            surfaces: [diff, notes],
+          },
+        },
+        threadPanelVisibilityByThreadKey: {
+          "env-1:thread-A": { inlineOpen: false, popoverOpen: false },
+        },
+      },
+      version: 20,
+    } as never);
+    const expected = {
+      "env-1:thread-A": {
+        isOpen: true,
+        activeSurfaceId: "file:diff",
+        surfaces: [file, notes, browser, sideChat],
+        maximized: true,
+      },
+      "env-1:thread-B": {
+        isOpen: false,
+        activeSurfaceId: null,
+        surfaces: [file, notes],
+        maximized: true,
+      },
+      "env-1:thread-C": {
+        isOpen: true,
+        activeSurfaceId: "file:diff",
+        surfaces: [file, notes],
+      },
+      "env-1:thread-D": {
+        isOpen: true,
+        activeSurfaceId: "notes",
+        surfaces: [notes],
+      },
+    };
+
+    for (let read = 0; read < 2; read++) {
+      await useRightPanelStore.persist.rehydrate();
+      expect(useRightPanelStore.persist.hasHydrated()).toBe(true);
+      expect(useRightPanelStore.getState().byThreadKey).toEqual(expected);
+      expect(
+        useRightPanelStore.getState().threadPanelVisibilityByThreadKey["env-1:thread-A"],
+      ).toEqual({ inlineOpen: false, popoverOpen: false });
+      const saved = await storage!.getItem(name!);
+      expect(saved?.version).toBe(21);
+      expect(JSON.stringify(saved)).not.toContain('"kind":"diff"');
+      expect(JSON.stringify(saved)).not.toContain("proactiveDiffTurnId");
+    }
   });
 
   it("infers legacy open state only from an actual active diff surface", () => {

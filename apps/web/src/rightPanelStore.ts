@@ -71,13 +71,15 @@ export function decodeThreadSurface(surface: object): ThreadSurface | null {
 }
 
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
-const RIGHT_PANEL_STORAGE_VERSION = 20;
+const RIGHT_PANEL_STORAGE_VERSION = 21;
 
 // Retired global pages shared these panel keys across conversations.
 const isRetiredPanelKey = (threadKey: string) =>
   threadKey.endsWith(":pull-requests-panel") ||
   threadKey.endsWith(":issues-panel") ||
   threadKey.endsWith(":workflows-panel");
+
+const isRetiredPanelKind = (kind: string) => kind === "diff";
 
 export interface ThreadRightPanelState {
   isOpen: boolean;
@@ -101,7 +103,7 @@ interface RightPanelStoreState {
   closeRevisionByThreadKey: Record<string, number>;
   getUserActionRevision: (ref: ScopedThreadRef) => number;
   markUserAction: (ref: ScopedThreadRef) => number;
-  open: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "thread">) => void;
+  open: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "thread" | "diff">) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
@@ -135,7 +137,7 @@ interface RightPanelStoreState {
   close: (ref: ScopedThreadRef) => void;
   setMaximized: (ref: ScopedThreadRef, maximized: boolean) => void;
   toggleVisibility: (ref: ScopedThreadRef) => void;
-  toggle: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "thread">) => void;
+  toggle: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "thread" | "diff">) => void;
   setThreadPanelOpen: (
     ref: ScopedThreadRef,
     presentation: ThreadPanelPresentation,
@@ -157,15 +159,13 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
 };
 
 const singletonSurface = (
-  kind: Exclude<RightPanelKind, "file" | "preview" | "thread">,
+  kind: Exclude<RightPanelKind, "file" | "preview" | "thread" | "diff">,
 ): RightPanelSurface => {
   switch (kind) {
     case "papers":
     case "notes":
     case "memory":
       return { id: kind, kind };
-    case "diff":
-      return { id: "diff", kind };
     case "files":
       return { id: "files", kind };
   }
@@ -501,13 +501,15 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       },
       open: (ref, kind) =>
         set((state) =>
-          userAction(state, scopedThreadKey(ref), (current) => {
-            if (kind === "preview") {
-              const existing = current.surfaces.find((surface) => surface.kind === "preview");
-              return upsertSurface(current, existing ?? browserSurface(null));
-            }
-            return upsertSurface(current, singletonSurface(kind));
-          }),
+          isRetiredPanelKind(kind)
+            ? state
+            : userAction(state, scopedThreadKey(ref), (current) => {
+                if (kind === "preview") {
+                  const existing = current.surfaces.find((surface) => surface.kind === "preview");
+                  return upsertSurface(current, existing ?? browserSurface(null));
+                }
+                return upsertSurface(current, singletonSurface(kind));
+              }),
         ),
       openThread: (ref, threadId) =>
         set((state) =>
@@ -784,19 +786,21 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         ),
       toggle: (ref, kind) =>
         set((state) =>
-          userAction(state, scopedThreadKey(ref), (current) => {
-            const active = current.surfaces.find(
-              (surface) => surface.id === current.activeSurfaceId,
-            );
-            if (current.isOpen && active?.kind === kind) {
-              return { ...current, isOpen: false };
-            }
-            if (kind === "preview") {
-              const existing = current.surfaces.find((surface) => surface.kind === "preview");
-              return upsertSurface(current, existing ?? browserSurface(null));
-            }
-            return upsertSurface(current, singletonSurface(kind));
-          }),
+          isRetiredPanelKind(kind)
+            ? state
+            : userAction(state, scopedThreadKey(ref), (current) => {
+                const active = current.surfaces.find(
+                  (surface) => surface.id === current.activeSurfaceId,
+                );
+                if (current.isOpen && active?.kind === kind) {
+                  return { ...current, isOpen: false };
+                }
+                if (kind === "preview") {
+                  const existing = current.surfaces.find((surface) => surface.kind === "preview");
+                  return upsertSurface(current, existing ?? browserSurface(null));
+                }
+                return upsertSurface(current, singletonSurface(kind));
+              }),
         ),
       setThreadPanelOpen: (ref, presentation, open) =>
         set((state) => ({

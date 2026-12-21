@@ -48,6 +48,9 @@ const sameTarget = (entry: ClosedViewEntry, view: ClosedView): boolean => {
 const isPersistentView = (entry: ClosedViewEntry) =>
   entry.kind !== "browser" || entry.snapshot.profileId !== INCOGNITO_BROWSER_PROFILE_ID;
 
+const isRetiredPanelTab = (view: ClosedView) =>
+  view.kind === "panel-tab" && view.surface.kind === "diff";
+
 const isThreadRef = Schema.is(ScopedThreadRef);
 const isSnapshot = Schema.is(PreviewSessionSnapshot);
 const isAttachment = Schema.is(ChatFileAttachment);
@@ -93,6 +96,7 @@ export const useClosedViewStore = create<ClosedViewStoreState>()(
     (set) => ({
       entries: [],
       remember: (view) => {
+        if (isRetiredPanelTab(view)) return "";
         const id = randomUUID();
         set((state) => ({
           entries: [
@@ -117,7 +121,7 @@ export const useClosedViewStore = create<ClosedViewStoreState>()(
       storage: createJSONStorage(() =>
         resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
       ),
-      version: 6,
+      version: 7,
       migrate: (persisted) => {
         const entries = (persisted as Partial<Pick<ClosedViewStoreState, "entries">> | null)
           ?.entries;

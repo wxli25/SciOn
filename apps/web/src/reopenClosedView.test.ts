@@ -188,6 +188,29 @@ describe("reopenClosedView", () => {
     ).toEqual([]);
   });
 
+  it("leaves the panel unchanged when reopening a retired diff tab", async () => {
+    const panels = useRightPanelStore.getState();
+    panels.open(threadRef, "memory");
+    const before = selectThreadRightPanelState(
+      useRightPanelStore.getState().byThreadKey,
+      threadRef,
+    );
+    const revision = panels.getUserActionRevision(threadRef);
+    const openPreview = vi.fn();
+
+    expect(
+      await reopenClosedView(
+        { kind: "panel-tab", threadRef, surface: { kind: "diff", id: "diff" } },
+        { openPreview, workspaceAvailable: true },
+      ),
+    ).toBe(false);
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef),
+    ).toEqual(before);
+    expect(panels.getUserActionRevision(threadRef)).toBe(revision);
+    expect(openPreview).not.toHaveBeenCalled();
+  });
+
   it("recreates a server browser tab with its saved URL, viewport, profile, zoom and appearance, then selects its new ID", async () => {
     using _runtime = vi.spyOn(previewRuntime, "previewRuntimeFor").mockReturnValue("server");
     const openPreview = vi.fn(async () => AsyncResult.success({ ...snapshot, tabId: "new-tab" }));
@@ -232,7 +255,7 @@ describe("reopenClosedView", () => {
 
 describe("planNextReopen", () => {
   const entries: ClosedViewEntry[] = [
-    { id: "a", kind: "panel-tab", threadRef, surface: { kind: "diff", id: "diff" } },
+    { id: "a", kind: "panel-tab", threadRef, surface: { kind: "notes", id: "notes" } },
     { id: "b", kind: "panel-tab", threadRef, surface: { kind: "files", id: "files" } },
   ];
   const known: ReopenOwnerState = {
@@ -243,10 +266,10 @@ describe("planNextReopen", () => {
     shellLive: true,
     panel: { isOpen: false, activeSurfaceId: null, surfaces: [] },
   };
-  const openDiff: ThreadRightPanelState = {
+  const openNotes: ThreadRightPanelState = {
     isOpen: true,
-    activeSurfaceId: "diff",
-    surfaces: [{ kind: "diff", id: "diff" }],
+    activeSurfaceId: "notes",
+    surfaces: [{ kind: "notes", id: "notes" }],
   };
 
   it.each([
@@ -287,10 +310,10 @@ describe("planNextReopen", () => {
       [],
       null,
     ],
-    ["drops a tab that is already open", [{ ...known, panel: openDiff }, known], ["a"], "b"],
+    ["drops a tab that is already open", [{ ...known, panel: openNotes }, known], ["a"], "b"],
     [
       "restores a tab whose panel is hidden",
-      [{ ...known, panel: { ...openDiff, isOpen: false } }],
+      [{ ...known, panel: { ...openNotes, isOpen: false } }],
       [],
       "a",
     ],

@@ -109,6 +109,21 @@ describe("closedViewStore", () => {
     expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([publicId]);
   });
 
+  it("ignores retired diff tabs when remembering while keeping supported history", () => {
+    const store = useClosedViewStore.getState();
+    const id = store.remember(files(refA));
+    const before = useClosedViewStore.getState().entries;
+
+    store.remember({
+      kind: "panel-tab",
+      threadRef: refA,
+      surface: { kind: "diff", id: "diff" },
+    });
+
+    expect(useClosedViewStore.getState().entries).toEqual(before);
+    expect(useClosedViewStore.getState().entries).toEqual([{ ...files(refA), id }]);
+  });
+
   it("removes private metadata and malformed entries from history saved by earlier versions", async () => {
     const store = useClosedViewStore.getState();
     const sideChatId = store.remember({
@@ -233,10 +248,58 @@ describe("closedViewStore", () => {
     expect(useClosedViewStore.getState().entries).toEqual(expected);
 
     const saved = await storage!.getItem(name!);
-    expect(saved?.version).toBe(6);
+    expect(saved?.version).toBe(7);
     expect(saved?.state).toEqual({ entries: expected });
 
     await useClosedViewStore.persist.rehydrate();
     expect(useClosedViewStore.getState().entries).toEqual(expected);
+  });
+
+  it("rehydrates version 6 history twice without closed diff tabs while preserving supported entries", async () => {
+    const notes = {
+      kind: "panel-tab",
+      threadRef: refA,
+      id: "notes-entry",
+      surface: { kind: "notes", id: "notes" },
+    };
+    const diffEntry = {
+      kind: "panel-tab",
+      threadRef: refA,
+      id: "diff-entry",
+      surface: { kind: "diff", id: "diff" },
+    };
+    const file = {
+      kind: "panel-tab",
+      threadRef: refA,
+      id: "file-entry",
+      surface: {
+        kind: "file",
+        id: "file:diff",
+        relativePath: "diff",
+        revealLine: 3,
+        revealRequestId: 5,
+      },
+    };
+    const privateBrowser = {
+      kind: "browser",
+      threadRef: refA,
+      id: "private-browser",
+      snapshot,
+    };
+    const expected = [notes, file];
+    const { storage, name } = useClosedViewStore.persist.getOptions();
+    await storage!.setItem(name!, {
+      state: { entries: [notes, diffEntry, file, privateBrowser] },
+      version: 6,
+    } as never);
+
+    for (let read = 0; read < 2; read++) {
+      await useClosedViewStore.persist.rehydrate();
+      expect(useClosedViewStore.persist.hasHydrated()).toBe(true);
+      expect(useClosedViewStore.getState().entries).toEqual(expected);
+      const saved = await storage!.getItem(name!);
+      expect(saved?.version).toBe(7);
+      expect(saved?.state).toEqual({ entries: expected });
+    }
   });
 });

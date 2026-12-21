@@ -27,13 +27,12 @@ import { AppRoot } from "~/AppRoot";
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { selectThreadDiffPanelSelection, useDiffPanelStore } from "~/diffPanelStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import stylesheet from "~/index.css?inline";
 import { environmentContextRecord } from "~/lib/composerContextRecords";
 import { startWorkspaceFocus } from "~/lib/workspaceFocus";
 import { usePromptStashStore } from "~/promptStashStore";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "~/state/threads";
@@ -570,9 +569,9 @@ it("opens the thread actions menu for an older settled thread the shell leaves o
     .toBeVisible();
 });
 
-it("retains each thread's diff selection when returning from another thread or Settings", async () => {
-  const a = threadWithHistory("diff-selection-a", 1);
-  const b = threadWithHistory("diff-selection-b", 1);
+it("retains each thread's panel selection when returning from another thread or Settings", async () => {
+  const a = threadWithHistory("panel-selection-a", 1);
+  const b = threadWithHistory("panel-selection-b", 1);
   using _environment = installFakeEnvironment([a, b]);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
@@ -580,9 +579,12 @@ it("retains each thread's diff selection when returning from another thread or S
   });
   const aRef = scopeThreadRef(ENVIRONMENT_ID, a.id);
   const bRef = scopeThreadRef(ENVIRONMENT_ID, b.id);
-  useRightPanelStore.getState().open(aRef, "diff");
-  useRightPanelStore.getState().open(bRef, "diff");
-  useDiffPanelStore.getState().selectBranchBaseRef(bRef, "origin/release");
+  useRightPanelStore.getState().open(aRef, "notes");
+  useRightPanelStore.getState().open(bRef, "memory");
+  const selection = (ref: typeof aRef) => {
+    const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref);
+    return { isOpen: panel.isOpen, activeSurfaceId: panel.activeSurfaceId };
+  };
   const router = getRouter(createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${a.id}`] }));
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
@@ -590,7 +592,8 @@ it("retains each thread's diff selection when returning from another thread or S
     router: false,
   });
   await expect.element(page.getByText(`Answer 0 for ${a.id}.`)).toBeVisible();
-  await act(() => useDiffPanelStore.getState().selectGitScope(aRef, "unstaged"));
+  expect(selection(aRef)).toEqual({ isOpen: true, activeSurfaceId: "notes" });
+  expect(selection(bRef)).toEqual({ isOpen: true, activeSurfaceId: "memory" });
 
   await act(() =>
     router.navigate({
@@ -599,10 +602,8 @@ it("retains each thread's diff selection when returning from another thread or S
     }),
   );
   await expect.element(page.getByText(`Answer 0 for ${b.id}.`)).toBeVisible();
-  expect(selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, bRef)).toEqual({
-    kind: "branch",
-    baseRef: "origin/release",
-  });
+  expect(selection(bRef)).toEqual({ isOpen: true, activeSurfaceId: "memory" });
+  expect(selection(aRef)).toEqual({ isOpen: true, activeSurfaceId: "notes" });
   await act(() =>
     router.navigate({
       to: "/$environmentId/$threadId",
@@ -610,15 +611,14 @@ it("retains each thread's diff selection when returning from another thread or S
     }),
   );
   await expect.element(page.getByText(`Answer 0 for ${a.id}.`)).toBeVisible();
-  expect(selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, aRef)).toEqual({
-    kind: "unstaged",
-  });
+  expect(selection(aRef)).toEqual({ isOpen: true, activeSurfaceId: "notes" });
+  expect(selection(bRef)).toEqual({ isOpen: true, activeSurfaceId: "memory" });
 
-  await act(() => useDiffPanelStore.getState().selectTurn(aRef, a.runs[0]!.id));
+  await act(() => useRightPanelStore.getState().open(aRef, "papers"));
+  expect(selection(aRef)).toEqual({ isOpen: true, activeSurfaceId: "papers" });
   await act(() => router.navigate({ to: "/settings/general" }));
-  await expect
-    .element(page.getByRole("heading", { name: "Time format", exact: true }))
-    .toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  expect(selection(aRef)).toEqual({ isOpen: true, activeSurfaceId: "papers" });
   await act(() =>
     router.navigate({
       to: "/$environmentId/$threadId",
@@ -626,12 +626,8 @@ it("retains each thread's diff selection when returning from another thread or S
     }),
   );
   await expect.element(page.getByText(`Answer 0 for ${a.id}.`)).toBeVisible();
-  expect(
-    selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, aRef),
-  ).toMatchObject({
-    kind: "turn",
-    turnId: a.runs[0]!.id,
-  });
+  expect(selection(aRef)).toEqual({ isOpen: true, activeSurfaceId: "papers" });
+  expect(selection(bRef)).toEqual({ isOpen: true, activeSurfaceId: "memory" });
 });
 
 it("a stashed prompt ending in a file chip restores with the chip", async () => {
@@ -869,7 +865,7 @@ it("Cmd+W closes the selected right-panel tabs together", async () => {
   });
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   const panels = useRightPanelStore.getState();
-  panels.open(threadRef, "diff");
+  panels.open(threadRef, "memory");
   panels.openFile(threadRef, "notes.md");
   panels.openFile(threadRef, "routes.ts");
   const router = getRouter(
@@ -887,10 +883,10 @@ it("Cmd+W closes the selected right-panel tabs together", async () => {
   await userEvent.keyboard("{Meta>}w{/Meta}");
   await expect.element(tab("notes.md")).not.toBeInTheDocument();
   await expect.element(tab("routes.ts")).not.toBeInTheDocument();
-  await expect.element(tab("Diff")).toHaveAttribute("aria-pressed", "true");
+  await expect.element(tab("Memory")).toHaveAttribute("aria-pressed", "true");
 
   await userEvent.keyboard("{Meta>}w{/Meta}");
-  await expect.element(tab("Diff")).not.toBeInTheDocument();
+  await expect.element(tab("Memory")).not.toBeInTheDocument();
 });
 
 it("selecting a side-chat tab focuses that side chat's composer", async () => {
@@ -1185,7 +1181,7 @@ it("opening Settings without a page event closes the composer model picker and p
   await expect.element(permissions).not.toBeInTheDocument();
 });
 
-it("a new thread on a branch with changes opens them from thread details", async () => {
+it("a new thread on a branch with changes shows totals in thread details without opening diff", async () => {
   const style = document.createElement("style");
   style.textContent = stylesheet;
   document.head.append(style);
@@ -1229,13 +1225,24 @@ it("a new thread on a branch with changes opens them from thread details", async
     // AppRoot brings its own router.
     router: false,
   });
-  const changesRow = page.getByRole("button", { name: /^Changes\s*vs main\s*\+150/ });
-  // The row already shows the branch's totals, so it has to open them.
-  await expect.element(changesRow).toBeEnabled();
+  const details = page.getByRole("region", { name: "Thread details" });
+  await expect.element(details).toBeVisible();
+  await expect.element(details.getByText("Changes", { exact: true })).toBeVisible();
+  await expect.element(details.getByText("vs main", { exact: true })).toBeVisible();
+  await expect.element(details.getByText("+150", { exact: true })).toBeVisible();
+  await expect.element(details.getByText("-97", { exact: true })).toBeVisible();
+  expect(details.getByRole("button", { name: /^(Changes|Diff)\b/i }).elements()).toHaveLength(0);
+  expect(page.getByRole("button", { name: /^Changes\s*vs main/i }).elements()).toHaveLength(0);
+  expect(page.getByRole("button", { name: /^(Open )?diff$/i }).elements()).toHaveLength(0);
 
-  await changesRow.click();
-  // The panel reads the draft's checkout; without one it asks for a thread instead.
-  await expect.element(page.getByText("Loading changes...")).toBeVisible();
+  await userEvent.click(details.getByText("Changes", { exact: true }));
+  await expect.element(details).toBeVisible();
+  expect(
+    Object.values(useRightPanelStore.getState().byThreadKey)
+      .flatMap((panel) => panel.surfaces)
+      .some((surface) => surface.kind === "diff"),
+  ).toBe(false);
+  expect(page.getByRole("button", { name: "Diff", exact: true }).elements()).toHaveLength(0);
 });
 
 async function renderRunningThread(name: string) {

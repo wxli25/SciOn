@@ -159,14 +159,18 @@ function press(target: Element = document.body) {
 
 describe("root reopen shortcut", () => {
   it.each([
-    { action: "switch routes", goBack: false, expectedPath: "/newer", second: "diff" },
-    { action: "leave and return", goBack: true, expectedPath: "/", second: "diff" },
+    { action: "switch routes", goBack: false, expectedPath: "/newer", second: "notes" },
+    { action: "leave and return", goBack: true, expectedPath: "/", second: "notes" },
   ])(
     "keeps your destination when you $action during a queued $second reopen",
     async ({ goBack, expectedPath }) => {
       setup();
       const store = useClosedViewStore.getState();
-      store.remember({ kind: "panel-tab", threadRef: ref, surface: { kind: "diff", id: "diff" } });
+      store.remember({
+        kind: "panel-tab",
+        threadRef: ref,
+        surface: { kind: "notes", id: "notes" },
+      });
       store.remember({ kind: "browser", threadRef: ref, snapshot });
       const result = Promise.withResolvers<ReturnType<typeof AsyncResult.success>>();
       state.openPreview.mockReturnValue(result.promise);
@@ -189,7 +193,7 @@ describe("root reopen shortcut", () => {
       expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([]);
       const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref);
       expect(panel.surfaces.map((surface) => surface.id)).toEqual(
-        expect.arrayContaining(["browser:new-tab", "diff"]),
+        expect.arrayContaining(["browser:new-tab", "notes"]),
       );
       expect(history.location.pathname).toBe(expectedPath);
     },
@@ -228,7 +232,7 @@ describe("root reopen shortcut", () => {
     store.remember({
       kind: "panel-tab",
       threadRef: olderRef,
-      surface: { kind: "diff", id: "diff" },
+      surface: { kind: "notes", id: "notes" },
     });
     store.remember({ kind: "browser", threadRef: ref, snapshot });
     const opened = Promise.withResolvers<ReturnType<typeof AsyncResult.success>>();
@@ -274,7 +278,7 @@ describe("root reopen shortcut", () => {
     const older = store.remember({
       kind: "panel-tab",
       threadRef: ref,
-      surface: { kind: "diff", id: "diff" },
+      surface: { kind: "notes", id: "notes" },
     });
     store.remember({ kind: "browser", threadRef: ref, snapshot });
     state.openPreview.mockResolvedValue(AsyncResult.success({ tabId: "new-tab" }));
@@ -296,7 +300,7 @@ describe("root reopen shortcut", () => {
     expect(state.openPreview).toHaveBeenCalledOnce();
     expect(
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).activeSurfaceId,
-    ).toBe("diff");
+    ).toBe("notes");
     expect(useClosedViewStore.getState().entries).toEqual([]);
   });
 
@@ -308,7 +312,7 @@ describe("root reopen shortcut", () => {
       const older = store.remember({
         kind: "panel-tab",
         threadRef: ref,
-        surface: { kind: "diff", id: "diff" },
+        surface: { kind: "preview", id: "browser:new", resourceId: null },
       });
       const failed = store.remember(
         kind === "browser"
@@ -344,7 +348,7 @@ describe("root reopen shortcut", () => {
       });
       expect(
         selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).activeSurfaceId,
-      ).toBe("diff");
+      ).toBe("browser:new");
       expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([failed]);
       state.workspaceAvailable = true;
       state.openPreview.mockResolvedValue(AsyncResult.success({ ...snapshot, tabId: "new-tab" }));

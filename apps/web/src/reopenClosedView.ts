@@ -78,6 +78,7 @@ export async function reopenClosedView(
     return true;
   }
   const surface = view.surface;
+  if (surface.kind === "diff") return false;
   if (
     !options.workspaceAvailable &&
     (isResearchPanelKind(surface.kind) ||
