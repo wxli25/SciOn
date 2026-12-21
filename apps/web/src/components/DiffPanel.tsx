@@ -10,7 +10,6 @@ import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   CHECKPOINT_DIFF_TRUNCATED_MARKER,
-  type ReviewBranchCommitsResult,
   type ScopedThreadRef,
   type RunId,
 } from "@t3tools/contracts";
@@ -26,7 +25,7 @@ import {
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
 } from "lucide-react";
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
@@ -42,7 +41,7 @@ import {
 } from "@t3tools/client-runtime/state/revisionedQuery";
 import { cn } from "~/lib/utils";
 import {
-  type DiffPanelSelection,
+  type ResolvedDiffPanelSelection,
   resolveToolCallDiffTarget,
   selectThreadBranchBaseRef,
   selectThreadDiffPanelSelection,
@@ -74,7 +73,7 @@ import {
   useQuietThreadProjection,
 } from "../state/entities";
 import { useClientSettings, updateClientSettings } from "../hooks/useSettings";
-import { formatRelativeTimeLabel, formatShortTimestamp } from "../timestampFormat";
+import { formatShortTimestamp } from "../timestampFormat";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
 import { DiffStatLabel } from "./chat/DiffStatLabel";
@@ -95,7 +94,6 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
@@ -119,7 +117,6 @@ import { useReviewFilePatches } from "./diffs/useReviewFilePatches";
 import { DiffFileLoadingBoundary } from "./diffs/DiffFileLoadingBoundary";
 import { DiffFileStatus } from "./diffs/DiffFileStatus";
 import { useThreadRouteRef } from "../hooks/useThreadRouteTarget";
-import { projectCommitUrl } from "@t3tools/client-runtime/change-request-links";
 import {
   isRelativePathInsideFolder,
   repositorySectionForPath,
@@ -128,7 +125,6 @@ import {
   turnDiffSections,
   type TurnDiffSection,
 } from "@t3tools/client-runtime/state/thread-repositories";
-import { useOpenLink } from "../browser/useOpenLink";
 
 type DiffThemeType = "light" | "dark";
 const AUTOMATIC_BASE_REF = "__automatic_base_ref__";
@@ -251,8 +247,6 @@ export default function DiffPanel({
   const diffIgnoreWhitespace =
     useDiffPanelSessionStore((state) => state.ignoreWhitespace) ?? settings.diffIgnoreWhitespace;
   const [baseRefQuery, setBaseRefQuery] = useState("");
-  // The open commit menu keeps the list it opened with, so rows do not move under the pointer.
-  const [openCommitMenu, setOpenCommitMenu] = useState<ReviewBranchCommitsResult | null>(null);
 
   const routeThreadRef = useThreadRouteRef();
   const activeThreadId = routeThreadRef?.threadId ?? null;
@@ -354,7 +348,7 @@ export default function DiffPanel({
   // A plain folder holding tracked repositories has no branch or working tree of its own; every
   // way into the panel lands on its latest turn.
   const turnDiffsOnly = !isGitRepo && hasRepositoryChanges;
-  const diffSelection: DiffPanelSelection =
+  const diffSelection: ResolvedDiffPanelSelection =
     turnDiffsOnly &&
     latestTurn !== undefined &&
     storedDiffSelection.kind !== "turn" &&
@@ -368,10 +362,7 @@ export default function DiffPanel({
   // Turn and git diffs name files from the repository root; a tool call's diff names them as
   // its provider recorded them, absolute or relative to the workspace.
   const diffPathRepositoryRoot = toolCallSelection ? undefined : activeRepositoryRoot;
-  const isGitSelection =
-    diffSelection.kind === "branch" ||
-    diffSelection.kind === "unstaged" ||
-    diffSelection.kind === "commit";
+  const isGitSelection = diffSelection.kind === "branch" || diffSelection.kind === "unstaged";
   const toolCallItems = useQuietThreadVisibleTurnItems(toolCallSelection ? routeThreadRef : null);
   const toolCallDetail = useTurnItemDetail(
     toolCallSelection && routeThreadRef
@@ -393,15 +384,8 @@ export default function DiffPanel({
   }, [storedDiffSelection, orderedTurnDiffSummaries, routeThreadRef]);
 
   const selectedRunId = diffSelection.kind === "turn" ? diffSelection.turnId : null;
-  const selectedGitScope =
-    diffSelection.kind === "unstaged" || diffSelection.kind === "commit"
-      ? diffSelection.kind
-      : "branch";
-  const selectedCommitSha = diffSelection.kind === "commit" ? diffSelection.sha : null;
-  const selectedBaseRef =
-    diffSelection.kind === "branch" || diffSelection.kind === "commit"
-      ? diffSelection.baseRef
-      : null;
+  const selectedGitScope = diffSelection.kind === "unstaged" ? "unstaged" : "branch";
+  const selectedBaseRef = diffSelection.kind === "branch" ? diffSelection.baseRef : null;
   const selectedFilePath = diffSelection.kind === "turn" ? (diffSelection.filePath ?? null) : null;
   const selectedFileRevealRequestId =
     diffSelection.kind === "turn" ? diffSelection.revealRequestId : 0;
@@ -415,9 +399,7 @@ export default function DiffPanel({
     ? `tool-call:${toolCallSelection.threadId}:${toolCallSelection.itemId}`
     : selectedTurn
       ? `turn:${selectedTurn.runId}`
-      : selectedCommitSha !== null
-        ? `commit:${selectedCommitSha}`
-        : selectedGitScope;
+      : selectedGitScope;
   const collapseScopeKey = panelThreadRef
     ? `${panelThreadRef.environmentId}:${panelThreadRef.threadId}:${reviewSectionId}`
     : null;
@@ -445,17 +427,10 @@ export default function DiffPanel({
       ? {
           cwd: gitCwd,
           ...(selectedBaseRef ? { baseRef: selectedBaseRef } : {}),
-          ...(selectedCommitSha !== null ? { commitSha: selectedCommitSha } : {}),
           ignoreWhitespace: diffIgnoreWhitespace,
           metadataOnly: true,
-          ...(selectedCommitSha === null
-            ? {
-                sourceKind:
-                  selectedGitScope === "unstaged"
-                    ? ("working-tree" as const)
-                    : ("branch-range" as const),
-              }
-            : {}),
+          sourceKind:
+            selectedGitScope === "unstaged" ? ("working-tree" as const) : ("branch-range" as const),
         }
       : undefined;
   const canRefreshGitDiff = isGitRepo && isGitSelection && activeThread != null && gitCwd != null;
@@ -484,31 +459,12 @@ export default function DiffPanel({
       : null;
   const branchDiffPreview = useEnvironmentQuery(branchDiffPreviewAtom, messages);
   const branchDiffPreviewIsPending = useEnvironmentQueryRefresh(branchDiffPreviewAtom).isPending;
-  const branchCommitsQuery = useEnvironmentQuery(
-    visible && isGitRepo && canReadFiles && activeThread && gitCwd
-      ? reviewEnvironment.branchCommits({
-          environmentId: activeThread.environmentId,
-          input: {
-            cwd: gitCwd,
-            ...(rememberedBaseRef ? { baseRef: rememberedBaseRef } : {}),
-          },
-        })
-      : null,
-    messages,
-  );
-  const branchCommits = openCommitMenu ?? branchCommitsQuery.data;
   const activeThreadRefreshKey = panelThreadRef
     ? `${panelThreadRef.environmentId}:${panelThreadRef.threadId}`
     : null;
 
   const selectedGitSource = branchDiffPreview.data?.sources.find(
-    (source) =>
-      source.kind ===
-      (selectedGitScope === "unstaged"
-        ? "working-tree"
-        : selectedGitScope === "commit"
-          ? "commit"
-          : "branch-range"),
+    (source) => source.kind === (selectedGitScope === "unstaged" ? "working-tree" : "branch-range"),
   );
   const comparisonHeadRef =
     selectedGitSource?.headRef ??
@@ -518,23 +474,12 @@ export default function DiffPanel({
     selectedGitSource?.baseRef ??
     selectedBaseRef ??
     gt("Automatic", { $context: "compare against the default base ref" });
-  const selectedCommitSubject =
-    selectedCommitSha !== null && selectedGitSource?.headRef === selectedCommitSha
-      ? selectedGitSource.commitSubject
-      : undefined;
-  const selectedGitScopeLabel =
-    selectedCommitSha !== null
-      ? (selectedCommitSubject ?? gt("Commit {sha}", { sha: selectedCommitSha.slice(0, 7) }))
-      : selectedGitScope === "unstaged"
-        ? gt("Uncommitted")
-        : gt("Changes");
+  const selectedGitScopeLabel = selectedGitScope === "unstaged" ? gt("Uncommitted") : gt("Changes");
   const selectedTurnLabel = gt("Turn {count}", { count: selectedCheckpointTurnCount ?? "?" });
   const selectedScopeLabel = toolCallSelection
     ? gt("Tool call")
     : selectedRunId === null
-      ? selectedCommitSha !== null
-        ? (selectedCommitSubject ?? gt("Commit", { $context: "a git commit" }))
-        : selectedGitScopeLabel
+      ? selectedGitScopeLabel
       : selectedTurn?.runId === latestTurn?.runId
         ? gt("Latest turn")
         : selectedTurnLabel;
@@ -543,20 +488,6 @@ export default function DiffPanel({
     : selectedTurn
       ? selectedTurnLabel
       : selectedGitScopeLabel;
-  const headerCommitSha = selectedRunId === null ? selectedCommitSha : null;
-  // The project's remote is the thread folder's; another repository's commits are not on it.
-  const commitLinkIdentity = gitRepository === null ? activeProject?.repositoryIdentity : null;
-  const selectedCommitUrl =
-    headerCommitSha !== null ? projectCommitUrl(commitLinkIdentity, headerCommitSha) : null;
-  const openLink = useOpenLink(routeThreadRef);
-  // A SHA link goes to the code host; it must not route back into this pane's commit selection.
-  const openCommitUrl = (event: MouseEvent<HTMLElement>, url: string) => {
-    event.stopPropagation();
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1)
-      return;
-    event.preventDefault();
-    void openLink(url, { event });
-  };
   const refreshPreviewQuery = branchDiffPreview.refresh;
   const refreshDiffFromUserAction = refreshPreviewQuery;
 
@@ -727,8 +658,7 @@ export default function DiffPanel({
     environmentId: activeThread?.environmentId,
     cwd: branchDiffPreview.data?.cwd,
     source: lazySource,
-    baseRef:
-      selectedCommitSha !== null ? selectedBaseRef : (lazySource?.baseRef ?? selectedBaseRef),
+    baseRef: lazySource?.baseRef ?? selectedBaseRef,
     ignoreWhitespace: diffIgnoreWhitespace,
     theme: resolvedTheme,
     previewInput: branchDiffPreviewInput,
@@ -869,14 +799,9 @@ export default function DiffPanel({
       )?.cwd,
     };
   };
-  // Only uncommitted and branch changes end at the working tree, the one version that can be shown.
+  // Uncommitted and branch changes end at the working tree, the one version that can be shown.
   const workingTreeImagePath = (filePath: string) => {
-    if (
-      !isGitSelection ||
-      selectedCommitSha !== null ||
-      !activeCwd ||
-      !isWorkspaceImagePreviewPath(filePath)
-    ) {
+    if (!isGitSelection || !activeCwd || !isWorkspaceImagePreviewPath(filePath)) {
       return null;
     }
     if (gitRepository !== null) return resolvePathLinkTarget(filePath, gitRepository.cwd);
@@ -993,17 +918,16 @@ export default function DiffPanel({
     const nextPath = value === THREAD_FOLDER ? null : value;
     if (nextPath === (gitRepository?.repositoryPath ?? null)) return;
     setGitRepositoryPath(nextPath);
-    // A commit or base ref of the repository being left means nothing in the next one.
-    if (selectedCommitSha === null && rememberedBaseRef === null) return;
+    // A base ref of the repository being left means nothing in the next one.
+    if (rememberedBaseRef === null) return;
     selectBranchBaseRef(null);
     if (selectedGitScope === "unstaged") selectGitScope("unstaged");
   };
   const selectedTurnValue = selectedTurn ? `turn:${selectedTurn.runId}` : "";
-  const selectedCommitValue = selectedCommitSha !== null ? `commit:${selectedCommitSha}` : "";
   const selectedScopeValue = toolCallSelection
     ? ""
     : selectedRunId === null
-      ? selectedCommitValue || selectedGitScope
+      ? selectedGitScope
       : selectedTurn?.runId === latestTurn?.runId
         ? "latest"
         : selectedTurnValue;
@@ -1020,12 +944,6 @@ export default function DiffPanel({
   const selectScopeValue = (value: string) => {
     if (value === "unstaged" || value === "branch") {
       selectGitScope(value);
-    } else if (value === selectedCommitValue) {
-      selectGitScope("branch");
-    } else if (value.startsWith("commit:")) {
-      if (panelThreadRef) {
-        useDiffPanelStore.getState().selectCommit(panelThreadRef, value.slice("commit:".length));
-      }
     } else if (value === "latest") {
       if (latestTurn) selectTurn(latestTurn.runId);
     } else {
@@ -1043,39 +961,13 @@ export default function DiffPanel({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button size="xs" variant="secondary" />}
-            className={cn(
-              "max-w-full",
-              headerCommitSha !== null && "min-w-0 shrink",
-              repositorySections.length > 0 && "min-w-14 shrink",
-            )}
+            className={cn("max-w-full", repositorySections.length > 0 && "min-w-14 shrink")}
             aria-label={gt("Diff scope: {scope}", { scope: selectedScopeLabel })}
             data-workspace-focus-default
           >
             <span className="truncate">{selectedScopeLabel}</span>
             <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
           </DropdownMenuTrigger>
-          {headerCommitSha !== null ? (
-            selectedCommitUrl ? (
-              <SharedTooltipTrigger
-                render={
-                  <a
-                    href={selectedCommitUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0 font-mono text-xs text-muted-foreground underline underline-offset-4"
-                    onClick={(event) => openCommitUrl(event, selectedCommitUrl)}
-                  />
-                }
-                label={selectedCommitUrl}
-              >
-                {headerCommitSha.slice(0, 7)}
-              </SharedTooltipTrigger>
-            ) : (
-              <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                {headerCommitSha.slice(0, 7)}
-              </span>
-            )
-          ) : null}
           <DropdownMenuContent align="start">
             <DropdownMenuRadioGroup value={selectedScopeValue} onValueChange={selectScopeValue}>
               {turnDiffsOnly ? null : (
@@ -1128,107 +1020,6 @@ export default function DiffPanel({
                 </DropdownMenuRadioGroup>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
-            {turnDiffsOnly ? null : (
-              <DropdownMenuSub
-                onOpenChange={(open) => {
-                  setOpenCommitMenu(open ? (branchCommitsQuery.data ?? null) : null);
-                  if (!open) return;
-                  // The menu keeps the list it opened with; the refreshed one shows next time.
-                  branchCommitsQuery.refresh();
-                }}
-              >
-                <DropdownMenuSubTrigger>
-                  <T>Commits</T>
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="max-h-80 max-w-96">
-                  <DropdownMenuRadioGroup
-                    value={selectedCommitValue}
-                    onValueChange={selectScopeValue}
-                  >
-                    {branchCommits?.commits.map((commit) => {
-                      const commitUrl = projectCommitUrl(commitLinkIdentity, commit.sha);
-                      return (
-                        <div
-                          key={commit.sha}
-                          className={cn(
-                            "flex items-center rounded-sm hover:bg-accent has-data-highlighted:bg-accent has-focus-visible:bg-accent [&_[data-checked]]:bg-transparent [&_[data-highlighted]]:bg-transparent",
-                            selectedCommitSha === commit.sha && "bg-foreground/[0.08]",
-                          )}
-                        >
-                          <SharedTooltipTrigger
-                            render={
-                              <DropdownMenuRadioItem
-                                className="min-w-0 flex-1"
-                                value={`commit:${commit.sha}`}
-                                closeOnClick
-                              />
-                            }
-                            label={commit.subject}
-                            side="right"
-                            className="max-w-80"
-                          >
-                            <span className="flex items-center gap-3">
-                              <span className="min-w-0 flex-1 truncate">{commit.subject}</span>
-                              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                                {formatRelativeTimeLabel(commit.committedAt, undefined, messages)}
-                              </span>
-                            </span>
-                          </SharedTooltipTrigger>
-                          {commitUrl ? (
-                            <DropdownMenuItem
-                              className="shrink-0"
-                              render={
-                                <a
-                                  href={commitUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  aria-label={gt("Open commit {sha}", {
-                                    sha: commit.sha.slice(0, 7),
-                                  })}
-                                />
-                              }
-                              onClick={(event) => openCommitUrl(event, commitUrl)}
-                            >
-                              <span className="font-mono text-xs text-muted-foreground underline underline-offset-4">
-                                {commit.sha.slice(0, 7)}
-                              </span>
-                            </DropdownMenuItem>
-                          ) : (
-                            <span className="shrink-0 px-2 font-mono text-xs text-muted-foreground">
-                              {commit.sha.slice(0, 7)}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </DropdownMenuRadioGroup>
-                  {branchCommitsQuery.error ? (
-                    <DropdownMenuItem disabled>{branchCommitsQuery.error}</DropdownMenuItem>
-                  ) : !canReadFiles ? (
-                    <DropdownMenuItem disabled>
-                      {fileAccess.isPending
-                        ? gt("Checking file access...")
-                        : (fileAccess.error ?? gt("This connection cannot read local diffs."))}
-                    </DropdownMenuItem>
-                  ) : branchCommits === null ? (
-                    <DropdownMenuItem disabled>
-                      <T>Loading commits...</T>
-                    </DropdownMenuItem>
-                  ) : branchCommits.commits.length === 0 ? (
-                    <DropdownMenuItem disabled>
-                      <T>No commits on this branch.</T>
-                    </DropdownMenuItem>
-                  ) : branchCommits.truncated ? (
-                    <DropdownMenuItem disabled>
-                      {gt(
-                        "{count, plural, one {Showing latest {count} commits} other {Showing latest {count} commits}}",
-                        { count: branchCommits.commits.length },
-                      )}
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
           </DropdownMenuContent>
         </DropdownMenu>
         {isGitSelection && gitRepositories.length > 0 && (
@@ -1454,12 +1245,7 @@ export default function DiffPanel({
           </div>
         )}
       </div>
-      <div
-        className={cn(
-          "flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]",
-          headerCommitSha !== null && "gap-0",
-        )}
-      >
+      <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
         {codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length) ? (
           <span className={cn("contents", narrowHeaderHidden)}>
             <DiffStatLabel
@@ -1659,9 +1445,7 @@ export default function DiffPanel({
                         ? gt("Loading checkpoint diff...")
                         : selectedGitScope === "unstaged"
                           ? gt("Loading uncommitted changes...")
-                          : selectedGitScope === "commit"
-                            ? gt("Loading commit...")
-                            : gt("Loading changes...")
+                          : gt("Loading changes...")
                   }
                 />
               ) : (

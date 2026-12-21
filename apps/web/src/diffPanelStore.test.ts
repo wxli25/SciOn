@@ -4,7 +4,10 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {
+  type DiffPanelSelection,
   resolveToolCallDiffTarget,
+  selectThreadBranchBaseRef,
+  selectThreadDiffPanelSelection,
   useDiffPanelSessionStore,
   useDiffPanelStore,
 } from "./diffPanelStore";
@@ -148,5 +151,58 @@ describe("diffPanelStore", () => {
     store.selectTurnRepository(ref, RunId.make("run-2"), "/work/api");
     store.selectTurnRepository(ref, RunId.make("run-2"), null);
     expect(selection()).not.toHaveProperty("repository");
+  });
+
+  it("reads a retired commit selection as its branch range and leaves the saved record alone", () => {
+    const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
+    const key = scopedThreadKey(ref);
+    const saved: DiffPanelSelection = { kind: "commit", sha: "1a2b3c4d5e6f7890", baseRef: "main" };
+    useDiffPanelStore.setState({
+      byThreadKey: { [key]: saved },
+      branchBaseRefByThreadKey: { [key]: "main" },
+    });
+    const selection = () =>
+      selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, ref);
+
+    // The SHA is never read as a branch, and the base ref it was opened from stays.
+    const shown = selection();
+    expect(shown).toEqual({ kind: "branch", baseRef: "main" });
+    expect(selectThreadBranchBaseRef(useDiffPanelStore.getState(), ref)).toBe("main");
+    // A store selector hands React one object until the saved record is replaced.
+    expect(selection()).toBe(shown);
+    // Reading wrote nothing back, and there is no way left to pick a single commit.
+    expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+    expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe("main");
+    expect("selectCommit" in useDiffPanelStore.getState()).toBe(false);
+    // Saved state is still read as it was written: no new version to migrate or drop it.
+    expect(useDiffPanelStore.persist.getOptions().version).toBe(2);
+    expect(useDiffPanelStore.persist.getOptions().migrate).toBeUndefined();
+  });
+
+  it("keeps a retired commit selection's absent base ref when moving on to Git changes", () => {
+    const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
+    const key = scopedThreadKey(ref);
+    const saved: DiffPanelSelection = { kind: "commit", sha: "1a2b3c4d5e6f7890", baseRef: null };
+    useDiffPanelStore.setState({
+      byThreadKey: { [key]: saved },
+      branchBaseRefByThreadKey: { [key]: "feature" },
+    });
+    const selection = () =>
+      selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, ref);
+
+    // The record's own base ref wins over the remembered one, absent or not.
+    expect(selection()).toEqual({ kind: "branch", baseRef: null });
+    expect(selectThreadBranchBaseRef(useDiffPanelStore.getState(), ref)).toBe(null);
+    expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+
+    // Picking Git changes then saves a plain branch selection on the same baseline.
+    useDiffPanelStore.getState().selectGitScope(ref, "branch");
+    expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({
+      kind: "branch",
+      baseRef: null,
+    });
+    expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe(null);
+    expect(selection()).toEqual({ kind: "branch", baseRef: null });
+    expect(selectThreadBranchBaseRef(useDiffPanelStore.getState(), ref)).toBe(null);
   });
 });

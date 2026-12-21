@@ -12,7 +12,7 @@ import {
   type AssetResource,
   type ClientSettings,
   type OrchestrationGetTurnDiffResult,
-  type ReviewBranchCommitsResult,
+  type ReviewDiffPreviewInput,
   type ReviewDiffPreviewResult,
   type ReviewDiffPreviewSource,
   type ScopedThreadRef,
@@ -48,7 +48,8 @@ const state = vi.hoisted(() => ({
   taskFolder: null as ResultAtom<unknown> | null,
   localRefs: null as unknown as ResultAtom<VcsListRefsResult>,
   remoteRefs: null as unknown as ResultAtom<VcsListRefsResult>,
-  commits: null as unknown as ResultAtom<ReviewBranchCommitsResult>,
+  previewInputs: [] as ReviewDiffPreviewInput[],
+  commitListReads: 0,
   checkpoints: [] as unknown[],
   checkpointDiff: null as Partial<OrchestrationGetTurnDiffResult> | null,
 }));
@@ -58,9 +59,15 @@ vi.mock("~/state/server", () => ({
 }));
 vi.mock("~/state/review", () => ({
   reviewEnvironment: {
-    diffPreview: ({ input }: { input: { baseRef?: string } }) =>
-      state.previews.get(input.baseRef ?? null)!,
-    branchCommits: () => state.commits,
+    diffPreview: ({ input }: { input: ReviewDiffPreviewInput }) => {
+      state.previewInputs.push(input);
+      return state.previews.get(input.baseRef ?? null)!;
+    },
+    // Only a call spy: nothing may ask for a commit list.
+    branchCommits: () => {
+      state.commitListReads += 1;
+      return null;
+    },
     diffFilePatch: () => state.patch,
     diffFileContents: {},
   },
@@ -139,7 +146,12 @@ vi.mock("./DiffFilePathCopyButton", () => ({ DiffFilePathCopyButton: () => null 
 
 import DiffPanel from "./DiffPanel";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { useDiffPanelSessionStore, useDiffPanelStore } from "~/diffPanelStore";
+import {
+  type DiffPanelSelection,
+  selectThreadBranchBaseRef,
+  useDiffPanelSessionStore,
+  useDiffPanelStore,
+} from "~/diffPanelStore";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 
 const cwd = "/project-worktree";
@@ -168,6 +180,8 @@ function preview(): ReviewDiffPreviewResult {
 
 function setup(failedBaseRef: string | null) {
   const reset = () => {
+    state.previewInputs.length = 0;
+    state.commitListReads = 0;
     useDiffPanelStore.setState({
       byThreadKey: {},
       branchBaseRefByThreadKey: {},
@@ -238,7 +252,6 @@ function setup(failedBaseRef: string | null) {
   });
   state.localRefs = Atom.make(AsyncResult.success(refs(["dev", "main"], false)));
   state.remoteRefs = Atom.make(AsyncResult.success(refs(["origin/orphan"], true)));
-  state.commits = Atom.make(AsyncResult.success({ commits: [], truncated: false }));
   useDiffPanelStore.getState().selectBranchBaseRef(state.threadRef, failedBaseRef);
   const registry = AtomRegistry.make();
   return {
@@ -769,3 +782,72 @@ it("selects the first matching base ref on Enter after searching", async () => {
     expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe("origin/orphan");
   });
 });
+
+// A build before the commit view was retired saved single-commit selections.
+it.each([
+  { saved: "a base ref", baseRef: "main", resolvedBase: "main" },
+  { saved: "no base ref", baseRef: null, resolvedBase: "origin/dev" },
+])(
+  "opens a saved commit selection with $saved on its branch range, without a Commits menu",
+  async ({ baseRef, resolvedBase }) => {
+    using context = setup("origin/orphan");
+    const key = scopedThreadKey(context.threadRef);
+    const saved: DiffPanelSelection = { kind: "commit", sha: "1a2b3c4d5e6f7890", baseRef };
+    const metadata = preview();
+    useDiffPanelStore.setState({
+      byThreadKey: { [key]: saved },
+      branchBaseRefByThreadKey: { [key]: baseRef },
+    });
+    // With no saved base ref, the server picks the automatic one and reports it.
+    state.previews.set(
+      null,
+      Atom.make(
+        AsyncResult.success({
+          ...metadata,
+          sources: [{ ...metadata.sources[0]!, baseRef: "origin/dev" }],
+        }),
+      ),
+    );
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </RegistryContext.Provider>,
+    );
+    await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+
+    // Every diff read is the branch range the commit was opened from, never the commit itself.
+    expect(state.previewInputs.length).toBeGreaterThan(0);
+    for (const input of state.previewInputs) {
+      expect(input).toMatchObject({
+        cwd,
+        sourceKind: "branch-range",
+        ...(baseRef === null ? {} : { baseRef }),
+      });
+      expect(input).not.toHaveProperty("commitSha");
+    }
+    await expect
+      .element(
+        screen.getByRole("combobox", {
+          name: `Change comparison target. Currently ${resolvedBase}`,
+        }),
+      )
+      .toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }));
+    await expect
+      .element(page.getByRole("menuitemradio", { name: "Changes", exact: true }))
+      .toHaveAttribute("aria-checked", "true");
+    await expect
+      .element(page.getByRole("menuitemradio", { name: "Uncommitted", exact: true }))
+      .toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "Turn", exact: true })).toBeVisible();
+    expect(page.getByRole("menuitem", { name: "Commits", exact: true }).query()).toBeNull();
+
+    // Nothing asked for a commit list, and the saved record is left as it was.
+    expect(state.commitListReads).toBe(0);
+    expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
+    expect(selectThreadBranchBaseRef(useDiffPanelStore.getState(), context.threadRef)).toBe(
+      baseRef,
+    );
+  },
+);

@@ -19,11 +19,18 @@ export interface ToolCallDiffTarget {
   readonly revision: string;
 }
 
+/** A single commit picked before the commit view was retired. Saved records stay readable. */
+export interface RetiredCommitSelection {
+  kind: "commit";
+  sha: string;
+  baseRef: string | null;
+}
+
 export type DiffPanelSelection =
   | ({ kind: "tool-call" } & ToolCallDiffTarget)
   | { kind: "branch"; baseRef: string | null }
   | { kind: "unstaged" }
-  | { kind: "commit"; sha: string; baseRef: string | null }
+  | RetiredCommitSelection
   | {
       kind: "turn";
       turnId: RunId;
@@ -34,7 +41,10 @@ export type DiffPanelSelection =
       repository?: string;
     };
 
-const DEFAULT_SELECTION: DiffPanelSelection = { kind: "branch", baseRef: null };
+/** What the panel shows: a retired commit record reads as the branch it was opened from. */
+export type ResolvedDiffPanelSelection = Exclude<DiffPanelSelection, RetiredCommitSelection>;
+
+const DEFAULT_SELECTION: ResolvedDiffPanelSelection = { kind: "branch", baseRef: null };
 
 interface DiffPanelStoreState {
   byThreadKey: Record<string, DiffPanelSelection>;
@@ -44,7 +54,6 @@ interface DiffPanelStoreState {
   selectToolCall: (ref: ScopedThreadRef, target: ToolCallDiffTarget) => void;
   selectTurn: (ref: ScopedThreadRef, turnId: RunId, filePath?: string) => void;
   selectTurnRepository: (ref: ScopedThreadRef, turnId: RunId, repository: string | null) => void;
-  selectCommit: (ref: ScopedThreadRef, sha: string) => void;
   reconcileTurnSelection: (ref: ScopedThreadRef, availableTurnIds: ReadonlyArray<RunId>) => void;
   removeThread: (ref: ScopedThreadRef) => void;
 }
@@ -151,18 +160,6 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
             },
           };
         }),
-      selectCommit: (ref, sha) =>
-        set((state) => {
-          const threadKey = scopedThreadKey(ref);
-          const baseRef = branchBaseRef(state, threadKey);
-          return {
-            byThreadKey: {
-              ...state.byThreadKey,
-              [threadKey]: { kind: "commit", sha, baseRef },
-            },
-            branchBaseRefByThreadKey: { ...state.branchBaseRefByThreadKey, [threadKey]: baseRef },
-          };
-        }),
       reconcileTurnSelection: (ref, availableTurnIds) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
@@ -237,12 +234,29 @@ export const useDiffPanelSessionStore = create<DiffPanelSessionStoreState>()((se
   setIgnoreWhitespace: (ignoreWhitespace) => set({ ignoreWhitespace }),
 }));
 
+// One branch range per saved commit record, so a store selector returns the same selection until
+// the record is replaced.
+const branchRangeForRetiredCommit = new WeakMap<
+  RetiredCommitSelection,
+  { kind: "branch"; baseRef: string | null }
+>();
+
+function resolveSelection(selection: DiffPanelSelection): ResolvedDiffPanelSelection {
+  if (selection.kind !== "commit") return selection;
+  let branchRange = branchRangeForRetiredCommit.get(selection);
+  if (branchRange === undefined) {
+    branchRange = { kind: "branch", baseRef: selection.baseRef };
+    branchRangeForRetiredCommit.set(selection, branchRange);
+  }
+  return branchRange;
+}
+
 export function selectThreadDiffPanelSelection(
   byThreadKey: Record<string, DiffPanelSelection>,
   ref: ScopedThreadRef | null | undefined,
-): DiffPanelSelection {
+): ResolvedDiffPanelSelection {
   if (!ref) return DEFAULT_SELECTION;
-  return byThreadKey[scopedThreadKey(ref)] ?? DEFAULT_SELECTION;
+  return resolveSelection(byThreadKey[scopedThreadKey(ref)] ?? DEFAULT_SELECTION);
 }
 
 export function selectThreadBranchBaseRef(
