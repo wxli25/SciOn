@@ -46,6 +46,10 @@ const state = vi.hoisted(() => ({
   status: null as unknown as ResultAtom<VcsStatusResult>,
   statusByCwd: new Map<string, ResultAtom<VcsStatusResult>>(),
   taskFolder: null as ResultAtom<unknown> | null,
+  folders: null as ResultAtom<unknown> | null,
+  // The folder each Git status read named, and each folder listing asked for.
+  statusReads: [] as string[],
+  folderQueries: [] as string[],
   previewInputs: [] as ReviewDiffPreviewInput[],
   commitListReads: 0,
   refListReads: 0,
@@ -71,8 +75,11 @@ vi.mock("~/state/review", () => ({
 }));
 vi.mock("~/state/vcs", () => ({
   vcsEnvironment: {
-    status: ({ input }: { input: { cwd: string } }) =>
-      state.statusByCwd.get(input.cwd) ?? state.status,
+    // Every status read names its folder, so one of a sub-repository's shows.
+    status: ({ input }: { input: { cwd: string } }) => {
+      state.statusReads.push(input.cwd);
+      return state.statusByCwd.get(input.cwd) ?? state.status;
+    },
     // Only a call spy: nothing may ask for the refs to compare against.
     listRefs: () => {
       state.refListReads += 1;
@@ -93,11 +100,20 @@ vi.mock("~/state/entities", () => ({
     state.turnItemListReads.push(ref);
     return [];
   },
-  useQuietThreadProjection: () => null,
 }));
 vi.mock("~/state/filesystem", () => ({
   useFilesystemReadAccess: () => ({ canReadFiles: true, isPending: false, error: null }),
-  filesystemEnvironment: { taskFolder: () => state.taskFolder },
+  // Only call spies: nothing may list a folder's repositories to find one to read.
+  filesystemEnvironment: {
+    taskFolder: () => {
+      state.folderQueries.push("taskFolder");
+      return state.taskFolder;
+    },
+    listFolders: () => {
+      state.folderQueries.push("listFolders");
+      return state.folders;
+    },
+  },
 }));
 vi.mock("~/hooks/useThreadRouteTarget", () => ({ useThreadRouteRef: () => state.threadRef }));
 vi.mock("~/hooks/useSettings", () => ({
@@ -193,6 +209,8 @@ function preview(): ReviewDiffPreviewResult {
 function setup(failedBaseRef: string | null) {
   const reset = () => {
     state.previewInputs.length = 0;
+    state.statusReads.length = 0;
+    state.folderQueries.length = 0;
     state.commitListReads = 0;
     state.refListReads = 0;
     state.toolCallDetailReads.length = 0;
@@ -216,6 +234,7 @@ function setup(failedBaseRef: string | null) {
   state.project = { workspaceRoot: "/project", repositoryIdentity: null };
   state.statusByCwd.clear();
   state.taskFolder = null;
+  state.folders = null;
   const patch = Atom.make<AsyncResult.AsyncResult<ReviewDiffPreviewSource, Error>>(
     AsyncResult.initial(),
   );
@@ -339,11 +358,8 @@ it("opens a repository-relative file from a nested project without a remote", as
   ).toMatchObject({ activeSurfaceId: "file:back\\slash.txt" });
 });
 
-// A repository the picker selects in a plain task folder has a status of its own.
-it.each([
-  { checkout: "the thread folder", repository: null },
-  { checkout: "a selected repository", repository: `${cwd}/api` },
-])("rereads the Uncommitted list after the Git menu commits $checkout", async ({ repository }) => {
+// The Uncommitted list follows the thread folder's own Git status.
+it("rereads the Uncommitted list after the Git menu commits the thread folder", async () => {
   using context = setup(null);
   const path = "committed.txt";
   const metadata = preview();
@@ -374,28 +390,7 @@ it.each([
       pr: null,
     });
   const status = Atom.make(dirty(1));
-  if (repository === null) {
-    state.status = status;
-  } else {
-    state.status = Atom.make(
-      AsyncResult.success({
-        ...AsyncResult.getOrThrow(dirty(0)),
-        isRepo: false,
-        refName: null,
-        workingTree: { files: [], insertions: 0, deletions: 0 },
-      }),
-    );
-    state.statusByCwd.set(repository, status);
-    state.project = { ...state.project, trackedFolders: [{}] };
-    state.taskFolder = Atom.make(
-      AsyncResult.success({
-        taskFolder: {
-          root: cwd,
-          repositories: [{ repositoryPath: repository, name: "api", worktreePath: repository }],
-        },
-      }),
-    );
-  }
+  state.status = status;
   useDiffPanelStore.getState().selectGitScope(context.threadRef, "unstaged");
   await using screen = await render(
     <RegistryContext.Provider value={context.registry}>
@@ -657,7 +652,7 @@ it.each([
 // A build before the panel's turn view was retired saved the turn and the repository it showed.
 it("shows the thread folder's Git changes over a saved turn's gone run and repository, and keeps the record", async () => {
   using context = setup("origin/orphan");
-  // The saved repository is one the thread can still pick, so a saved filter left in use would
+  // The saved repository is one of the thread's task folder, so a saved filter left in use would
   // change what shows.
   const repository = `${cwd}/web`;
   state.project = { ...state.project, trackedFolders: [{}] };
@@ -696,18 +691,20 @@ it("shows the thread folder's Git changes over a saved turn's gone run and repos
     .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
     .toBeVisible();
   await expect.element(screen.getByText("Latest turn", { exact: true })).not.toBeInTheDocument();
-  // The thread folder is the repository read, not the one saved with the turn.
-  await expect
-    .element(screen.getByRole("button", { name: "Repository: Subject folder", exact: true }))
-    .toBeVisible();
+  // The thread folder is the repository read, not the one saved with the turn: no repository is
+  // there to pick. The role name is a pattern: as text it would have to be the whole name.
+  expect(screen.getByRole("button", { name: /^Repository:/ }).query()).toBeNull();
 
   // Every diff read is the thread folder's branch range against the automatic base: the gone
-  // run, the saved repository and the remembered base ref name none of them.
+  // run, the saved repository and the remembered base ref name none of them, and no folder is
+  // listed to find the saved repository.
   expect(state.previewInputs.length).toBeGreaterThan(0);
   for (const input of state.previewInputs) {
     expect(input).toMatchObject({ cwd, sourceKind: "branch-range" });
     expect(input).not.toHaveProperty("baseRef");
   }
+  for (const read of state.statusReads) expect(read).toBe(cwd);
+  expect(state.folderQueries).toEqual([]);
   // No turn summary or checkpoint is read to find the gone run's diff.
   expect(state.checkpointSummaryReads).toEqual([]);
   expect(state.checkpointDiffReads).toEqual([]);
@@ -798,6 +795,146 @@ it("says changes are unavailable in a plain folder that is not a Git repository,
     baseRef: "origin/orphan",
   });
 });
+
+// A thread's folder where the project tracks repositories, so the panel could look for another one.
+const foldersOfTrackingProjects = [
+  { folder: "a worktree", threadFolder: cwd, worktree: true },
+  { folder: "a project's own folder", threadFolder: "/project", worktree: false },
+];
+
+// The project tracks a repository inside the thread's folder, which a task folder and the
+// project's folders each list.
+function trackASubRepositoryIn(threadFolder: string) {
+  const repository = `${threadFolder}/api`;
+  state.project = { ...state.project, trackedFolders: [{}] };
+  state.taskFolder = Atom.make(
+    AsyncResult.success({
+      taskFolder: {
+        root: threadFolder,
+        repositories: [{ repositoryPath: repository, name: "api", worktreePath: repository }],
+      },
+    }),
+  );
+  state.folders = Atom.make(
+    AsyncResult.success({ folders: [{ path: repository, name: "api", state: "git" }] }),
+  );
+}
+
+// A sub-repository is not picked on the panel's own. A plain folder stays plain: no repository
+// is offered to pick, none has its status or diff read, and no folder is listed to find one.
+it.each(foldersOfTrackingProjects)(
+  "no longer reads a sub-repository of a plain folder on its own, in $folder",
+  async ({ threadFolder, worktree }) => {
+    using context = setup(null);
+    if (!worktree) state.thread = { ...state.thread!, worktreePath: null };
+    trackASubRepositoryIn(threadFolder);
+    const delayed = Atom.make<AsyncResult.AsyncResult<VcsStatusResult, Error>>(
+      AsyncResult.initial(true),
+    );
+    state.status = delayed;
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+          <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+        </div>
+      </RegistryContext.Provider>,
+    );
+
+    // No repository is offered while the folder's Git status is still out.
+    await expect
+      .element(screen.getByRole("status", { name: "Loading changes...", exact: true }))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: /^Repository:/ }).query()).toBeNull();
+    expect(state.previewInputs).toEqual([]);
+
+    // The folder is plain: the notice shows, and no scope or repository is there to pick.
+    await act(() => context.registry.set(delayed, context.registry.get(notARepository())));
+    await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: /^Repository:/ }).query()).toBeNull();
+    expect(state.previewInputs).toEqual([]);
+    // The thread's folder is the only one whose status was read, and no folder was listed.
+    expect(state.statusReads.length).toBeGreaterThan(0);
+    for (const read of state.statusReads) expect(read).toBe(threadFolder);
+    expect(state.folderQueries).toEqual([]);
+  },
+);
+
+// A folder with Git of its own is the one checkout read, in either Git scope. The repositories
+// its project tracks beside it are neither listed nor read, and none is offered to pick, also
+// while the folder's status is still out.
+it.each(
+  foldersOfTrackingProjects.flatMap((folder) => [
+    { ...folder, scope: "branch" as const, sourceKind: "branch-range" },
+    { ...folder, scope: "unstaged" as const, sourceKind: "working-tree" },
+  ]),
+)(
+  "reads only the thread's folder for $scope changes in $folder of a project that tracks repositories",
+  async ({ threadFolder, worktree, scope, sourceKind }) => {
+    using context = setup(null);
+    if (!worktree) state.thread = { ...state.thread!, worktreePath: null };
+    trackASubRepositoryIn(threadFolder);
+    const scopeName = scope === "unstaged" ? "Uncommitted" : "Changes";
+    // The automatic base's read answers with the scope's own source.
+    const metadata = preview();
+    state.previews.set(
+      null,
+      Atom.make(
+        AsyncResult.success({
+          ...metadata,
+          sources: [
+            scope === "unstaged"
+              ? {
+                  ...metadata.sources[0]!,
+                  kind: "working-tree" as const,
+                  baseRef: null,
+                  headRef: null,
+                }
+              : metadata.sources[0]!,
+          ],
+        }),
+      ),
+    );
+    if (scope === "unstaged") {
+      useDiffPanelStore.getState().selectGitScope(context.threadRef, scope);
+    }
+    const ready = context.registry.get(state.status);
+    const delayed = Atom.make<AsyncResult.AsyncResult<VcsStatusResult, Error>>(
+      AsyncResult.initial(true),
+    );
+    state.status = delayed;
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+          <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+        </div>
+      </RegistryContext.Provider>,
+    );
+
+    // No repository is offered while the folder's Git status is still out.
+    await expect
+      .element(screen.getByRole("status", { name: "Loading changes...", exact: true }))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: /^Repository:/ }).query()).toBeNull();
+    expect(state.previewInputs).toEqual([]);
+
+    // The folder's own scope and diff show, and no repository is there to pick.
+    await act(() => context.registry.set(delayed, ready));
+    await expect
+      .element(screen.getByRole("button", { name: `Diff scope: ${scopeName}`, exact: true }))
+      .toBeVisible();
+    await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Repository:/ }).query()).toBeNull();
+    // Every diff and status read names the thread's folder, and no folder was listed.
+    expect(state.previewInputs.length).toBeGreaterThan(0);
+    for (const input of state.previewInputs) {
+      expect(input).toMatchObject({ cwd: threadFolder, sourceKind });
+    }
+    expect(state.statusReads.length).toBeGreaterThan(0);
+    for (const read of state.statusReads) expect(read).toBe(threadFolder);
+    expect(state.folderQueries).toEqual([]);
+  },
+);
 
 // The thread folder's Git status decides what the panel can show. Until it answers the panel knows
 // of no repository: it reads no diff, offers no scope, and does not call the folder plain.

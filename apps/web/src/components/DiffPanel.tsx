@@ -10,7 +10,6 @@ import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { ArrowRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { useState } from "react";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInFileManager } from "../fileManager";
 import { useFileContextMenuHandler } from "../fileContextMenu";
@@ -23,7 +22,6 @@ import {
 import { cn } from "~/lib/utils";
 import {
   type ResolvedDiffPanelSelection,
-  selectThreadBranchBaseRef,
   selectThreadDiffPanelSelection,
   useDiffPanelSessionStore,
   useDiffPanelStore,
@@ -43,7 +41,7 @@ import {
 } from "../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../lib/syntaxHighlighting";
 import { LIVE_REFRESH_MIN_INTERVAL_MS, useLiveRefresh } from "../hooks/useLiveRefresh";
-import { useProject, useQuietThreadProjection, useQuietThreadShell } from "../state/entities";
+import { useProject, useQuietThreadShell } from "../state/entities";
 import { useClientSettings } from "../hooks/useSettings";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
@@ -64,7 +62,6 @@ import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query"
 import { useAtomCommand } from "../state/use-atom-command";
 import { serverEnvironment } from "../state/server";
 import { reviewEnvironment } from "../state/review";
-import { filesystemEnvironment } from "../state/filesystem";
 import { vcsEnvironment } from "../state/vcs";
 import { createGitDiffFileContentsLoader } from "../lib/diffFileContents";
 
@@ -73,10 +70,6 @@ import { useReviewFilePatches } from "./diffs/useReviewFilePatches";
 import { DiffFileLoadingBoundary } from "./diffs/DiffFileLoadingBoundary";
 import { DiffFileStatus } from "./diffs/DiffFileStatus";
 import { useThreadRouteRef } from "../hooks/useThreadRouteTarget";
-import {
-  threadChangedRepositories,
-  threadGitRepositories,
-} from "@t3tools/client-runtime/state/thread-repositories";
 
 type DiffThemeType = "light" | "dark";
 /** The selection as the panel reads it: a Git scope, which is all it can show. */
@@ -84,8 +77,6 @@ type GitDiffSelection = Exclude<ResolvedDiffPanelSelection, { kind: "turn" }>;
 // A turn picked before the panel's turn view was retired reads as the default branch. The record
 // keeps its turn, file and repository: nothing reads them, and nothing is written back.
 const TURN_READ_AS_DEFAULT: GitDiffSelection = { kind: "branch", baseRef: null };
-const THREAD_FOLDER = "__thread_folder__";
-const NO_GIT_REPOSITORIES: ReturnType<typeof threadChangedRepositories> = Object.freeze([]);
 
 const EMPTY_COLLAPSED_DIFF_FILE_KEYS: ReadonlySet<string> = new Set();
 
@@ -252,51 +243,12 @@ export default function DiffPanel({
   // repository nor called plain.
   const threadFolderIsRepo: boolean | null =
     gitStatusQuery.data !== null ? gitStatusQuery.data.isRepo : hasGitStatusTarget ? null : true;
-  // The checkout the Git scopes read: the thread's folder, or a repository the thread changed.
-  const repositoryStructure = useQuietThreadProjection(routeThreadRef);
-  const tracksFolders = (activeProject?.trackedFolders?.length ?? 0) > 0;
-  const threadWorktreePath = activeThread?.worktreePath ?? null;
-  // Unchanged repositories are listed too: work done outside a turn only shows in these scopes.
-  const taskFolderQuery = useEnvironmentQuery(
-    visible && tracksFolders && activeThread != null && threadWorktreePath !== null
-      ? filesystemEnvironment.taskFolder({
-          environmentId: activeThread.environmentId,
-          input: { worktreePath: threadWorktreePath },
-        })
-      : null,
-  );
-  const projectFoldersQuery = useEnvironmentQuery(
-    visible && tracksFolders && activeThread != null && threadWorktreePath === null
-      ? filesystemEnvironment.listFolders({
-          environmentId: activeThread.environmentId,
-          input: { projectId: activeThread.projectId },
-        })
-      : null,
-  );
-  const gitRepositories = threadGitRepositories({
-    changed:
-      repositoryStructure === null
-        ? NO_GIT_REPOSITORIES
-        : threadChangedRepositories(repositoryStructure.projection),
-    taskFolder: taskFolderQuery.data?.taskFolder ?? null,
-    folders: projectFoldersQuery.data?.folders ?? null,
-    threadCwd: activeCwd ?? null,
-  });
-  const [gitRepositoryPath, setGitRepositoryPath] = useState<string | null>(null);
-  const gitRepository =
-    gitRepositories.find((repository) => repository.repositoryPath === gitRepositoryPath) ??
-    (threadFolderIsRepo === false ? (gitRepositories[0] ?? null) : null);
-  const gitCwd = gitRepository?.cwd ?? activeCwd;
-  // Until the folder's status answers no repository is confirmed, so none is read and no scope is
-  // offered, unless one of the thread's repositories is picked. A status read that failed with
-  // nothing to show is reported as one: a later read decides what the folder is.
-  const isGitRepo = threadFolderIsRepo === true || gitRepository !== null;
-  const isGitStatusUnresolved = threadFolderIsRepo === null && gitRepository === null;
-  const isGitStatusFailed = isGitStatusUnresolved && gitStatusQuery.error !== null;
-  const isGitStatusPending = isGitStatusUnresolved && !isGitStatusFailed;
-  const rememberedBaseRef = useDiffPanelStore((state) =>
-    selectThreadBranchBaseRef(state, panelThreadRef),
-  );
+  // The thread's folder is the one checkout the Git scopes read. Until its status answers no
+  // repository is confirmed, so none is read and no scope is offered. A status read that failed
+  // with nothing to show is reported as one: a later read decides what the folder is.
+  const isGitRepo = threadFolderIsRepo === true;
+  const isGitStatusFailed = threadFolderIsRepo === null && gitStatusQuery.error !== null;
+  const isGitStatusPending = threadFolderIsRepo === null && !isGitStatusFailed;
   const diffSelection: GitDiffSelection =
     storedDiffSelection.kind === "turn" ? TURN_READ_AS_DEFAULT : storedDiffSelection;
   const selectedGitScope = diffSelection.kind === "unstaged" ? "unstaged" : "branch";
@@ -307,9 +259,9 @@ export default function DiffPanel({
     : null;
   const codeViewMountKey = collapseScopeKey ?? reviewSectionId;
   const branchDiffPreviewInput =
-    canReadFiles && isGitRepo && activeThread && gitCwd
+    canReadFiles && isGitRepo && activeThread && activeCwd
       ? {
-          cwd: gitCwd,
+          cwd: activeCwd,
           ...(selectedBaseRef ? { baseRef: selectedBaseRef } : {}),
           ignoreWhitespace: diffIgnoreWhitespace,
           metadataOnly: true,
@@ -317,17 +269,11 @@ export default function DiffPanel({
             selectedGitScope === "unstaged" ? ("working-tree" as const) : ("branch-range" as const),
         }
       : undefined;
-  const canRefreshGitDiff = isGitRepo && activeThread != null && gitCwd != null;
-  // The repository the preview reads; the same query as the thread folder's when they match.
-  const gitCwdStatusQuery = useEnvironmentQuery(
-    selectedGitScope === "unstaged" && activeThread && gitCwd
-      ? vcsEnvironment.status({
-          environmentId: activeThread.environmentId,
-          input: { cwd: gitCwd },
-        })
-      : null,
-  );
-  const statusRevision = workingTreeStatusRevision(gitCwdStatusQuery.data);
+  const canRefreshGitDiff = isGitRepo && activeThread != null && activeCwd != null;
+  // The Uncommitted list follows the thread folder's own Git status: a commit or checkout from the
+  // Git menu changes status but not the workspace mutation id.
+  const statusRevision =
+    selectedGitScope === "unstaged" ? workingTreeStatusRevision(gitStatusQuery.data) : undefined;
   // Read under the workspace mutation id, so each mutation refetches the diff; the panel stays
   // mounted while hidden, so a mutation made then is already reflected when it shows.
   const branchDiffPreviewAtom =
@@ -350,10 +296,7 @@ export default function DiffPanel({
   const selectedGitSource = branchDiffPreview.data?.sources.find(
     (source) => source.kind === (selectedGitScope === "unstaged" ? "working-tree" : "branch-range"),
   );
-  const comparisonHeadRef =
-    selectedGitSource?.headRef ??
-    (gitRepository === null ? gitStatusQuery.data?.refName : null) ??
-    "HEAD";
+  const comparisonHeadRef = selectedGitSource?.headRef ?? gitStatusQuery.data?.refName ?? "HEAD";
   const comparisonBaseRef =
     selectedGitSource?.baseRef ??
     selectedBaseRef ??
@@ -363,7 +306,6 @@ export default function DiffPanel({
   const refreshPreviewQuery = branchDiffPreview.refresh;
   const refreshDiffFromUserAction = refreshPreviewQuery;
 
-  const threadFolderName = activeProject?.title ?? gt("Subject folder");
   const preview = branchDiffPreview.data;
   const selectedPatch = selectedGitSource?.diff;
   const isSelectedPatchTruncated = selectedGitSource?.truncated === true;
@@ -502,19 +444,9 @@ export default function DiffPanel({
   }));
   const pendingFiles = renderableFiles.filter((file) => file.cacheKey?.endsWith(":pending"));
   const diffLineStat = sourceLineStat ?? getDiffLineStat(renderableFiles);
-  // A repository's Git scope lists paths from the repository's folder, which may sit outside the
-  // thread's.
-  const repositoryFileTarget = (filePath: string) => {
-    return gitRepository !== null
-      ? { path: filePath, insideThreadFolder: false, cwd: gitRepository.cwd }
-      : null;
-  };
   // Uncommitted and branch changes end at the working tree, the one version that can be shown.
   const workingTreeImagePath = (filePath: string) => {
-    if (!activeCwd || !isWorkspaceImagePreviewPath(filePath)) {
-      return null;
-    }
-    if (gitRepository !== null) return resolvePathLinkTarget(filePath, gitRepository.cwd);
+    if (!activeCwd || !isWorkspaceImagePreviewPath(filePath)) return null;
     const workspacePath = resolveDiffPathForWorkspace({
       filePath,
       workspaceRoot: activeCwd,
@@ -557,13 +489,11 @@ export default function DiffPanel({
     ) : null;
   };
   const openDiffFile = (filePath: string) => {
-    const repositoryFile = repositoryFileTarget(filePath);
     openDiffFilePrimaryAction({
-      // The file viewer reads below the thread's folder; a repository outside it opens in the editor.
-      threadRef: repositoryFile?.insideThreadFolder === false ? null : panelThreadRef,
-      filePath: repositoryFile?.insideThreadFolder === false ? repositoryFile.path : filePath,
-      activeCwd: repositoryFile?.insideThreadFolder === false ? repositoryFile.cwd : activeCwd,
-      repositoryRoot: repositoryFile ? undefined : activeRepositoryRoot,
+      threadRef: panelThreadRef,
+      filePath,
+      activeCwd,
+      repositoryRoot: activeRepositoryRoot,
       openInEditor: (targetPath) => {
         void (async () => {
           const result = await openInFileManager(targetPath);
@@ -611,19 +541,6 @@ export default function DiffPanel({
     if (!panelThreadRef) return;
     useDiffPanelStore.getState().selectGitScope(panelThreadRef, scope);
   };
-  const selectBranchBaseRef = (baseRef: string | null) => {
-    if (!panelThreadRef) return;
-    useDiffPanelStore.getState().selectBranchBaseRef(panelThreadRef, baseRef);
-  };
-  const selectGitRepository = (value: string) => {
-    const nextPath = value === THREAD_FOLDER ? null : value;
-    if (nextPath === (gitRepository?.repositoryPath ?? null)) return;
-    setGitRepositoryPath(nextPath);
-    // A base ref of the repository being left means nothing in the next one.
-    if (rememberedBaseRef === null) return;
-    selectBranchBaseRef(null);
-    if (selectedGitScope === "unstaged") selectGitScope("unstaged");
-  };
   const selectScopeValue = (value: string) => {
     if (value === "unstaged" || value === "branch") selectGitScope(value);
   };
@@ -655,41 +572,6 @@ export default function DiffPanel({
                     <T>Uncommitted</T>
                   </span>
                 </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        {gitRepositories.length > 0 && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button size="xs" variant="ghost-muted" />}
-              className="min-w-14 max-w-48 shrink"
-              aria-label={gt("Repository: {name}", {
-                name: gitRepository?.name ?? threadFolderName,
-              })}
-            >
-              <span className="truncate">{gitRepository?.name ?? threadFolderName}</span>
-              <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-80 max-w-72">
-              <DropdownMenuRadioGroup
-                value={gitRepository?.repositoryPath ?? THREAD_FOLDER}
-                onValueChange={selectGitRepository}
-              >
-                {threadFolderIsRepo !== false ? (
-                  <DropdownMenuRadioItem value={THREAD_FOLDER} closeOnClick>
-                    <span className="min-w-0 truncate">{threadFolderName}</span>
-                  </DropdownMenuRadioItem>
-                ) : null}
-                {gitRepositories.map((repository) => (
-                  <DropdownMenuRadioItem
-                    key={repository.repositoryPath}
-                    value={repository.repositoryPath}
-                    closeOnClick
-                  >
-                    <span className="min-w-0 truncate">{repository.name}</span>
-                  </DropdownMenuRadioItem>
-                ))}
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -847,20 +729,13 @@ export default function DiffPanel({
                   const filePath = title?.textContent?.trim();
                   if (!filePath) return;
                   event.preventDefault();
-                  const repositoryFile = repositoryFileTarget(filePath);
                   onFileContextMenu(
-                    repositoryFile?.cwd === undefined
-                      ? {
-                          environmentId: activeThread?.environmentId ?? null,
-                          filePath,
-                          workspaceRoot: activeCwd,
-                          repositoryRoot: repositoryFile ? undefined : activeRepositoryRoot,
-                        }
-                      : {
-                          environmentId: activeThread?.environmentId ?? null,
-                          filePath: repositoryFile.path,
-                          workspaceRoot: repositoryFile.cwd,
-                        },
+                    {
+                      environmentId: activeThread?.environmentId ?? null,
+                      filePath,
+                      workspaceRoot: activeCwd,
+                      repositoryRoot: activeRepositoryRoot,
+                    },
                     event,
                   );
                 }}
