@@ -63,7 +63,6 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
     case "papers":
     case "notes":
     case "memory":
-    case "diff":
     case "files":
       return surface.id === surface.kind;
     case "preview":
@@ -118,7 +117,7 @@ export const useClosedViewStore = create<ClosedViewStoreState>()(
       storage: createJSONStorage(() =>
         resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
       ),
-      version: 5,
+      version: 6,
       migrate: (persisted) => {
         const entries = (persisted as Partial<Pick<ClosedViewStoreState, "entries">> | null)
           ?.entries;

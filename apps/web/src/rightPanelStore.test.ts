@@ -337,6 +337,102 @@ describe("rightPanelStore", () => {
     expect(panel).not.toHaveProperty("proactiveDiffTurnId");
   });
 
+  it("rehydrates version 19 state without diff tabs while preserving supported panels", async () => {
+    const file = {
+      id: "file:diff",
+      kind: "file",
+      relativePath: "diff",
+      revealLine: 3,
+      revealRequestId: 5,
+      folderTrail: "src/diff",
+    };
+    const notes = { id: "notes", kind: "notes" };
+    const browser = { id: "browser:page", kind: "preview", resourceId: "page" };
+    const diff = { id: "diff", kind: "diff" };
+    const sideChat = { id: "side-chat:side", kind: "side-chat", threadId: "side" };
+    const migratedSideChat = { id: "thread:side", kind: "thread", threadId: "side" };
+    const { storage, name } = useRightPanelStore.persist.getOptions();
+    expect(name).toBe("t3code:right-panel-state:v2");
+    await storage!.setItem(name!, {
+      state: {
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "diff",
+            surfaces: [diff, null, file, notes, browser, sideChat],
+            proactiveDiffTurnId: "turn-legacy",
+            maximized: true,
+          },
+          "env-1:thread-B": {
+            isOpen: true,
+            activeSurfaceId: "diff",
+            surfaces: [diff],
+            proactiveDiffTurnId: "turn-only",
+            maximized: true,
+          },
+          "env-1:thread-C": {
+            isOpen: false,
+            activeSurfaceId: "notes",
+            surfaces: [notes],
+            maximized: true,
+          },
+          "env-1:thread-D": {
+            isOpen: true,
+            activeSurfaceId: "notes",
+            surfaces: [diff, notes],
+          },
+        },
+        threadPanelVisibilityByThreadKey: {
+          "env-1:thread-A": { inlineOpen: false, popoverOpen: false },
+        },
+      },
+      version: 19,
+    } as never);
+
+    await useRightPanelStore.persist.rehydrate();
+    expect(useRightPanelStore.persist.hasHydrated()).toBe(true);
+    expect(useRightPanelStore.getState().byThreadKey).toEqual({
+      "env-1:thread-A": {
+        isOpen: true,
+        activeSurfaceId: "file:diff",
+        surfaces: [file, notes, browser, migratedSideChat],
+        maximized: true,
+      },
+      "env-1:thread-B": {
+        isOpen: false,
+        activeSurfaceId: null,
+        surfaces: [],
+      },
+      "env-1:thread-C": {
+        isOpen: false,
+        activeSurfaceId: "notes",
+        surfaces: [notes],
+        maximized: true,
+      },
+      "env-1:thread-D": {
+        isOpen: true,
+        activeSurfaceId: "notes",
+        surfaces: [notes],
+      },
+    });
+    expect(
+      useRightPanelStore.getState().threadPanelVisibilityByThreadKey["env-1:thread-A"],
+    ).toEqual({ inlineOpen: false, popoverOpen: false });
+
+    const saved = await storage!.getItem(name!);
+    expect(saved?.version).toBe(20);
+    expect(JSON.stringify(saved)).not.toContain('"kind":"diff"');
+    expect(JSON.stringify(saved)).not.toContain("proactiveDiffTurnId");
+
+    await useRightPanelStore.persist.rehydrate();
+    expect(useRightPanelStore.getState().byThreadKey["env-1:thread-A"]).toEqual({
+      isOpen: true,
+      activeSurfaceId: "file:diff",
+      surfaces: [file, notes, browser, migratedSideChat],
+      maximized: true,
+    });
+  });
+
   it("drops saved linked threads and surfaces it cannot show", () => {
     const linked = {
       id: "linked-thread:stale-id",
@@ -356,7 +452,7 @@ describe("rightPanelStore", () => {
             { ...linked, id: "linked-thread:no-thread", threadId: undefined },
             { id: "hologram:1", kind: "hologram" },
             null,
-            { id: "diff", kind: "diff" },
+            { id: "notes", kind: "notes" },
           ],
         },
       },
@@ -364,8 +460,8 @@ describe("rightPanelStore", () => {
     expect(selectThreadRightPanelState(migrated.byThreadKey, refA)).toEqual({
       isOpen: true,
       // The saved id no longer names a surface, so the first one left is shown.
-      activeSurfaceId: "diff",
-      surfaces: [{ id: "diff", kind: "diff" }],
+      activeSurfaceId: "notes",
+      surfaces: [{ id: "notes", kind: "notes" }],
     });
   });
 
@@ -388,7 +484,7 @@ describe("rightPanelStore", () => {
           isOpen: true,
           activeSurfaceId: "side-chat:side",
           surfaces: [
-            { id: "diff", kind: "diff" },
+            { id: "notes", kind: "notes" },
             { id: "side-chat:side", kind: "side-chat", threadId: "side" },
             { id: "side-chat:gone", kind: "side-chat" },
             { id: "thread:stale", kind: "thread", threadId: "sub" },
@@ -400,7 +496,7 @@ describe("rightPanelStore", () => {
       isOpen: true,
       activeSurfaceId: "thread:side",
       surfaces: [
-        { id: "diff", kind: "diff" },
+        { id: "notes", kind: "notes" },
         { id: "thread:side", kind: "thread", threadId: "side" },
         { id: "thread:sub", kind: "thread", threadId: "sub" },
       ],
@@ -539,7 +635,7 @@ describe("rightPanelStore", () => {
             activeSurfaceId: kind,
             surfaces: [
               { id: kind, kind },
-              { id: "diff", kind: "diff" },
+              { id: "notes", kind: "notes" },
             ],
           },
         },
@@ -553,8 +649,8 @@ describe("rightPanelStore", () => {
         },
         "env-1:thread-B": {
           isOpen,
-          activeSurfaceId: "diff",
-          surfaces: [{ id: "diff", kind: "diff" }],
+          activeSurfaceId: "notes",
+          surfaces: [{ id: "notes", kind: "notes" }],
         },
       },
       threadPanelVisibilityByThreadKey: {},

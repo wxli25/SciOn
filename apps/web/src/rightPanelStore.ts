@@ -71,7 +71,7 @@ export function decodeThreadSurface(surface: object): ThreadSurface | null {
 }
 
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
-const RIGHT_PANEL_STORAGE_VERSION = 19;
+const RIGHT_PANEL_STORAGE_VERSION = 20;
 
 // Retired global pages shared these panel keys across conversations.
 const isRetiredPanelKey = (threadKey: string) =>
@@ -371,6 +371,7 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                 ? validThreadState.surfaces.flatMap<RightPanelSurface>((surface) => {
                     if (!surface || typeof surface !== "object") return [];
                     const kind = (surface as { kind?: string }).kind;
+                    if (kind === "diff") return [];
                     if (kind === "thread" || kind === "side-chat") {
                       const decoded = decodeThreadSurface(surface);
                       return decoded === null ? [] : [decoded];
@@ -432,7 +433,9 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                   isOpen,
                   surfaces,
                   activeSurfaceId,
-                  ...(validThreadState?.maximized === true ? { maximized: true as const } : {}),
+                  ...(surfaces.length > 0 && validThreadState?.maximized === true
+                    ? { maximized: true as const }
+                    : {}),
                 },
               ];
             }),
