@@ -14,7 +14,7 @@ import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInFileManager } from "../fileManager";
 import { useFileContextMenuHandler } from "../fileContextMenu";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
-import { openDiffFilePrimaryAction, resolveDiffPathForWorkspace } from "../diffFileActions";
+import { openDiffFilePrimaryAction } from "../diffFileActions";
 import {
   revisionedQuery,
   workingTreeStatusRevision,
@@ -26,10 +26,6 @@ import {
   useDiffPanelSessionStore,
   useDiffPanelStore,
 } from "../diffPanelStore";
-import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
-import { isWorkspaceImagePreviewPath } from "@t3tools/shared/mediaPreview";
-import { ChatMarkdownAssetImage } from "./chat/ChatMarkdownMedia";
-import { workspaceAssetResource } from "./files/filePreviewMode";
 import { useRenderedAppearance } from "../hooks/useTheme";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
@@ -424,50 +420,6 @@ export default function DiffPanel({
   }));
   const pendingFiles = renderableFiles.filter((file) => file.cacheKey?.endsWith(":pending"));
   const diffLineStat = sourceLineStat ?? getDiffLineStat(renderableFiles);
-  // Uncommitted and branch changes end at the working tree, the one version that can be shown.
-  const workingTreeImagePath = (filePath: string) => {
-    if (!activeCwd || !isWorkspaceImagePreviewPath(filePath)) return null;
-    const workspacePath = resolveDiffPathForWorkspace({
-      filePath,
-      workspaceRoot: activeCwd,
-      repositoryRoot: activeRepositoryRoot,
-    });
-    return workspacePath === null ? null : resolvePathLinkTarget(workspacePath, activeCwd);
-  };
-  const imagePreviewPath = (fileDiff: FileDiffMetadata) => {
-    const filePath = resolveFileDiffPath(fileDiff);
-    return fileDiff.hunks.length === 0 &&
-      fileDiff.type !== "deleted" &&
-      workingTreeImagePath(filePath) !== null
-      ? filePath
-      : null;
-  };
-  const renderImagePreview = (filePath: string) => {
-    const absolutePath = workingTreeImagePath(filePath);
-    if (!panelThreadRef || !activeCwd || absolutePath === null) return null;
-    const resource = workspaceAssetResource({
-      kind: "workspace-file",
-      threadRef: panelThreadRef,
-      draft: routeThreadRef === null,
-      workspaceRoot: activeCwd,
-      absolutePath,
-    });
-    return resource._tag === "workspace-file" ||
-      resource._tag === "media-file" ||
-      resource._tag === "draft-workspace-file" ? (
-      <div className="flex justify-center p-3">
-        <ChatMarkdownAssetImage
-          environmentId={panelThreadRef.environmentId}
-          resource={resource}
-          alt={filePath}
-          workspaceRoot={activeCwd}
-          // A binary change keeps the same diff metadata, and a draft has no mutation id: follow
-          // each diff fetch so Refresh diff also re-reads the image.
-          workspaceMutationId={`${workspaceMutationId ?? ""}:${branchDiffPreview.dataUpdatedAt}`}
-        />
-      </div>
-    ) : null;
-  };
   const openDiffFile = (filePath: string) => {
     openDiffFilePrimaryAction({
       threadRef: panelThreadRef,
@@ -759,8 +711,6 @@ export default function DiffPanel({
                       }
                     : {})}
                   onFileCollapsedChange={setDiffFileCollapsed}
-                  imagePreviewPath={imagePreviewPath}
-                  renderImagePreview={renderImagePreview}
                   renderHeaderPrefix={(fileDiff, fileKey, collapsed) => {
                     return (
                       <DiffFileCollapseToggle

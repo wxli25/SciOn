@@ -18,6 +18,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { Profiler } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -53,6 +54,11 @@ const state = vi.hoisted(() => ({
   previewInputs: [] as ReviewDiffPreviewInput[],
   commitListReads: 0,
   refListReads: 0,
+  // Each request for a file's URL, as showing an image would make.
+  assetUrlRequests: [] as Array<{
+    environmentId: EnvironmentId | null;
+    resource: AssetResource | null;
+  }>,
 }));
 
 vi.mock("~/state/server", () => ({
@@ -144,28 +150,10 @@ vi.mock("~/browser/useOpenLink", () => ({ useOpenLink: () => async () => {} }));
 vi.mock("./files/DiffCommentAnnotation", () => ({ DiffCommentAnnotation: () => null }));
 vi.mock(import("~/assets/assetUrls"), async (original) => ({
   ...(await original()),
-  useAssetUrlState: (
-    environmentId: EnvironmentId | null,
-    resource: AssetResource | null,
-    revision?: string | null,
-  ) => {
-    const valid =
-      environmentId === EnvironmentId.make("environment") &&
-      resource !== null &&
-      (resource._tag === "draft-workspace-file"
-        ? resource.cwd === cwd && resource.path.startsWith(`${cwd}/`)
-        : (resource._tag === "workspace-file" || resource._tag === "media-file") &&
-          state.thread !== null &&
-          resource.threadId === state.thread.id &&
-          resource.path.startsWith(`${cwd}/`));
-    if (!valid) {
-      return { _tag: "Failure" as const };
-    }
-    return {
-      _tag: "Success" as const,
-      url: `data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==#${revision ?? ""}`,
-      expiresAt: Number.MAX_SAFE_INTEGER,
-    };
+  // Only a call spy: nothing may ask for a file's URL, as showing an image would.
+  useAssetUrlState: (environmentId: EnvironmentId | null, resource: AssetResource | null) => {
+    state.assetUrlRequests.push({ environmentId, resource });
+    return { _tag: "Failure" as const };
   },
 }));
 vi.mock("./DiffFilePathCopyButton", () => ({ DiffFilePathCopyButton: () => null }));
@@ -211,6 +199,7 @@ function setup(failedBaseRef: string | null) {
     state.folderQueries.length = 0;
     state.commitListReads = 0;
     state.refListReads = 0;
+    state.assetUrlRequests.length = 0;
     state.toolCallDetailReads.length = 0;
     state.turnItemListReads.length = 0;
     state.checkpointSummaryReads.length = 0;
@@ -483,7 +472,7 @@ it.each([false, true])(
 it.each([
   { label: "an existing thread", draft: false, path: "changed.png" },
   { label: "a new thread", draft: true, path: "draft-changed.png" },
-])("previews a changed image on $label when its file row is expanded", async ({ draft, path }) => {
+])("expands a changed image's row on $label without previewing it", async ({ draft, path }) => {
   using context = setup("origin/orphan");
   let composerDraftTarget: ScopedThreadRef | DraftId = context.threadRef;
   if (draft) {
@@ -509,11 +498,15 @@ it.each([
   );
   state.previews.set("main", previewAtom);
   useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
+  // Counts the panel's renders, so the refetch below can be seen to have been taken in.
+  let renders = 0;
   await using screen = await render(
     <RegistryContext.Provider value={context.registry}>
-      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
-        <DiffPanel composerDraftTarget={composerDraftTarget} workspaceMutationId={null} visible />
-      </div>
+      <Profiler id="diff-panel" onRender={() => (renders += 1)}>
+        <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+          <DiffPanel composerDraftTarget={composerDraftTarget} workspaceMutationId={null} visible />
+        </div>
+      </Profiler>
     </RegistryContext.Provider>,
   );
   await userEvent.click(screen.getByRole("button", { name: `Expand ${path}`, exact: true }));
@@ -529,18 +522,25 @@ it.each([
   await expect
     .element(screen.getByRole("button", { name: `Collapse ${path}`, exact: true }))
     .toHaveAttribute("aria-expanded", "true");
-  const image = screen.getByRole("img", { name: path });
-  await expect.element(image).toBeVisible();
-  const firstSrc = image.element().getAttribute("src") ?? "";
+  // Git sends no patch for an image: the expanded row shows no image and reads none to show.
+  expect(screen.container.querySelector("img")).toBeNull();
+  expect(state.assetUrlRequests).toEqual([]);
 
-  // Replacing a binary file keeps the diff metadata identical; a refetch must still re-read it.
+  // Replacing a binary file keeps the diff metadata identical, so a refetch shows the same row.
+  const rendersBeforeRefetch = renders;
   await act(() =>
     context.registry.set(
       previewAtom,
       AsyncResult.success({ ...metadata, sources: [source] }, { timestamp: 2 }),
     ),
   );
-  await expect.element(image).not.toHaveAttribute("src", firstSrc);
+  // The panel rendered with the refreshed answer: the row is as it was, and nothing was read.
+  expect(renders).toBeGreaterThan(rendersBeforeRefetch);
+  await expect
+    .element(screen.getByRole("button", { name: `Collapse ${path}`, exact: true }))
+    .toHaveAttribute("aria-expanded", "true");
+  expect(screen.container.querySelector("img")).toBeNull();
+  expect(state.assetUrlRequests).toEqual([]);
 });
 
 it("says a Git diff cut off at the server's size limit is incomplete", async () => {
