@@ -1102,6 +1102,8 @@ function CheckoutGitActionsControl({
   );
   const changesTotals = resolvedChangesTotals ?? { insertions: 0, deletions: 0 };
   const changesBreakdown = resolvedChangesTotals?.breakdown ?? null;
+  const hasChangesBreakdown =
+    changesBreakdown !== null && (changesTotals.insertions > 0 || changesTotals.deletions > 0);
   const changesBaseLabel = resolvedChangesTotals
     ? resolvedChangesTotals.baseRef === null
       ? gt("Uncommitted")
@@ -1707,8 +1709,9 @@ function CheckoutGitActionsControl({
           <TooltipTrigger
             render={
               <div
+                tabIndex={hasChangesBreakdown ? 0 : undefined}
                 className={cn(
-                  "flex shrink-0 items-center whitespace-nowrap",
+                  "flex shrink-0 items-center whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                   THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
                 )}
               />
@@ -1752,7 +1755,7 @@ function CheckoutGitActionsControl({
               </span>
             </span>
           </TooltipTrigger>
-          {changesBreakdown && (changesTotals.insertions > 0 || changesTotals.deletions > 0) ? (
+          {changesBreakdown && hasChangesBreakdown ? (
             // Base UI fixes the popup width on open; remeasure when the breakdown changes.
             <TooltipPopup key={JSON.stringify(changesBreakdown)} side="bottom">
               <ChangeBreakdownGrid
