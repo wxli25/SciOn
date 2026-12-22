@@ -5,8 +5,6 @@ import type { ComposerAttachmentInsertion } from "../composerAttachmentInsertion
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
 import {
-  draftRuntimeModeLimitsInstance,
-  draftSupportedRuntimeModes,
   resolveCompatibleRuntimeMode,
   runtimeModeConfig,
   resolveRuntimeModeOptions,
@@ -373,7 +371,6 @@ export interface ChatComposerHandle {
     environmentContexts: EnvironmentContextRecord[];
     selectedPromptEffort: string | null;
     selectedModelSelection: ModelSelection;
-    multipleModelSelections: ReadonlyArray<ModelSelection> | null;
     providerAvailable: boolean;
     selectedProvider: ProviderDriverKind;
     selectedModel: string;
@@ -381,7 +378,6 @@ export interface ChatComposerHandle {
     shownPendingApprovalIds: ReadonlyArray<RuntimeRequestId>;
   };
   validateProviderInput: (providerInput: string) => boolean;
-  setMultipleModelSelections: (selections: ReadonlyArray<ModelSelection>) => void;
 }
 
 export interface ChatComposerProps {
@@ -395,11 +391,6 @@ export interface ChatComposerProps {
   routeKind: "server" | "draft";
   routeThreadRef: ScopedThreadRef;
   draftId: DraftId | null;
-  multipleModelSelections: ReadonlyArray<ModelSelection> | null;
-  supportsMultipleModels: boolean;
-  onMultipleModelSelectionsChange: React.Dispatch<
-    React.SetStateAction<ReadonlyArray<ModelSelection> | null>
-  >;
 
   activeThreadId: ThreadId | null;
   activeThread: Thread | undefined;
@@ -550,9 +541,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     routeKind,
     routeThreadRef,
     draftId,
-    multipleModelSelections,
-    supportsMultipleModels,
-    onMultipleModelSelectionsChange: setMultipleModelSelections,
     activeThreadId,
     activeThread,
     activeThreadRuns,
@@ -742,12 +730,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     questionAttachmentTarget === null && allPreparingComposerImages.length > 0;
   const composerSendHeld = useComposerSendHeld(composerDraftTargetKey);
   const cancelHeldSend = () => cancelHeldComposerSend(composerDraftTargetKey);
-  const handleMultipleModelSelectionsChangeStable = useStableCallback(
-    (next: React.SetStateAction<ReadonlyArray<ModelSelection> | null>) => {
-      cancelHeldSend();
-      setMultipleModelSelections(next);
-    },
-  );
   const nonPersistedComposerImageIds = attachmentDraft.nonPersistedImageIds;
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   const openPrLink = useOpenPrLink(routeThreadRef);
@@ -964,8 +946,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     lockedInstanceId:
       activeThread?.runtime?.providerInstanceId ?? activeThreadModelSelection?.instanceId,
   });
-  const noProviderAvailable =
-    selectedProviderEntry === undefined && multipleModelSelections === null;
+  const noProviderAvailable = selectedProviderEntry === undefined;
   const providerCatalogPending = noProviderAvailable && !providerCatalogKnown;
   const showProviderUnavailable = noProviderAvailable && !providerCatalogPending;
   const providerSetupInstanceId = noProviderAvailable
@@ -979,18 +960,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const managedPolicy = useManagedPolicy(environmentId);
   const runtimeModeLimitsFor = runtimeModeLimitsTarget(
     environmentId,
-    draftRuntimeModeLimitsInstance(selectedProviderEntry?.instanceId, multipleModelSelections),
+    selectedProviderEntry?.instanceId,
     gitCwd,
   );
   const runtimeModeLimits = useProviderRuntimeModeLimits(runtimeModeLimitsFor);
   const { modes: compatibleRuntimeModes, mode: compatibleRuntimeMode } =
     resolveCompatibleRuntimeMode(
       runtimeMode,
-      draftSupportedRuntimeModes(
-        selectedProviderEntry?.snapshot.supportedRuntimeModes,
-        multipleModelSelections,
-        providerStatuses,
-      ),
+      selectedProviderEntry?.snapshot.supportedRuntimeModes,
     );
   // Modes above an administrator's ceiling, or that the provider cannot run in this folder,
   // stay listed, disabled with the reason.
@@ -1014,12 +991,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const sendDisabledReason =
     externalSendDisabledReason ??
-    (multipleModelSelections?.length === 0 ? gt("Select at least one model.") : null) ??
     (activePendingProgress
       ? attachmentBlockReason
-      : (attachmentBlockReason ??
-        runtimeModeCeilingDenial ??
-        (multipleModelSelections === null ? providerSendBlockReason : null)));
+      : (attachmentBlockReason ?? runtimeModeCeilingDenial ?? providerSendBlockReason));
   const isSendDisabled = sendDisabledReason !== null;
   const selectedProviderStatus = selectedProviderEntry?.snapshot ?? null;
   const selectedProviderSkills = selectedProviderStatus
@@ -2638,10 +2612,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onOpenProviderSetup={onOpenProviderSetup}
         providerCatalogPending={providerCatalogPending}
         isSendBusy={isSendBusy}
-        multipleModelsEnabled={routeKind === "draft" && supportsMultipleModels}
-        multipleModelSelections={multipleModelSelections}
-        onMultipleModelSelectionsChange={handleMultipleModelSelectionsChangeStable}
-        selectedModelSelection={selectedModelSelection}
         onProviderModelSelect={onProviderModelSelect}
         activeThreadModelSelection={activeThreadModelSelection}
         selectedModelForPickerWithCustomFallback={selectedModelForPickerWithCustomFallback}
@@ -2667,7 +2637,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerReviewComments.length === 0 &&
     composerThreadContexts.length === 0 &&
     composerEnvironmentContexts.length === 0;
-  const codexFeedbackOffered = selectedProvider === "codex" && multipleModelSelections === null;
+  const codexFeedbackOffered = selectedProvider === "codex";
   const commandRunsLocally = composerRunsDraftLocally({
     text: prompt,
     commandText: composerSendState.trimmedPrompt,
@@ -3486,23 +3456,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         environmentContexts: composerEnvironmentContexts,
         selectedPromptEffort,
         selectedModelSelection,
-        multipleModelSelections:
-          routeKind === "draft" && multipleModelSelections !== null
-            ? multipleModelSelections.map((selection) =>
-                selection.instanceId === selectedModelSelection.instanceId &&
-                selection.model === selectedModelSelection.model
-                  ? selectedModelSelection
-                  : selection,
-              )
-            : null,
-        providerAvailable:
-          multipleModelSelections !== null ||
-          (!noProviderAvailable && providerSendBlockReason === null),
+        providerAvailable: !noProviderAvailable && providerSendBlockReason === null,
         selectedProvider,
         selectedModel,
         selectedProviderModels,
       }),
-      setMultipleModelSelections,
       validateProviderInput: (providerInput: string) => {
         const validationMessage = getComposerSubmissionValidationMessage({
           prompt: promptRef.current,
@@ -3558,8 +3516,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       selectedInstanceId,
       reportedModelSelection,
       selectedModelSelection,
-      multipleModelSelections,
-      setMultipleModelSelections,
       routeKind,
       noProviderAvailable,
       providerSendBlockReason,

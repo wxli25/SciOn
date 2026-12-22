@@ -41,7 +41,6 @@ interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
   "anchor" | "handle"
 > {
-  forceNewWorktree?: boolean;
   environmentId: EnvironmentId;
   threadId: ThreadId;
   projectId: ProjectId;
@@ -97,7 +96,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     onEnvModeChange: props.onEnvModeChange,
     envMode: props.envMode,
     envLocked: props.envLocked,
-    forceNewWorktree: props.forceNewWorktree ?? false,
     onComposerFocusRequest: props.onComposerFocusRequest,
   };
 

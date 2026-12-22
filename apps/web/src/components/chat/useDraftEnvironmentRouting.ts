@@ -12,11 +12,7 @@ import {
   type ScopedProjectRef,
   type ThreadContextRecord,
 } from "@t3tools/contracts";
-import {
-  scopedThreadKey,
-  scopeProjectRef,
-  scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { shallow } from "zustand/shallow";
@@ -31,13 +27,11 @@ import { readProject, readProjects, subscribeProjects, useProjects } from "../..
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { DraftSessionState } from "../../composerDraftStore";
 import { loadBalancingSendWarning } from "./composerSend.logic";
-import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
 import { trackPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
 import { vcsEnvironment } from "../../state/vcs";
 import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
-import { draftFanoutSelectionsAtom } from "./chatViewSend";
 
 interface DraftEnvironmentRoutingInput {
   readonly draftId: DraftId | null;
@@ -58,20 +52,6 @@ interface DraftEnvironmentRoutingInput {
   readonly activeProjectIsScratch: boolean;
   readonly projectGroupingSettings: ReturnType<typeof selectProjectGroupingSettings>;
   readonly sendInFlightRef: { readonly current: boolean };
-}
-
-// Multiple-model selections are kept per route, so a draft moving machine takes them along.
-function carryFanoutSelections(
-  draft: Pick<DraftSessionState, "environmentId" | "threadId">,
-  environmentId: EnvironmentId,
-) {
-  if (draft.environmentId === environmentId) return;
-  const selectionsOn = (id: EnvironmentId) =>
-    draftFanoutSelectionsAtom(scopedThreadKey(scopeThreadRef(id, draft.threadId)));
-  appAtomRegistry.set(
-    selectionsOn(environmentId),
-    appAtomRegistry.get(selectionsOn(draft.environmentId)),
-  );
 }
 
 // A send waits on this; a read stuck on a reconnecting machine falls back to no project file.
@@ -266,7 +246,6 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       )
         return false;
 
-      carryFanoutSelections(originalDraft, target.environmentId);
       // The send must read the target project's composer and provider context after retargeting.
       flushSync(() =>
         setDraftThreadContext(draftId, {
@@ -306,7 +285,6 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     const draft = getDraftSession(draftId);
     if (!draft) return;
     const projectRef = scopeProjectRef(target.environmentId, target.projectId);
-    carryFanoutSelections(draft, target.environmentId);
     setDraftThreadContext(draftId, {
       projectRef,
       environmentSelection: "auto",
@@ -476,7 +454,6 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           ? {}
           : defaultWorkspace;
       const moved = changesProject(currentDraft, projectRef);
-      carryFanoutSelections(currentDraft, target.environmentId);
       if (activeProjectIsScratch) {
         setLogicalProjectDraftThreadId(
           deriveLogicalProjectKeyFromSettings(destination, projectGroupingSettings),

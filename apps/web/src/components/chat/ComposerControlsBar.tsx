@@ -13,7 +13,6 @@ import {
 } from "./ComposerFooterControls";
 import {
   type EnvironmentId,
-  type ModelSelection,
   type ProviderDriverKind,
   type ProviderInstanceId,
   type RuntimeMode,
@@ -70,10 +69,6 @@ export function ComposerControlsBar(props: {
   onOpenProviderSetup: ChatComposerProps["onOpenProviderSetup"];
   providerCatalogPending: boolean;
   isSendBusy: boolean;
-  multipleModelsEnabled: boolean;
-  multipleModelSelections: ChatComposerProps["multipleModelSelections"];
-  onMultipleModelSelectionsChange: ChatComposerProps["onMultipleModelSelectionsChange"];
-  selectedModelSelection: ModelSelection;
   onProviderModelSelect: ChatComposerProps["onProviderModelSelect"];
   activeThreadModelSelection: ChatComposerProps["activeThreadModelSelection"];
   selectedModelForPickerWithCustomFallback: string;
@@ -113,10 +108,6 @@ export function ComposerControlsBar(props: {
     onOpenProviderSetup,
     providerCatalogPending,
     isSendBusy,
-    multipleModelsEnabled,
-    multipleModelSelections,
-    onMultipleModelSelectionsChange,
-    selectedModelSelection,
     onProviderModelSelect,
     activeThreadModelSelection,
     selectedModelForPickerWithCustomFallback,
@@ -191,10 +182,6 @@ export function ComposerControlsBar(props: {
       // The trigger grows away from this edge when its model or effort label changes.
       popupAlign={composerControlsCollapsed ? "start" : "end"}
       disabled={providerCatalogPending || isSendBusy}
-      multipleModelsEnabled={multipleModelsEnabled}
-      multipleModelSelections={multipleModelSelections}
-      onMultipleModelSelectionsChange={onMultipleModelSelectionsChange}
-      selectedModelSelection={selectedModelSelection}
       onProviderModelSelect={onProviderModelSelect}
       activeInstanceId={
         providerCatalogPending

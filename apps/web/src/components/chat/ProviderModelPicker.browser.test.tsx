@@ -61,18 +61,16 @@ it("keeps each registry image when adding a model from another ACP agent", async
   const options = new Map(entries.map((entry) => [entry.instanceId, entry.models]));
 
   function Picker() {
-    const [selection, setSelection] = useState<ReadonlyArray<ModelSelection>>([first]);
+    const [selection, setSelection] = useState<ModelSelection>(first);
     return (
       <ProviderModelPicker
         environmentId={null}
-        activeInstanceId={first.instanceId}
-        model={first.model}
-        {...(selection.length > 1 ? { selectedModels: selection } : {})}
+        activeInstanceId={selection.instanceId}
+        model={selection.model}
         lockedProvider={null}
         instanceEntries={entries}
         modelOptionsByInstance={options}
-        onToggleModel={(instanceId, model) => setSelection([...selection, { instanceId, model }])}
-        onInstanceModelChange={(instanceId, model) => setSelection([{ instanceId, model }])}
+        onInstanceModelChange={(instanceId, model) => setSelection({ instanceId, model })}
       />
     );
   }
@@ -86,14 +84,8 @@ it("keeps each registry image when adding a model from another ACP agent", async
   await vi.waitFor(() => expect(imageWidths()).toEqual([11]));
   await screen.getByRole("button", { name: "First model", exact: true }).click();
   await page.getByRole("button", { name: "Second agent", exact: true }).click();
-  await userEvent.keyboard("{Shift>}");
-  try {
-    await page.getByRole("option", { name: /Second model/ }).click();
-  } finally {
-    await userEvent.keyboard("{/Shift}");
-  }
-  await userEvent.keyboard("{Escape}");
-  await vi.waitFor(() => expect(imageWidths()).toEqual([11, 17]));
+  await page.getByRole("option", { name: /Second model/ }).click();
+  await vi.waitFor(() => expect(imageWidths()).toEqual([17]));
 });
 
 it("keeps a docked picker open after a pick and hands focus to that model's effort", async () => {

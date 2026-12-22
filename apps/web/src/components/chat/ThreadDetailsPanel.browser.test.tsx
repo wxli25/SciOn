@@ -1,4 +1,3 @@
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   AuthSourceControlWriteScope,
   EnvironmentId,
@@ -224,7 +223,6 @@ function Panel({
   worktreePath,
   isGitRepo = false,
   offersWorkspaceModes = false,
-  forceNewWorktree = false,
   onMachines = false,
 }: {
   fixture: ReturnType<typeof setup>;
@@ -234,7 +232,6 @@ function Panel({
   worktreePath?: string | null;
   isGitRepo?: boolean;
   offersWorkspaceModes?: boolean;
-  forceNewWorktree?: boolean;
   onMachines?: boolean;
 }) {
   const noop = () => {};
@@ -275,7 +272,6 @@ function Panel({
         workspaceMutationId={null}
         isGitRepo={isGitRepo}
         offersWorkspaceModes={offersWorkspaceModes}
-        forceNewWorktree={forceNewWorktree}
         envLocked={draftEnvMode === undefined}
         availableEnvironments={onMachines ? machines : []}
         {...(onMachines ? { onEnvironmentChange: noop } : {})}
@@ -345,57 +341,4 @@ it("offers no Initialize Git before the server config says where No project live
   await expect
     .element(page.getByRole("button", { name: "Initialize Git" }))
     .not.toBeInTheDocument();
-});
-
-it("updates the draft base branch instead of checking out a previous worktree when forceNewWorktree is set", async () => {
-  const worktreePath = "/work/repo/.t3/worktrees/prev";
-  const draftId = DraftId.make("multi-model-draft");
-  using fixture = setup({
-    workspaceRoot: "/work/repo",
-    folder: worktreePath,
-    hasServerThread: false,
-    repo: {
-      currentBranch: "t3/previous",
-      refs: [
-        { name: "t3/previous", current: true, isDefault: false, worktreePath },
-        { name: "feature", current: false, isDefault: false, worktreePath: null },
-        { name: "main", current: false, isDefault: true, worktreePath: "/work/repo" },
-      ],
-    },
-    draftId,
-  });
-  const store = useComposerDraftStore.getState();
-  store.setProjectDraftThreadId(
-    scopeProjectRef(threadRef.environmentId, ProjectId.make("project")),
-    draftId,
-  );
-  store.setDraftThreadContext(draftId, {
-    branch: "t3/previous",
-    worktreePath,
-    envMode: "worktree",
-  });
-
-  await using _screen = await render(
-    <Panel
-      fixture={fixture}
-      draftId={draftId}
-      draftEnvMode="worktree"
-      worktreePath={worktreePath}
-      isGitRepo
-      offersWorkspaceModes
-      forceNewWorktree
-    />,
-  );
-
-  const branchTrigger = page.getByRole("combobox", { name: /^Branch:/ });
-  await expect.element(branchTrigger).toHaveAccessibleName("Branch: From t3/previous");
-  await branchTrigger.click();
-  await page.getByRole("option", { name: "feature", exact: true }).click();
-
-  await expect.element(branchTrigger).toHaveAccessibleName("Branch: From feature");
-  expect(useComposerDraftStore.getState().getDraftSession(draftId)).toMatchObject({
-    branch: "feature",
-    worktreePath: null,
-    envMode: "worktree",
-  });
 });

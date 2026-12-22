@@ -349,8 +349,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   workspaceCwd?: string | null;
   activeInstanceId: ProviderInstanceId;
   model: string;
-  selectedModels?: ReadonlyArray<{ instanceId: ProviderInstanceId; model: string }>;
-  onToggleModel?: (instanceId: ProviderInstanceId, model: string) => void;
   lockedProvider: ProviderDriverKind | null;
   lockedContinuationGroupKey?: string | null;
   instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
@@ -379,7 +377,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     instanceEntries,
     getModelDisabledReason,
     onInstanceModelChange,
-    onToggleModel,
     onRequestClose,
     onOpenProviderSetup,
   } = props;
@@ -403,18 +400,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const activeModelKey = activeModelSlug
     ? modelPickerModelKey(props.activeInstanceId, activeModelSlug)
     : null;
-  const selectedModelKeys = props.selectedModels?.map((selection) => {
-    const entry = instanceEntries.find((entry) => entry.instanceId === selection.instanceId);
-    const model = resolveModelPickerSelectedModel({
-      driverKind: entry?.driverKind,
-      model: selection.model,
-      options: modelOptionsByInstance.get(selection.instanceId) ?? [],
-    });
-    return modelPickerModelKey(selection.instanceId, model?.slug ?? selection.model);
-  });
-  const selectedModelKeySet = new Set(
-    selectedModelKeys ?? (activeModelKey ? [activeModelKey] : []),
-  );
   const activeInstanceHasSelectableUnavailableModel =
     activeEntry !== undefined &&
     (modelOptionsByInstance.get(props.activeInstanceId) ?? []).some((option) =>
@@ -523,11 +508,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     });
   };
 
-  const handleModelSelect = (
-    modelSlug: string,
-    instanceId: ProviderInstanceId,
-    additive = false,
-  ): string | null => {
+  const handleModelSelect = (modelSlug: string, instanceId: ProviderInstanceId): string | null => {
     if (getModelDisabledReason?.(instanceId, modelSlug)) {
       return null;
     }
@@ -541,11 +522,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     }
     const resolvedModel = resolveSelectableModel(entry.driverKind, modelSlug, options);
     if (!resolvedModel) return null;
-    if (additive && onToggleModel) {
-      onToggleModel(instanceId, resolvedModel);
-    } else {
-      onInstanceModelChange(instanceId, resolvedModel);
-    }
+    onInstanceModelChange(instanceId, resolvedModel);
     return resolvedModel;
   };
 
@@ -886,7 +863,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     favoritesSet,
     modelJumpLabelByKey,
     activeModelKey,
-    selectedModelKeySet,
   };
 
   const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -988,7 +964,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           />
         )}
 
-        <Combobox<string, boolean>
+        <Combobox<string>
           inline
           items={allItemKeys}
           filteredItems={filteredItemKeys}
@@ -996,8 +972,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           autoHighlight
           open
           virtualized
-          multiple={onToggleModel !== undefined}
-          value={onToggleModel ? [...selectedModelKeySet] : activeModelKey}
+          value={activeModelKey}
           onItemHighlighted={(modelKey, eventDetails) => {
             highlightedModelKeyRef.current = typeof modelKey === "string" ? modelKey : null;
             if (eventDetails.reason === "keyboard" && eventDetails.index >= 0) {
@@ -1007,11 +982,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               });
             }
           }}
-          onValueChange={(value, details) => {
-            const modelKey = Array.isArray(value)
-              ? (value.find((key) => !selectedModelKeySet.has(key)) ??
-                [...selectedModelKeySet].find((key) => !value.includes(key)))
-              : value;
+          onValueChange={(modelKey) => {
             if (typeof modelKey !== "string") {
               return;
             }
@@ -1026,11 +997,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
             }
             const model = parseModelPickerModelKey(modelKey);
             if (model) {
-              handleModelSelect(
-                model.slug,
-                model.instanceId,
-                "shiftKey" in details.event && details.event.shiftKey === true,
-              );
+              handleModelSelect(model.slug, model.instanceId);
             }
           }}
         >
@@ -1122,7 +1089,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                   }
                   const model = parseModelPickerModelKey(highlightedModelKeyRef.current);
                   if (model) {
-                    handleModelSelect(model.slug, model.instanceId, e.shiftKey);
+                    handleModelSelect(model.slug, model.instanceId);
                   }
                   return;
                 }
@@ -1215,11 +1182,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     acpRegistryAgentId={model.acpRegistryAgentId}
                     acpRegistryIconUrl={model.acpRegistryIconUrl}
                     isFavorite={favoritesSet.has(providerModelKey(model.instanceId, model.slug))}
-                    isSelected={
-                      selectedModelKeys !== undefined
-                        ? selectedModelKeySet.has(modelKey)
-                        : modelKey === activeModelKey
-                    }
+                    isSelected={modelKey === activeModelKey}
                     favoriteStarOnHover={selectedInstanceId === "favorites" && !isSearching}
                     showInstanceBadge={badgedInstanceIds.has(model.instanceId)}
                     showNewBadge={model.badge === "new"}
