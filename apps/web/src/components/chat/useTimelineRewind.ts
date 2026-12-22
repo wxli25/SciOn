@@ -181,8 +181,8 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     }
   };
   const onRevertToTurnCountStable = useStableCallback(onRevertToTurnCount);
-  const onConfirmRevert = (turnCount: number, messageId: MessageId, restoreFiles: boolean) => {
-    void onRevertToTurnCount(turnCount, messageId, restoreFiles);
+  const onConfirmRevert = (turnCount: number, messageId: MessageId) => {
+    void onRevertToTurnCount(turnCount, messageId, false);
   };
   const onConfirmRevertStable = useStableCallback(onConfirmRevert);
 
