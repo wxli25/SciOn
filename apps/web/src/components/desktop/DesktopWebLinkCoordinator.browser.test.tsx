@@ -79,7 +79,6 @@ vi.mock("../../browser/useOpenLink", () => ({ useOpenLink: () => state.openLink 
 
 import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
 import { allReachableShellsLiveAtom } from "../../state/shell";
-import { useDiffPanelStore } from "../../diffPanelStore";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { DesktopWebLinkCoordinator } from "./DesktopWebLinkCoordinator";
 
@@ -110,7 +109,6 @@ function setup() {
   state.preview
     .mockReset()
     .mockResolvedValue(AsyncResult.success({ sources: [{ kind: "commit", headRef: sha }] }));
-  useDiffPanelStore.setState({ byThreadKey: {}, branchBaseRefByThreadKey: {} });
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
   appAtomRegistry.set(discoverySettled, false);
 }
@@ -156,7 +154,6 @@ it("opens a plain commit the workspace lacks like any other delivered link", asy
   await vi.waitFor(() => expect(state.openScratchProject).toHaveBeenCalledOnce());
   // Handing it to the OS browser would loop when T3 Code is the default browser.
   expect(state.openLink).not.toHaveBeenCalled();
-  expect(useDiffPanelStore.getState().byThreadKey).toEqual({});
   expect(useRightPanelStore.getState().byThreadKey).toEqual({});
 });
 
@@ -170,6 +167,5 @@ it("opens a commit in the preview before discovery settles without querying its 
   await vi.waitFor(() => expect(state.openScratchProject).toHaveBeenCalledOnce());
   expect(state.preview).not.toHaveBeenCalled();
   expect(state.openLink).not.toHaveBeenCalled();
-  expect(useDiffPanelStore.getState().byThreadKey).toEqual({});
   expect(useRightPanelStore.getState().byThreadKey).toEqual({});
 });
