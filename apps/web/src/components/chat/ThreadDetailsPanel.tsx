@@ -6,7 +6,6 @@ import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
 import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbar } from "../BranchToolbar";
-import GitActionsControl from "../GitActionsControl";
 import { T } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
@@ -14,7 +13,6 @@ import { FileManagerButton } from "./FileManagerButton";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
-import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
@@ -83,10 +81,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
   const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
   const serverConfig = useServerConfigs().get(props.environmentId);
-  const tracksFolders = (project?.trackedFolders?.length ?? 0) > 0;
   // A worktree thread reaches tracked repositories only through its own task folder.
   const taskFolderQuery = useEnvironmentQuery(
     // Asked whatever the project tracks now: a thread keeps its task folder when that changes.
@@ -163,14 +159,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           environment: density === "full" && visible.environment,
           openIn: density !== "essential" && visible.openIn && props.showFileManager,
           branch: offersGit && folderIsRepo && visible.branch,
-          // A plain folder that tracks repositories is not asked to become one itself.
-          git:
-            offersGit &&
-            props.activeProjectName !== undefined &&
-            (folderIsRepo || (!tracksFolders && taskFolder === null)) &&
-            (visible.gitActions || (visible.changes && folderIsRepo)),
-          // Also for a project that tracks nothing: a thread can change a submodule.
-          repositories: offersGit && density !== "essential" && visible.gitActions,
         };
         const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
           environment: show.environment ? (
@@ -197,33 +185,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           branch: show.branch ? (
             <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
-          ) : null,
-          git:
-            show.git && props.gitCwd ? (
-              <GitActionsControl
-                compact={density !== "full"}
-                showActions={visible.gitActions}
-                showChanges={visible.changes}
-                gitCwd={props.gitCwd}
-                name={props.activeProjectName ?? ""}
-                workspaceMutationId={props.workspaceMutationId}
-                activeThreadRef={activeThreadRef}
-                {...(props.draftId ? { draftId: props.draftId } : {})}
-              />
-            ) : null,
-          repositories: show.repositories ? (
-            <ThreadRepositorySections
-              environmentId={props.environmentId}
-              threadId={props.threadId}
-              projectId={props.projectId}
-              isServerThread={props.isServerThread}
-              threadCwd={props.gitCwd}
-              taskFolder={taskFolder}
-              reachesTracked={props.worktreePath === null ? tracksFolders : taskFolder !== null}
-              onTaskFolderChange={taskFolderQuery.refresh}
-              explainsEmpty={!folderIsRepo}
-              showActions={visible.gitActions}
-            />
           ) : null,
           automations:
             density === "full" && !props.draftId && visible.automations ? (

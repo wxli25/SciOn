@@ -137,18 +137,6 @@ function resolveScope(scope: SourceControlActionScope) {
   };
 }
 
-export function useSourceControlActionRunning(
-  scope: SourceControlActionScope,
-  kinds: ReadonlyArray<SourceControlActionKind>,
-): boolean {
-  const state = useAtomValue(vcsActionManager.stateAtom(scope));
-  return (
-    state.isRunning &&
-    state.operation !== null &&
-    kinds.some((kind) => ACTION_OPERATION[kind] === state.operation)
-  );
-}
-
 export function useVcsInitAction(scope: SourceControlActionScope) {
   const init = useAtomCommand(vcsEnvironment.init, { reportFailure: false });
   const action = async () => {

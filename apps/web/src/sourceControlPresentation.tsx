@@ -1,10 +1,5 @@
 import type { ElementType } from "react";
-import type { SourceControlProviderInfo } from "@t3tools/contracts";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type {
-  ChangeRequestTerminology,
-  SourceControlDefinition,
-} from "@t3tools/client-runtime/source-control-clients";
+import type { SourceControlDefinition } from "@t3tools/client-runtime/source-control-clients";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { SourceControlIconArtwork } from "./components/SourceControlIconArtwork";
 
@@ -26,30 +21,4 @@ export function sourceControlIcon(definition: SourceControlDefinition): SourceCo
     SOURCE_CONTROL_ICONS.set(definition, Icon);
   }
   return Icon;
-}
-
-export interface SourceControlPresentation {
-  readonly definition: SourceControlDefinition;
-  readonly providerName: string;
-  readonly terminology: ChangeRequestTerminology;
-  readonly Icon: SourceControlIcon;
-}
-
-function presentDefinition(
-  definition: SourceControlDefinition,
-  providerName: string,
-): SourceControlPresentation {
-  return {
-    definition,
-    providerName,
-    terminology: definition.changeRequest,
-    Icon: sourceControlIcon(definition),
-  };
-}
-
-export function getSourceControlPresentation(
-  provider: SourceControlProviderInfo | null | undefined,
-): SourceControlPresentation {
-  const definition = sourceControlClients.get(provider?.kind);
-  return presentDefinition(definition, provider?.name || definition.label);
 }

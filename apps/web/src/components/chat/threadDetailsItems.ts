@@ -9,12 +9,6 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "environment", label: msg("Environment and worktree"), defaultVisible: false },
   { id: "openIn", label: msg("File manager"), defaultVisible: false },
   { id: "branch", label: msg("Branch and pull request"), defaultVisible: false },
-  { id: "gitActions", label: msg("Git actions"), defaultVisible: false },
-  {
-    id: "changes",
-    label: msg("Changes", { $context: "thread details item: version control changes" }),
-    defaultVisible: false,
-  },
   { id: "automations", label: msg("Automations"), defaultVisible: true },
   {
     id: "lineage",
@@ -41,8 +35,6 @@ type ThreadDetailsItem = (typeof THREAD_DETAILS_ITEMS)[number];
 function isThreadDetailsItemOffered(id: ThreadDetailsItemId): boolean {
   switch (id) {
     case "branch":
-    case "gitActions":
-    case "changes":
       return researchWorkbench.sourceControl;
     case "environment":
       return researchWorkbench.sourceControl || researchWorkbench.remoteConnections;
@@ -99,8 +91,6 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "environment", group: "workspace", label: msg("Environment and worktree") },
   { id: "openIn", group: "workspace", label: msg("File manager") },
   { id: "branch", group: "versionControl", label: msg("Branch and pull request") },
-  { id: "git", group: "versionControl", label: msg("Git actions") },
-  { id: "repositories", group: "versionControl", label: msg("Repositories") },
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },

@@ -1242,29 +1242,6 @@ async function renderDraftOnChangedBranch(key: string, sourceControl: boolean) {
   };
 }
 
-it("a new thread on a branch with changes shows totals in thread details without opening diff", async () => {
-  await using view = await renderDraftOnChangedBranch("43905", true);
-  const { details } = view;
-  await expect.element(details).toBeVisible();
-  await expect.element(details.getByText("Changes", { exact: true })).toBeVisible();
-  await expect.element(details.getByText("vs main", { exact: true })).toBeVisible();
-  await expect.element(details.getByText("+150", { exact: true })).toBeVisible();
-  await expect.element(details.getByText("-97", { exact: true })).toBeVisible();
-  expect(details.getByRole("button", { name: /^(Changes|Diff)\b/i }).elements()).toHaveLength(0);
-  expect(page.getByRole("button", { name: /^Changes\s*vs main/i }).elements()).toHaveLength(0);
-  expect(page.getByRole("button", { name: /^(Open )?diff$/i }).elements()).toHaveLength(0);
-
-  await userEvent.click(details.getByText("Changes", { exact: true }));
-  await expect.element(details).toBeVisible();
-  expect(
-    Object.values(useRightPanelStore.getState().byThreadKey)
-      .flatMap((panel) => panel.surfaces)
-      .map((surface): string => surface.kind)
-      .includes("diff"),
-  ).toBe(false);
-  expect(page.getByRole("button", { name: "Diff", exact: true }).elements()).toHaveLength(0);
-});
-
 it("a new thread on a branch with changes has no Changes entry in thread details while source control is off, even with the item turned on", async () => {
   expect(researchWorkbench.sourceControl).toBe(false);
   expect(getClientSettings().threadDetailsItems.changes).not.toBe(true);

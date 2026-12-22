@@ -44,8 +44,6 @@ describe("thread details items", () => {
       environment: false,
 
       branch: false,
-      gitActions: false,
-      changes: false,
     });
     expect(visibility).not.toHaveProperty("servers");
     expect(OFFERED_THREAD_DETAILS_ITEMS.map((item) => item.id)).toEqual([
@@ -91,8 +89,6 @@ describe("thread details items", () => {
       "environment",
       "openIn",
       "branch",
-      "git",
-      "repositories",
       "automations",
     ]);
   });
