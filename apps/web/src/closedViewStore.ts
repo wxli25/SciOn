@@ -11,7 +11,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { resolveStorage } from "./lib/storage";
 import { randomUUID } from "./lib/utils";
-import { decodeThreadSurface, type RightPanelSurface } from "./rightPanelStore";
+import { decodeThreadSurface, isRetiredPanelKind, type RightPanelSurface } from "./rightPanelStore";
 
 export type ClosedView =
   | {
@@ -49,7 +49,7 @@ const isPersistentView = (entry: ClosedViewEntry) =>
   entry.kind !== "browser" || entry.snapshot.profileId !== INCOGNITO_BROWSER_PROFILE_ID;
 
 const isRetiredPanelTab = (view: ClosedView) =>
-  view.kind === "panel-tab" && view.surface.kind === "diff";
+  view.kind === "panel-tab" && isRetiredPanelKind(view.surface.kind);
 
 const isThreadRef = Schema.is(ScopedThreadRef);
 const isSnapshot = Schema.is(PreviewSessionSnapshot);

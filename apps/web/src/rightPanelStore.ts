@@ -15,21 +15,13 @@ export function isResearchPanelKind(kind: string): kind is ResearchPanelKind {
   return RESEARCH_PANEL_KINDS.some((panel) => panel === kind);
 }
 
-const RIGHT_PANEL_KINDS = [
-  ...RESEARCH_PANEL_KINDS,
-  "diff",
-  "files",
-  "file",
-  "preview",
-  "thread",
-] as const;
+const RIGHT_PANEL_KINDS = [...RESEARCH_PANEL_KINDS, "files", "file", "preview", "thread"] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
 export type RightPanelSurface =
   | { id: ResearchPanelKind; kind: ResearchPanelKind }
   | { id: `browser:${string}`; kind: "preview"; resourceId: string }
   | { id: "browser:new"; kind: "preview"; resourceId: null }
-  | { id: "diff"; kind: "diff" }
   | {
       id: "files";
       kind: "files";
@@ -79,7 +71,7 @@ const isRetiredPanelKey = (threadKey: string) =>
   threadKey.endsWith(":issues-panel") ||
   threadKey.endsWith(":workflows-panel");
 
-const isRetiredPanelKind = (kind: string) => kind === "diff";
+export const isRetiredPanelKind = (kind: string) => kind === "diff";
 
 export interface ThreadRightPanelState {
   isOpen: boolean;
@@ -103,7 +95,7 @@ interface RightPanelStoreState {
   closeRevisionByThreadKey: Record<string, number>;
   getUserActionRevision: (ref: ScopedThreadRef) => number;
   markUserAction: (ref: ScopedThreadRef) => number;
-  open: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "thread" | "diff">) => void;
+  open: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "thread">) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
@@ -137,7 +129,7 @@ interface RightPanelStoreState {
   close: (ref: ScopedThreadRef) => void;
   setMaximized: (ref: ScopedThreadRef, maximized: boolean) => void;
   toggleVisibility: (ref: ScopedThreadRef) => void;
-  toggle: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "thread" | "diff">) => void;
+  toggle: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "thread">) => void;
   setThreadPanelOpen: (
     ref: ScopedThreadRef,
     presentation: ThreadPanelPresentation,
@@ -159,7 +151,7 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
 };
 
 const singletonSurface = (
-  kind: Exclude<RightPanelKind, "file" | "preview" | "thread" | "diff">,
+  kind: Exclude<RightPanelKind, "file" | "preview" | "thread">,
 ): RightPanelSurface => {
   switch (kind) {
     case "papers":

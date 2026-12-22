@@ -36,7 +36,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  FileDiff,
   Files,
   Globe2,
   MessagesSquare,
@@ -526,8 +525,6 @@ function surfaceTitle(
     case "notes":
     case "memory":
       return resolve(researchPanels[surface.kind].label);
-    case "diff":
-      return resolve(msg("Diff"));
     case "files":
       return resolve(msg("Files"));
     case "file":
@@ -604,8 +601,6 @@ function SurfaceIcon({
     }
     case "preview":
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
-    case "diff":
-      return <FileDiff className="size-3 shrink-0" />;
     case "files":
       return <Files className="size-3 shrink-0" />;
     case "file":

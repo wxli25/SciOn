@@ -199,10 +199,10 @@ describe("reopenClosedView", () => {
     const openPreview = vi.fn();
 
     expect(
-      await reopenClosedView(
+      await Reflect.apply(reopenClosedView, undefined, [
         { kind: "panel-tab", threadRef, surface: { kind: "diff", id: "diff" } },
         { openPreview, workspaceAvailable: true },
-      ),
+      ]),
     ).toBe(false);
     expect(
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef),

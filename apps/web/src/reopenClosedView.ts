@@ -3,6 +3,7 @@ import type { ClosedView, ClosedViewEntry } from "./closedViewStore";
 import { openPreviewSession } from "./components/preview/openPreviewSession";
 import {
   isResearchPanelKind,
+  isRetiredPanelKind,
   rightPanelHostRef,
   selectThreadRightPanelState,
   type ThreadRightPanelState,
@@ -78,7 +79,7 @@ export async function reopenClosedView(
     return true;
   }
   const surface = view.surface;
-  if (surface.kind === "diff") return false;
+  if (isRetiredPanelKind(surface.kind)) return false;
   if (
     !options.workspaceAvailable &&
     (isResearchPanelKind(surface.kind) ||

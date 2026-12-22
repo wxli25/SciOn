@@ -114,11 +114,13 @@ describe("closedViewStore", () => {
     const id = store.remember(files(refA));
     const before = useClosedViewStore.getState().entries;
 
-    store.remember({
-      kind: "panel-tab",
-      threadRef: refA,
-      surface: { kind: "diff", id: "diff" },
-    });
+    Reflect.apply(store.remember, store, [
+      {
+        kind: "panel-tab",
+        threadRef: refA,
+        surface: { kind: "diff", id: "diff" },
+      },
+    ]);
 
     expect(useClosedViewStore.getState().entries).toEqual(before);
     expect(useClosedViewStore.getState().entries).toEqual([{ ...files(refA), id }]);

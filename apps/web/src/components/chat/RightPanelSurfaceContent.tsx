@@ -76,8 +76,6 @@ export function RightPanelSurfaceContent(props: {
           />
         </Suspense>
       );
-    case "diff":
-      return null;
     case "thread":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (
