@@ -341,6 +341,8 @@ it.each([
       worktreePath: null,
     },
   ];
+  const gate = Promise.withResolvers<void>();
+  resources.beforeRefs.mockReturnValue(gate.promise);
   const onPrepared = vi.fn();
   await using screen = await render(
     <Harness
@@ -350,6 +352,9 @@ it.each([
   );
 
   await screen.getByRole("button", { name: "Send" }).click();
+  await vi.waitFor(() => expect(resources.beforeRefs).toHaveBeenCalled());
+  expect(onPrepared).not.toHaveBeenCalled();
+  await act(async () => gate.resolve());
   await vi.waitFor(() => expect(onPrepared).toHaveBeenCalledWith(true));
   expect(store.getDraftSession(draftId)).toMatchObject({
     environmentId: b,
