@@ -21,12 +21,7 @@ import {
   deriveAvailableRevertTurnCounts,
   deriveThreadPendingBackgroundTasks,
 } from "./ChatView.logic";
-import {
-  isThreadEnvironmentLocked,
-  recallCheckoutIsRepo,
-  rememberCheckoutIsRepo,
-  resolveThreadErrorBanner,
-} from "./ChatView.logic";
+import { isThreadEnvironmentLocked, resolveThreadErrorBanner } from "./ChatView.logic";
 import { ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
 import { deriveProviderInstanceEntries } from "../providerInstances";
 import { ensureInlineContextReferences } from "../lib/composerContextReferences";
@@ -767,13 +762,6 @@ describe("resolveComposerProviderSelection", () => {
   });
 });
 
-describe("checkout Git memory", () => {
-  it("does not confuse an environment id containing the separator with a path", () => {
-    rememberCheckoutIsRepo(EnvironmentId.make("env"), "a:b", false);
-    expect(recallCheckoutIsRepo(EnvironmentId.make("env:a"), "b")).toBeUndefined();
-  });
-});
-
 describe("worktree setup visibility", () => {
   const stage = (
     id: "fetch" | "checkout" | "submodules" | "setup-script" | "agent",
@@ -1332,44 +1320,12 @@ describe("planComposerTurn", () => {
   const base = {
     messageText: "hello",
     sendQueuesBehindSetup: false,
-    isServerThread: false,
-    activeMessageCount: 0,
-    sendEnvMode: "worktree" as const,
-    worktreePath: null,
-    activeThreadBranch: "main",
-    projectIsGitRepo: true,
-    isScratchProject: false,
     resumeCompactionTokens: null,
     keepFullHistory: false,
     phase: "ready" as const,
     dispatchMode: "auto" as const,
     freshContext: false,
   };
-
-  it("prepares a worktree from the selected branch on a new thread", () => {
-    expect(planComposerTurn(base)).toMatchObject({
-      missingWorktreeBaseBranch: false,
-      baseBranchForWorktree: "main",
-      shouldQueueBehindActiveRun: false,
-    });
-  });
-
-  it("refuses a new worktree without a base branch", () => {
-    expect(planComposerTurn({ ...base, activeThreadBranch: null })).toMatchObject({
-      missingWorktreeBaseBranch: true,
-      baseBranchForWorktree: null,
-    });
-    // A plain folder that tracks repositories has no branch of its own to start from.
-    expect(
-      planComposerTurn({ ...base, activeThreadBranch: null, projectIsGitRepo: false }),
-    ).toMatchObject({ missingWorktreeBaseBranch: false, baseBranchForWorktree: "HEAD" });
-    expect(
-      planComposerTurn({ ...base, activeThreadBranch: null, isScratchProject: true }),
-    ).toMatchObject({
-      missingWorktreeBaseBranch: false,
-      baseBranchForWorktree: null,
-    });
-  });
 
   it("queues behind a compaction of a stale session, except for /compact itself", () => {
     const stale = { ...base, resumeCompactionTokens: 120_000 };
@@ -1392,8 +1348,6 @@ describe("planComposerTurn", () => {
   it("queues behind a running turn only when asked to", () => {
     const running = {
       ...base,
-      isServerThread: true,
-      activeMessageCount: 3,
       phase: "running" as const,
     };
     expect(planComposerTurn({ ...running, dispatchMode: "queue" }).shouldQueueBehindActiveRun).toBe(
@@ -1401,7 +1355,6 @@ describe("planComposerTurn", () => {
     );
     expect(planComposerTurn({ ...running, dispatchMode: "steer" })).toMatchObject({
       shouldQueueBehindActiveRun: false,
-      baseBranchForWorktree: null,
     });
     expect(
       planComposerTurn({ ...running, sendQueuesBehindSetup: true, dispatchMode: "steer" }),

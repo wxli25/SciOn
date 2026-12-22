@@ -88,19 +88,14 @@ function Picker(props: {
   const { onProviderModelSelectStable } = useComposerSelection({
     environmentId,
     composerDraftTarget: props.draftTarget ?? scopeThreadRef(environmentId, props.thread.id),
-    draftThread: null,
     activeThread: props.thread,
     activeRuntime: props.runtime,
-    activeProjectSettings: { settings: { newWorktreesStartFromOrigin: false } },
     settings: DEFAULT_UNIFIED_SETTINGS,
     providerStatuses: providers,
     lockedProvider: null,
     supportsProviderSwitchingViaHandoff: true,
     runtimeMode: "full-access",
     isLocalDraftThread: false,
-    canOverrideServerThreadEnvMode: false,
-    setPendingServerThreadEnvModeEntry: () => {},
-    setPendingServerThreadStartFromOriginByThreadId: () => {},
     scheduleComposerFocus: () => {},
   });
   return (

@@ -79,7 +79,6 @@ import {
   reviewCommentContextLabel,
 } from "../lib/composerContextRecords";
 import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
-import type { DraftThreadEnvMode } from "../composerDraftStore";
 import { type ComposerSubmissionIntent } from "../composer-logic";
 import type { ReviewCommentContext } from "../reviewCommentContext";
 import { derivePhase, type TimelineEntry } from "../session-logic";
@@ -559,26 +558,6 @@ export function collectUserMessageBlobPreviewUrls(message: ChatMessage): string[
 
 export { readFileAsDataUrl } from "../lib/imageCompression";
 
-export { resolveSendEnvMode } from "@t3tools/shared/projectSettings";
-
-export function resolveBackgroundDraftWorkspaceOptions(input: {
-  envMode: DraftThreadEnvMode;
-  branch: string | null;
-  startFromOrigin: boolean;
-}): {
-  envMode: DraftThreadEnvMode;
-  branch: string | null;
-  worktreePath: null;
-  startFromOrigin: boolean;
-} {
-  return {
-    envMode: input.envMode,
-    branch: input.branch,
-    worktreePath: null,
-    startFromOrigin: input.envMode === "worktree" && input.startFromOrigin,
-  };
-}
-
 export function cloneComposerImageForRetry(
   image: ComposerImageAttachment,
 ): ComposerImageAttachment {
@@ -647,30 +626,6 @@ export function dismissBranchMismatchForSession(key: string): void {
 
 export function isBranchMismatchDismissedForSession(key: string | null): boolean {
   return key !== null && sessionDismissedBranchMismatchKeys.has(key);
-}
-
-// Remember non-Git checkouts to avoid flashing the branch strip before delayed Git status arrives.
-const sessionCheckoutIsRepo = new Map<string, boolean>();
-
-function checkoutIsRepoKey(environmentId: EnvironmentId, cwd: string): string {
-  return JSON.stringify([environmentId, cwd]);
-}
-
-export function rememberCheckoutIsRepo(
-  environmentId: EnvironmentId,
-  cwd: string,
-  isRepo: boolean,
-): void {
-  sessionCheckoutIsRepo.set(checkoutIsRepoKey(environmentId, cwd), isRepo);
-}
-
-export function recallCheckoutIsRepo(
-  environmentId: EnvironmentId,
-  cwd: string | null,
-): boolean | undefined {
-  return cwd === null
-    ? undefined
-    : sessionCheckoutIsRepo.get(checkoutIsRepoKey(environmentId, cwd));
 }
 
 // Imported history lacks a session until its first prompt; resolve its instance before locking the driver.
@@ -1231,17 +1186,6 @@ export function deriveTimelineWorking(input: {
 export function planComposerTurn(input: {
   readonly messageText: string;
   readonly sendQueuesBehindSetup: boolean;
-  readonly isServerThread: boolean;
-  readonly activeMessageCount: number;
-  readonly sendEnvMode: DraftThreadEnvMode;
-  readonly worktreePath: string | null;
-  readonly activeThreadBranch: string | null;
-  /** False for a plain folder that tracks repositories: each starts from its own default branch. */
-  readonly projectIsGitRepo: boolean;
-  /** For such a plain folder: the branch its repositories start from where they have it. */
-  readonly plainProjectBaseBranch?: string | undefined;
-  /** The server launches a No project worktree request at its root, so it needs no base. */
-  readonly isScratchProject: boolean;
   readonly resumeCompactionTokens: number | null;
   readonly keepFullHistory: boolean;
   readonly phase: SessionPhase;
@@ -1249,10 +1193,6 @@ export function planComposerTurn(input: {
   /** The turn starts a new provider session, so it neither compacts first nor steers. */
   readonly freshContext: boolean;
 }) {
-  const isFirstMessage =
-    !input.sendQueuesBehindSetup && (!input.isServerThread || input.activeMessageCount === 0);
-  const shouldCreateWorktree =
-    isFirstMessage && input.sendEnvMode === "worktree" && !input.worktreePath;
   // A stale Claude session compacts before this message so the turn does not re-read the
   // old history. The message queues behind the /compact run, since steering into it is
   // rejected.
@@ -1266,19 +1206,6 @@ export function planComposerTurn(input: {
       ? "queue"
       : input.dispatchMode;
   return {
-    // In worktree mode, require an explicit base branch so we don't silently
-    // fall back to local execution when branch selection is missing.
-    missingWorktreeBaseBranch:
-      shouldCreateWorktree &&
-      input.projectIsGitRepo &&
-      !input.activeThreadBranch &&
-      !input.isScratchProject,
-    // The launch schema requires a base ref; `HEAD` leaves each repository on its default branch.
-    baseBranchForWorktree: !shouldCreateWorktree
-      ? null
-      : input.projectIsGitRepo
-        ? input.activeThreadBranch
-        : input.plainProjectBaseBranch || "HEAD",
     compactBeforeSend,
     turnDispatchMode:
       compactBeforeSend || (input.sendQueuesBehindSetup && dispatchMode !== "steer")

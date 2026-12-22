@@ -12,15 +12,12 @@ import {
   isWorktreeChangeBlocked,
   resolveBranchSelectionTarget,
   resolveDraftEnvModeAfterBranchChange,
-  resolveEffectiveEnvMode,
   resolveConfirmedSelectedRef,
-  resolveDefaultWorktreeBaseBranch,
   resolveLocalCheckoutBranchMismatch,
   resolveLockedWorkspaceLabel,
   sanitizeNewRefName,
   shouldIncludeBranchPickerItem,
   isBranchHoldCurrent,
-  offersWorkspaceModes,
   toBranchActionErrorMessage,
 } from "./BranchToolbar.logic";
 
@@ -62,24 +59,6 @@ describe("resolveDraftEnvModeAfterBranchChange", () => {
   });
 });
 
-describe("resolveDefaultWorktreeBaseBranch", () => {
-  it("offers nothing while a clone has no refs, then the default branch once they are listed", () => {
-    expect(resolveDefaultWorktreeBaseBranch([])).toBeNull();
-    expect(
-      resolveDefaultWorktreeBaseBranch([
-        { name: "feature", isDefault: false, current: true },
-        { name: "staging", isDefault: true, current: false },
-      ]),
-    ).toBe("staging");
-    expect(
-      resolveDefaultWorktreeBaseBranch([
-        { name: "other", isDefault: false, current: false },
-        { name: "feature", isDefault: false, current: true },
-      ]),
-    ).toBe("feature");
-  });
-});
-
 describe("resolveLocalCheckoutBranchMismatch", () => {
   it("detects when a local thread is associated with a different branch than the checkout", () => {
     expect(
@@ -107,46 +86,13 @@ describe("resolveLocalCheckoutBranchMismatch", () => {
   });
 });
 
-describe("resolveEffectiveEnvMode", () => {
-  it("keeps a server thread in worktree mode while its worktree is still being created", () => {
-    expect(
-      resolveEffectiveEnvMode({
-        activeWorktreePath: null,
-        hasServerThread: true,
-        draftThreadEnvMode: undefined,
-        preparingWorktree: true,
-      }),
-    ).toBe("worktree");
-    expect(
-      resolveEffectiveEnvMode({
-        activeWorktreePath: null,
-        hasServerThread: true,
-        draftThreadEnvMode: undefined,
-      }),
-    ).toBe("local");
-  });
-});
-
-describe("offersWorkspaceModes", () => {
-  it("offers worktrees from a repository or tracked repositories, never in No project", () => {
-    const folder = { isScratchProject: false, isGitRepo: false, tracksGitRepositories: false };
-    expect(offersWorkspaceModes(folder)).toBe(false);
-    expect(offersWorkspaceModes({ ...folder, isGitRepo: true })).toBe(true);
-    expect(offersWorkspaceModes({ ...folder, tracksGitRepositories: true })).toBe(true);
-    // Git status assumes a repository until it loads.
-    expect(offersWorkspaceModes({ ...folder, isScratchProject: true, isGitRepo: true })).toBe(
-      false,
-    );
-  });
-});
-
 describe("resolveLockedWorkspaceLabel", () => {
   it.each([
     ["/home/me/.t3/worktrees/app/t3-ff466c42", "t3-ff466c42"],
     ["/home/me/.t3/worktrees/app/t3-ff466c42/", "t3-ff466c42"],
     ["C:\\Users\\me\\worktrees\\feature-x", "feature-x"],
   ])("names the worktree at %s", (path, label) => {
-    expect(resolveLockedWorkspaceLabel(path, "worktree")).toBe(label);
+    expect(resolveLockedWorkspaceLabel(path)).toBe(label);
   });
 });
 

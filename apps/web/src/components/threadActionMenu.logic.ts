@@ -7,7 +7,6 @@ import { researchWorkbench } from "../researchWorkbench";
 
 export type ThreadActionMenuId =
   | "find"
-  | "new-thread-on-branch"
   | "filter-by-project"
   | "turn-into-project"
   | "project-settings"
@@ -131,7 +130,6 @@ export interface ThreadActionMenuState {
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
   return ![
     "find",
-    "new-thread-on-branch",
     "project-settings",
     "mark-unread",
     "copy",
@@ -169,15 +167,6 @@ export function buildThreadActionMenuItems(
   const items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.canFind
       ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
-      : []),
-    ...(state.branch
-      ? [
-          {
-            id: "new-thread-on-branch" as const,
-            label: resolve(msg("New thread on {branch}", { branch: state.branch })),
-            icon: "message-square-plus",
-          },
-        ]
       : []),
     ...(state.supports.pinning
       ? [

@@ -1,7 +1,7 @@
 import type { EditorId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
-import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
+import type { EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbar } from "../BranchToolbar";
 import { T } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
@@ -26,8 +26,6 @@ import {
 } from "./threadDetailsItems";
 import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
 import { useClientSettings } from "../../hooks/useSettings";
-import { filesystemEnvironment } from "../../state/filesystem";
-import { useEnvironmentQuery } from "../../state/query";
 import { cn } from "../../lib/utils";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -53,17 +51,11 @@ interface ThreadDetailsPanelProps extends Pick<
   showFileManager: boolean;
   gitCwd: string | null;
   workspaceMutationId: string | null;
-  isGitRepo: boolean;
-  /** False when no worktree can come from this folder, so it offers no workspace modes. */
-  offersWorkspaceModes: boolean;
   envLocked: boolean;
   availableEnvironments: readonly EnvironmentOption[];
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
-  onEnvModeChange: (mode: EnvMode) => void;
-  envMode: EnvMode;
-  onComposerFocusRequest: () => void;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
 }
@@ -72,33 +64,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  // A worktree thread reaches tracked repositories only through its own task folder.
-  const taskFolderQuery = useEnvironmentQuery(
-    // Asked whatever the project tracks now: a thread keeps its task folder when that changes.
-    props.isServerThread && props.worktreePath !== null
-      ? filesystemEnvironment.taskFolder({
-          environmentId: props.environmentId,
-          input: { worktreePath: props.worktreePath },
-        })
-      : null,
-  );
-  const taskFolder = taskFolderQuery.data?.taskFolder ?? null;
-  // A task folder's plain project directory can sit inside someone else's repository.
-  const folderIsRepo = props.isGitRepo && taskFolder?.projectIsWorktree !== false;
-  const branchToolbarProps = {
-    showGitControls: folderIsRepo,
-    environmentId: props.environmentId,
-    threadId: props.threadId,
-    projectId: props.projectId,
-    worktreePath: props.worktreePath,
-    isServerThread: props.isServerThread,
-    ...(props.draftId ? { draftId: props.draftId } : {}),
-    onEnvModeChange: props.onEnvModeChange,
-    envMode: props.envMode,
-    envLocked: props.envLocked,
-    onComposerFocusRequest: props.onComposerFocusRequest,
-  };
-
   return (
     <ThreadDetailsCard
       threadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
@@ -142,9 +107,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 : {})}
               autoEnvironmentLabel={props.autoEnvironmentLabel}
               onAutoEnvironment={props.onAutoEnvironment}
-              {...branchToolbarProps}
-              // Workspace modes follow the composer's rule, not this folder's own status.
-              showGitControls={props.offersWorkspaceModes}
+              environmentId={props.environmentId}
+              projectId={props.projectId}
+              worktreePath={props.worktreePath}
+              isServerThread={props.isServerThread}
+              envLocked={props.envLocked}
             />
           ) : null,
           openIn: show.openIn ? (

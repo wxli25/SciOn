@@ -219,19 +219,15 @@ const machines = (["This Mac", "Server"] as const).map((label, index) => ({
 function Panel({
   fixture,
   draftId,
-  draftEnvMode,
+  unsent = false,
   worktreePath,
-  isGitRepo = false,
-  offersWorkspaceModes = false,
   onMachines = false,
 }: {
   fixture: ReturnType<typeof setup>;
   draftId?: DraftId;
-  /** Renders an unsent draft in this mode instead of a started thread. */
-  draftEnvMode?: "local" | "worktree";
+  /** Renders an unsent draft instead of a started thread. */
+  unsent?: boolean;
   worktreePath?: string | null;
-  isGitRepo?: boolean;
-  offersWorkspaceModes?: boolean;
   onMachines?: boolean;
 }) {
   const noop = () => {};
@@ -257,27 +253,16 @@ function Panel({
         projectId={ProjectId.make("project")}
         {...(draftId ? { draftId } : {})}
         composerDraftTarget={draftId ?? threadRef}
-        worktreePath={
-          worktreePath !== undefined
-            ? worktreePath
-            : draftEnvMode === undefined
-              ? state.folder
-              : null
-        }
-        isServerThread={draftEnvMode === undefined}
+        worktreePath={worktreePath !== undefined ? worktreePath : unsent ? null : state.folder}
+        isServerThread={!unsent}
         activeProjectName={state.workspaceRoot === SCRATCH_ROOT ? "No project" : "plain"}
         availableEditors={[]}
         showFileManager={false}
         gitCwd={state.folder}
         workspaceMutationId={null}
-        isGitRepo={isGitRepo}
-        offersWorkspaceModes={offersWorkspaceModes}
-        envLocked={draftEnvMode === undefined}
+        envLocked={!unsent}
         availableEnvironments={onMachines ? machines : []}
         {...(onMachines ? { onEnvironmentChange: noop } : {})}
-        onEnvModeChange={noop}
-        envMode={draftEnvMode ?? "local"}
-        onComposerFocusRequest={noop}
         usage={{} as never}
         taskList={null}
       />
@@ -299,18 +284,16 @@ it("keeps a legacy No project thread free of pull request and Git controls", asy
     .not.toBeInTheDocument();
 });
 
-it("shows Current checkout where no worktree can come from, even when New worktree is the default", async () => {
+it("shows an unsent draft running in the current checkout", async () => {
   using fixture = setup({ workspaceRoot: SCRATCH_ROOT, folder: SCRATCH_ROOT });
-  await using _screen = await render(<Panel fixture={fixture} draftEnvMode="worktree" />);
+  await using _screen = await render(<Panel fixture={fixture} unsent />);
   await expect.element(page.getByLabelText("Run context: Current checkout")).toBeVisible();
   await expect.element(page.getByRole("button", { name: /Run context/ })).not.toBeInTheDocument();
 });
 
-it("offers only machines where no worktree can come from and several machines exist", async () => {
+it("offers only machines when several exist", async () => {
   using fixture = setup({ workspaceRoot: SCRATCH_ROOT, folder: SCRATCH_ROOT });
-  await using _screen = await render(
-    <Panel fixture={fixture} draftEnvMode="worktree" onMachines />,
-  );
+  await using _screen = await render(<Panel fixture={fixture} unsent onMachines />);
   await page.getByRole("button", { name: "Run context: This Mac, Current checkout" }).click();
   await expect.element(page.getByText("Run on")).toBeVisible();
   await expect.element(page.getByText("New worktree")).not.toBeInTheDocument();

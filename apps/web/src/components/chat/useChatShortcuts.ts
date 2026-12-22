@@ -4,7 +4,6 @@ import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import { isRightPanelShortcutBlockedByContextMenu } from "../../shortcuts/rightPanelShortcuts";
-import type { BranchToolbarHandle } from "../BranchToolbar";
 import { isInsideComposerFloatingLayer } from "./composerEventScope";
 import {
   shouldTypeToFocusComposer,
@@ -76,7 +75,6 @@ interface ChatShortcutsInput {
   readonly threadFindActive: boolean;
   /** Takes type-to-focus keys and the composer and branch toolbar chords. */
   readonly composerRef: ComposerHandleRef;
-  readonly branchToolbarRef: { readonly current: BranchToolbarHandle | null };
   readonly closeThreadFind: () => void;
   readonly commands: ChatShortcutCommands;
   /** Handles commands not in `commands`, such as project scripts. */
@@ -119,9 +117,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     if (isRightPanelShortcutBlockedByContextMenu(command)) return;
     const isBlockedByOpenLayer = command === "rightPanel.close" || command === "rightPanel.toggle";
     if (isBlockedByOpenLayer && document.querySelector(OPEN_LAYER) !== null) return;
-    const run =
-      input.commands[command] ??
-      composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command];
+    const run = input.commands[command] ?? composerShortcutCommands(input.composerRef)[command];
     if (!run) return;
     if (!inSideChatPane) popupOwner = null;
     if (run({ event }) === false) return;
@@ -159,7 +155,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       (isInsideComposerFloatingLayer(event.target) ||
         (event.target instanceof Node && composerElement?.contains(event.target)))
     ) {
-      run = composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command];
+      run = composerShortcutCommands(input.composerRef)[command];
     }
     if (!run || run({ event }) === false) return;
     event.preventDefault();

@@ -243,7 +243,6 @@ function SideChatPane(props: { input: StashInput }) {
     }),
     threadFindActive: false,
     composerRef: { current: null },
-    branchToolbarRef: { current: null },
     closeThreadFind: () => {},
     commands: {},
   });

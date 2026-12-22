@@ -15,7 +15,6 @@ import {
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { shallow } from "zustand/shallow";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   deriveLogicalProjectKeyFromSettings,
@@ -23,12 +22,9 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
 import { type EnvironmentPresentation, useEnvironmentProviders } from "../../state/environments";
-import { readProject, readProjects, useProjects } from "../../state/entities";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { readProjects, useProjects } from "../../state/entities";
 import type { DraftSessionState } from "../../composerDraftStore";
 import { loadBalancingSendWarning } from "./composerSend.logic";
-import { vcsEnvironment } from "../../state/vcs";
-import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 
 interface DraftEnvironmentRoutingInput {
@@ -89,7 +85,6 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     (store) => store.setLogicalProjectDraftThreadId,
   );
   const allProjects = useProjects();
-  const readRefs = useAtomCommand(vcsEnvironment.readRefs, { reportFailure: false });
   const { openScratchProject } = useScratchProject();
   const needsLoadBalancing = automaticEnvironment && !draftThread?.loadBalancedEnvironmentId;
   const loadBalancingCandidates = automaticEnvironment
@@ -138,29 +133,6 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     };
   }, [draftId, activeProjectKey]);
   const readRouting = useStableCallback(() => ({ input, loadBalancingCandidates }));
-  const readWorktreeBase = async (projectRef: ScopedProjectRef, branch: string | null) => {
-    const cwd = readProject(projectRef)?.workspaceRoot;
-    if (!cwd) return null;
-    const { environmentId } = projectRef;
-    const call = { signal: AbortSignal.timeout(5_000) };
-    if (branch) {
-      let cursor: number | undefined;
-      do {
-        const matching = await readRefs(
-          {
-            environmentId,
-            input: { cwd, query: branch.slice(0, 256), cursor, includeMatchingRemoteRefs: true },
-          },
-          call,
-        );
-        if (matching._tag !== "Success") break;
-        if (matching.value.refs.some((ref) => ref.name === branch)) return branch;
-        cursor = matching.value.nextCursor ?? undefined;
-      } while (cursor !== undefined && !call.signal.aborted);
-    }
-    const result = await readRefs({ environmentId, input: { cwd, limit: 2 } }, call);
-    return result._tag === "Success" ? resolveDefaultWorktreeBaseBranch(result.value.refs) : null;
-  };
   const refreshBeforeSend = () => {
     if (
       !automaticEnvironment ||
@@ -176,19 +148,6 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     const composerDraft = useComposerDraftStore.getState().getComposerDraft(draftId);
     const readCurrentRouting = () => {
       const current = readRouting();
-      const latestDraft = getDraftSession(draftId);
-      const draftMatches =
-        latestDraft === originalDraft ||
-        // The picker may fill an empty base while any of the routing reads are pending.
-        // Its automatic write keeps the routing mode; a manual pick switches it to manual.
-        (originalDraft.envMode === "worktree" &&
-          originalDraft.branch === null &&
-          latestDraft?.branch != null &&
-          shallow(latestDraft, {
-            ...originalDraft,
-            branch: latestDraft.branch,
-            environmentSelection: originalDraft.environmentSelection ?? "auto",
-          }));
       return mountedRoutingScope.current === scope &&
         current.input.draftId === draftId &&
         current.input.automaticEnvironment &&
@@ -199,12 +158,12 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         current.input.loadBalancingSettings.loadBalancingWeights ===
           loadBalancingSettings.loadBalancingWeights &&
         current.loadBalancingCandidates.join("\n") === loadBalancingCandidates.join("\n") &&
-        draftMatches &&
+        getDraftSession(draftId) === originalDraft &&
         useComposerDraftStore.getState().getComposerDraft(draftId) === composerDraft
         ? current
         : null;
     };
-    return loadBalancing.refreshSelection(loadBalancingCandidates).then(async (environmentId) => {
+    return loadBalancing.refreshSelection(loadBalancingCandidates).then((environmentId) => {
       const current = readCurrentRouting();
       if (!current) return false;
       const target = current.input.logicalProjectEnvironments.find(
@@ -223,20 +182,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       }
       const projectRef = scopeProjectRef(target.environmentId, target.projectId);
       const moved = changesProject(originalDraft, projectRef);
-      const isWorktree = originalDraft.envMode === "worktree";
-      const branch =
-        isWorktree && (moved || originalDraft.branch === null)
-          ? await readWorktreeBase(projectRef, originalDraft.branch)
-          : moved
-            ? null
-            : originalDraft.branch;
-      if (
-        !readCurrentRouting()?.input.logicalProjectEnvironments.some(
-          (candidate) =>
-            candidate.environmentId === environmentId && candidate.projectId === target.projectId,
-        )
-      )
-        return false;
+      const branch = moved ? null : originalDraft.branch;
 
       // The send must read the target project's composer and provider context after retargeting.
       flushSync(() =>
