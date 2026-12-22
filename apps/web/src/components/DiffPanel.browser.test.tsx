@@ -163,6 +163,9 @@ import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelSto
 
 const cwd = "/project-worktree";
 const errorMessage = "Could not find a common commit between 'origin/orphan' and HEAD.";
+// The refresh button's name says whether a read is going. With no scope menu it is the toolbar's
+// one control, and only a repository whose Git status answered offers it.
+const REFRESH_DIFF_NAME = /^Refresh(ing)? diff$/;
 
 function preview(): ReviewDiffPreviewResult {
   return {
@@ -280,9 +283,13 @@ it.each([
     </RegistryContext.Provider>,
   );
   await expect.element(screen.getByText(errorMessage, { exact: true })).toBeVisible();
-  // No selector offers another base to pick.
+  // No selector offers another base to pick, and no menu offers another scope: the toolbar's one
+  // control is the refresh, which a failed read leaves in place to ask again.
   expect(screen.getByRole("combobox").query()).toBeNull();
-  // Uncommitted reads the working tree, which no branch needs a common commit with.
+  expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+  await expect.element(screen.getByRole("button", { name: REFRESH_DIFF_NAME })).toBeVisible();
+  // Uncommitted reads the working tree, which no branch needs a common commit with. With no
+  // menu, the scope changes as the store records it.
   const metadata = preview();
   state.previews.set(
     null,
@@ -295,8 +302,7 @@ it.each([
       }),
     ),
   );
-  await userEvent.click(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }));
-  await userEvent.click(page.getByRole("menuitemradio", { name: "Uncommitted", exact: true }));
+  await act(() => useDiffPanelStore.getState().selectGitScope(context.threadRef, "unstaged"));
   await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
   await expect.element(screen.getByText(errorMessage, { exact: true })).not.toBeInTheDocument();
   // Recovery is the working-tree read: it names no base that could fail.
@@ -353,12 +359,12 @@ it("does not open a repository-relative file from a nested project without a rem
   expect(screen.container.querySelector("[data-diff-copy-path]")).toBeNull();
   expect(screen.getByRole("button", { name: "Copy file path", exact: true }).query()).toBeNull();
   // Neither the toolbar nor a file header counts added and removed lines. Both were read: the
-  // scope picker sits in the toolbar, the expand toggle in the file's header.
+  // refresh button is the toolbar's one control, the expand toggle sits in the file's header.
   const ariaLabels = Array.from(
     document.querySelectorAll("[aria-label]"),
     (element) => element.getAttribute("aria-label") ?? "",
   );
-  expect(ariaLabels).toContain("Diff scope: Changes");
+  expect(ariaLabels.filter((label) => REFRESH_DIFF_NAME.test(label))).toHaveLength(1);
   expect(ariaLabels).toContain(`Expand ${path}`);
   expect(ariaLabels.filter((label) => /additions, .*deletions/i.test(label))).toEqual([]);
   expectViewerLineCountsHidden(screen.container, "additions", "deletions");
@@ -746,10 +752,10 @@ it("shows the thread folder's Git changes over a saved turn's gone run and repos
     </RegistryContext.Provider>,
   );
   await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
-  // The default scope is checked and named; no turn is.
-  await expect
-    .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
-    .toBeVisible();
+  // No control names or picks the scope, so no turn is named either: the refresh is the toolbar's
+  // one control.
+  await expect.element(screen.getByRole("button", { name: REFRESH_DIFF_NAME })).toBeVisible();
+  expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
   await expect.element(screen.getByText("Latest turn", { exact: true })).not.toBeInTheDocument();
   // The thread folder is the repository read, not the one saved with the turn: no repository is
   // there to pick. The role name is a pattern: as text it would have to be the whole name.
@@ -816,8 +822,9 @@ it("says changes are unavailable in a folder that is not a Git repository, witho
     </RegistryContext.Provider>,
   );
   await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
-  // No scope or repository is there to pick, and nothing asked for a diff.
-  expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+  // No scope menu, refresh or repository is offered, and nothing asked for a diff.
+  expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+  expect(screen.getByRole("button", { name: REFRESH_DIFF_NAME }).query()).toBeNull();
   expect(screen.getByRole("button", { name: "Repository:" }).query()).toBeNull();
   expect(state.previewInputs).toEqual([]);
   // The saved turn is no way around it: no turn summary or checkpoint is read.
@@ -843,8 +850,9 @@ it("says changes are unavailable in a plain folder that is not a Git repository,
   );
   // The notice stays readable in a phone-width panel.
   await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
-  // No scope or repository is there to pick, and nothing asked for a diff.
-  expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+  // No scope menu, refresh or repository is offered, and nothing asked for a diff.
+  expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+  expect(screen.getByRole("button", { name: REFRESH_DIFF_NAME }).query()).toBeNull();
   expect(screen.getByRole("button", { name: "Repository:" }).query()).toBeNull();
   expect(state.previewInputs).toEqual([]);
   expect(state.checkpointSummaryReads).toEqual([]);
@@ -855,6 +863,64 @@ it("says changes are unavailable in a plain folder that is not a Git repository,
     kind: "branch",
     baseRef: "origin/orphan",
   });
+});
+
+// With the scope menu gone, the refresh is the toolbar's one control: a repository whose Git
+// status answered offers it at the end of the row, where the area's focus falls by default, and
+// pressing it reads the diff again.
+it("keeps the refresh at the end of a phone-width toolbar as the focus default, and rereads the diff", async () => {
+  using context = setup(null);
+  const path = "refreshed.txt";
+  const metadata = preview();
+  const source = {
+    ...metadata.sources[0]!,
+    files: [{ path, previousPath: null, additions: 1, deletions: 0 }],
+  };
+  let refreshes = 0;
+  state.previews.set(
+    null,
+    Atom.readable(
+      () => AsyncResult.success({ ...metadata, sources: [source] }),
+      () => {
+        refreshes += 1;
+      },
+    ),
+  );
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <div style={{ height: 600, width: 390, display: "flex", flexDirection: "column" }}>
+        <DiffPanel
+          mode="embedded"
+          composerDraftTarget={context.threadRef}
+          workspaceMutationId={null}
+          visible
+        />
+      </div>
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText(path, { exact: true })).toBeVisible();
+  const refresh = screen.getByRole("button", { name: REFRESH_DIFF_NAME });
+  await expect.element(refresh).toBeVisible();
+  await expect.element(refresh).toBeEnabled();
+  await expect.element(refresh).toHaveAttribute("data-workspace-focus-default");
+  expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+  // The toolbar holds that one control, at the end of its row and in view.
+  const row = screen.container.querySelector<HTMLElement>("[data-surface-subheader]")!;
+  expect(row.querySelectorAll("button")).toHaveLength(1);
+  await expect.element(refresh).toBeInViewport();
+  const rowBox = row.getBoundingClientRect();
+  const refreshBox = refresh.element().getBoundingClientRect();
+  expect(rowBox.right - refreshBox.right).toBeLessThan(12);
+  expect(refreshBox.left).toBeGreaterThan(rowBox.left + rowBox.width / 2);
+  // Pressing it reads the diff again, and leaves the saved scope as it was.
+  const key = scopedThreadKey(context.threadRef);
+  const saved = useDiffPanelStore.getState().byThreadKey[key];
+  const refreshesBefore = refreshes;
+  await userEvent.click(refresh);
+  await vi.waitFor(() => expect(refreshes).toBeGreaterThan(refreshesBefore));
+  await expect.element(screen.getByText(path, { exact: true })).toBeVisible();
+  expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+  expect(useDiffPanelStore.getState().byThreadKey[key]).toBe(saved);
 });
 
 // A thread's folder where the project tracks repositories, so the panel could look for another one.
@@ -901,17 +967,20 @@ it.each(foldersOfTrackingProjects)(
       </RegistryContext.Provider>,
     );
 
-    // No repository is offered while the folder's Git status is still out.
+    // No repository, scope or refresh is offered while the folder's Git status is still out.
     await expect
       .element(screen.getByRole("status", { name: "Loading changes...", exact: true }))
       .toBeVisible();
     expect(screen.getByRole("button", { name: /^Repository:/ }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: REFRESH_DIFF_NAME }).query()).toBeNull();
     expect(state.previewInputs).toEqual([]);
 
-    // The folder is plain: the notice shows, and no scope or repository is there to pick.
+    // The folder is plain: the notice shows, and no scope, refresh or repository is there to pick.
     await act(() => context.registry.set(delayed, context.registry.get(notARepository())));
     await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
     expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: REFRESH_DIFF_NAME }).query()).toBeNull();
     expect(screen.getByRole("button", { name: /^Repository:/ }).query()).toBeNull();
     expect(state.previewInputs).toEqual([]);
     // The thread's folder is the only one whose status was read, and no folder was listed.
@@ -935,7 +1004,6 @@ it.each(
     using context = setup(null);
     if (!worktree) state.thread = { ...state.thread!, worktreePath: null };
     trackASubRepositoryIn(threadFolder);
-    const scopeName = scope === "unstaged" ? "Uncommitted" : "Changes";
     // The automatic base's read answers with the scope's own source.
     const metadata = preview();
     state.previews.set(
@@ -972,19 +1040,20 @@ it.each(
       </RegistryContext.Provider>,
     );
 
-    // No repository is offered while the folder's Git status is still out.
+    // No repository, scope or refresh is offered while the folder's Git status is still out.
     await expect
       .element(screen.getByRole("status", { name: "Loading changes...", exact: true }))
       .toBeVisible();
     expect(screen.getByRole("button", { name: /^Repository:/ }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: REFRESH_DIFF_NAME }).query()).toBeNull();
     expect(state.previewInputs).toEqual([]);
 
-    // The folder's own scope and diff show, and no repository is there to pick.
+    // The folder's own diff shows with its refresh, and no scope or repository is there to pick.
     await act(() => context.registry.set(delayed, ready));
-    await expect
-      .element(screen.getByRole("button", { name: `Diff scope: ${scopeName}`, exact: true }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: REFRESH_DIFF_NAME })).toBeVisible();
     await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
     expect(screen.getByRole("button", { name: /^Repository:/ }).query()).toBeNull();
     // Every diff and status read names the thread's folder, and no folder was listed.
     expect(state.previewInputs.length).toBeGreaterThan(0);
@@ -998,7 +1067,8 @@ it.each(
 );
 
 // The thread folder's Git status decides what the panel can show. Until it answers the panel knows
-// of no repository: it reads no diff, offers no scope, and does not call the folder plain.
+// of no repository: it reads no diff, offers neither scope nor refresh, and does not call the
+// folder plain.
 it.each([
   { folder: "a Git repository", repo: true, waiting: false },
   { folder: "a folder that is not one", repo: false, waiting: false },
@@ -1021,21 +1091,25 @@ it.each([
         </div>
       </RegistryContext.Provider>,
     );
-    // The folder is still loading: no diff is read, no scope is offered, and no verdict shows.
+    // The folder is still loading: no diff is read, no scope or refresh is offered, and no
+    // verdict shows.
     expect(state.previewInputs).toEqual([]);
-    expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: REFRESH_DIFF_NAME }).query()).toBeNull();
     await expect.element(screen.getByText(unavailableMessage)).not.toBeInTheDocument();
     await expect
       .element(screen.getByRole("status", { name: "Loading changes...", exact: true }))
       .toBeVisible();
 
-    // Only the answer decides: a repository gets the scope and its diff, a plain folder the notice.
+    // Only the answer decides: a repository gets its diff and refresh, a plain folder the notice.
     await act(() => context.registry.set(delayed, ready));
     if (repo) {
-      await expect
-        .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
-        .toBeVisible();
+      const refresh = screen.getByRole("button", { name: REFRESH_DIFF_NAME });
+      await expect.element(refresh).toBeVisible();
+      // No scope is there to pick, so the refresh is what the area's focus falls on by default.
+      await expect.element(refresh).toHaveAttribute("data-workspace-focus-default");
       await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+      expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
       await expect.element(screen.getByText(unavailableMessage)).not.toBeInTheDocument();
       expect(state.previewInputs.length).toBeGreaterThan(0);
       for (const input of state.previewInputs) {
@@ -1043,7 +1117,8 @@ it.each([
       }
     } else {
       await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
-      expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+      expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+      expect(screen.getByRole("button", { name: REFRESH_DIFF_NAME }).query()).toBeNull();
       expect(state.previewInputs).toEqual([]);
     }
     // Waiting for the folder reads no turn summary or checkpoint either.
@@ -1057,8 +1132,8 @@ const statusReadFailedMessage =
 const statusFailure = "Git status is unavailable right now.";
 
 // A status read that fails with no earlier answer is reported, not guessed around: the folder is
-// called neither a repository nor plain, no diff is read and no scope is offered. Retry asks for
-// the status again, and a later answer decides what shows.
+// called neither a repository nor plain, no diff is read and neither scope nor refresh is
+// offered. Retry asks for the status again, and a later answer decides what shows.
 it.each([
   { folder: "a Git repository", repo: true },
   { folder: "a folder that is not one", repo: false },
@@ -1089,12 +1164,14 @@ it.each([
       </RegistryContext.Provider>,
     );
 
-    // The failed read is all that shows: its error, and no scope, diff, plain notice or loading state.
+    // The failed read is all that shows: its error, and no scope, refresh, diff, plain notice or
+    // loading state.
     await act(() => context.registry.set(answer, AsyncResult.fail(new Error(statusFailure))));
     await expect.element(screen.getByText(statusReadFailedMessage)).toBeVisible();
     await expect.element(screen.getByText(statusFailure)).toBeVisible();
     expect(state.previewInputs).toEqual([]);
-    expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: REFRESH_DIFF_NAME }).query()).toBeNull();
     await expect.element(screen.getByText(unavailableMessage)).not.toBeInTheDocument();
     expect(
       screen.getByRole("status", { name: "Loading changes...", exact: true }).query(),
@@ -1105,13 +1182,12 @@ it.each([
     await userEvent.click(screen.getByRole("button", { name: "Retry", exact: true }));
     expect(settledStatusReads()).toBeGreaterThan(readsBeforeRetry);
 
-    // A later answer decides: a repository gets the scope and its diff, a plain folder the notice.
+    // A later answer decides: a repository gets its diff and refresh, a plain folder the notice.
     await act(() => context.registry.set(answer, ready));
     if (repo) {
-      await expect
-        .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
-        .toBeVisible();
+      await expect.element(screen.getByRole("button", { name: REFRESH_DIFF_NAME })).toBeVisible();
       await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+      expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
       await expect.element(screen.getByText(unavailableMessage)).not.toBeInTheDocument();
       expect(state.previewInputs.length).toBeGreaterThan(0);
       for (const input of state.previewInputs) {
@@ -1119,7 +1195,8 @@ it.each([
       }
     } else {
       await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
-      expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+      expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+      expect(screen.getByRole("button", { name: REFRESH_DIFF_NAME }).query()).toBeNull();
       expect(state.previewInputs).toEqual([]);
     }
     await expect.element(screen.getByText(statusReadFailedMessage)).not.toBeInTheDocument();
@@ -1157,13 +1234,13 @@ it.each([
   );
   // The earlier answer still stands, and the failed read is not reported as the folder's.
   if (repo) {
-    await expect
-      .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: REFRESH_DIFF_NAME })).toBeVisible();
     await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
   } else {
     await expect.element(screen.getByText(unavailableMessage)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Diff scope:" }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: REFRESH_DIFF_NAME }).query()).toBeNull();
     expect(state.previewInputs).toEqual([]);
   }
   await expect.element(screen.getByText(statusReadFailedMessage)).not.toBeInTheDocument();
@@ -1195,9 +1272,8 @@ it.each([
       </RegistryContext.Provider>,
     );
     await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
-    await expect
-      .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: REFRESH_DIFF_NAME })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
 
     // Every diff read is the branch range against the automatic base. None asked for the tool
     // call's recorded patch, and nothing listed turn items to find it.
@@ -1243,13 +1319,12 @@ it.each([
         <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
       </RegistryContext.Provider>,
     );
-    await expect
-      .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: REFRESH_DIFF_NAME })).toBeVisible();
     // The diff's answer is what named the base, so wait for it to show. No comparison target
     // comes with it: no label, the thread's own branch, the base or "Automatic", and nothing
-    // offers another base to pick.
+    // offers another base or scope to pick.
     await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
     expect(screen.getByLabelText(/^Comparing /).query()).toBeNull();
     expect(screen.getByText("dev", { exact: true }).query()).toBeNull();
     expect(screen.getByText(serverBase, { exact: true }).query()).toBeNull();
@@ -1316,28 +1391,19 @@ it.each([
       expect(input).not.toHaveProperty("commitSha");
     }
     // No comparison target names the base the server resolved: no label, the thread's own
-    // branch or the base, and nothing offers another base to pick.
-    await expect
-      .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
-      .toBeVisible();
+    // branch or the base, and nothing offers another base or scope to pick.
+    await expect.element(screen.getByRole("button", { name: REFRESH_DIFF_NAME })).toBeVisible();
     expect(screen.getByLabelText(/^Comparing /).query()).toBeNull();
     expect(screen.getByText("dev", { exact: true }).query()).toBeNull();
     expect(screen.getByText(resolvedBase, { exact: true }).query()).toBeNull();
     expect(screen.getByRole("combobox").query()).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }));
-    await expect
-      .element(page.getByRole("menuitemradio", { name: "Changes", exact: true }))
-      .toHaveAttribute("aria-checked", "true");
-    await expect
-      .element(page.getByRole("menuitemradio", { name: "Uncommitted", exact: true }))
-      .toBeVisible();
-    // No turn is on the menu, as the latest one or as a submenu of every turn.
-    expect(
-      page.getByRole("menuitemradio", { name: "Latest turn", exact: true }).query(),
-    ).toBeNull();
-    expect(page.getByRole("menuitem", { name: "Turn", exact: true }).query()).toBeNull();
-    expect(page.getByRole("menuitem", { name: "Commits", exact: true }).query()).toBeNull();
+    // No scope menu is offered, so no menu is open and no item is there to pick from: no scope,
+    // no turn as the latest one or as a submenu of every turn, and no Commits.
+    expect(screen.getByRole("button", { name: /^Diff scope:/ }).query()).toBeNull();
+    expect(page.getByRole("menu").query()).toBeNull();
+    expect(page.getByRole("menuitemradio").query()).toBeNull();
+    expect(page.getByRole("menuitem").query()).toBeNull();
 
     // Nothing asked for a commit list, and the saved record is left as it was.
     expect(state.commitListReads).toBe(0);

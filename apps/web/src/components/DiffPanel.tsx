@@ -32,13 +32,6 @@ import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./Dif
 import { AnnotatableCodeView } from "./diffs/AnnotatableCodeView";
 import { getDiffHeaderClickAction } from "./diffs/diffHeaderClick";
 import { Button } from "./ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "./ui/menu";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query";
 import { reviewEnvironment } from "../state/review";
@@ -202,8 +195,8 @@ export default function DiffPanel({
   const threadFolderIsRepo: boolean | null =
     gitStatusQuery.data !== null ? gitStatusQuery.data.isRepo : hasGitStatusTarget ? null : true;
   // The thread's folder is the one checkout the Git scopes read. Until its status answers no
-  // repository is confirmed, so none is read and no scope is offered. A status read that failed
-  // with nothing to show is reported as one: a later read decides what the folder is.
+  // repository is confirmed, so none is read and the diff offers no refresh. A status read that
+  // failed with nothing to show is reported as one: a later read decides what the folder is.
   const isGitRepo = threadFolderIsRepo === true;
   const isGitStatusFailed = threadFolderIsRepo === null && gitStatusQuery.error !== null;
   const isGitStatusPending = threadFolderIsRepo === null && !isGitStatusFailed;
@@ -393,65 +386,28 @@ export default function DiffPanel({
     });
   });
 
-  const selectGitScope = (scope: "branch" | "unstaged") => {
-    if (!panelThreadRef) return;
-    useDiffPanelStore.getState().selectGitScope(panelThreadRef, scope);
-  };
-  const selectScopeValue = (value: string) => {
-    if (value === "unstaged" || value === "branch") selectGitScope(value);
-  };
-
+  // The toolbar holds the refresh alone, at the end of the row and as the area's focus default:
+  // the scope shown is the one the thread saved, and no control picks another.
   const headerRow = (
-    <>
-      <div className="flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
-        {/* A folder with no Git repository to read has no scope to pick. */}
-        {isGitRepo && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button size="xs" variant="secondary" />}
-              className="max-w-full"
-              aria-label={gt("Diff scope: {scope}", { scope: selectedGitScopeLabel })}
+    <div className="flex min-w-0 flex-1 items-center justify-end [-webkit-app-region:no-drag]">
+      {canRefreshGitDiff && (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={isRefreshingDiff ? gt("Refreshing diff") : gt("Refresh diff")}
+              onClick={refreshDiffFromUserAction}
               data-workspace-focus-default
-            >
-              <span className="truncate">{selectedGitScopeLabel}</span>
-              <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuRadioGroup value={selectedGitScope} onValueChange={selectScopeValue}>
-                <DropdownMenuRadioItem value="branch" closeOnClick>
-                  <span>
-                    <T>Changes</T>
-                  </span>
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="unstaged" closeOnClick>
-                  <span>
-                    <T>Uncommitted</T>
-                  </span>
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
-        {canRefreshGitDiff && (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                aria-label={isRefreshingDiff ? gt("Refreshing diff") : gt("Refresh diff")}
-                onClick={refreshDiffFromUserAction}
-              />
-            }
-            label={isRefreshingDiff ? gt("Refreshing diff…") : gt("Refresh diff")}
-          >
-            <RefreshIcon size="sm" refreshing={isRefreshingDiff} />
-          </SharedTooltipTrigger>
-        )}
-      </div>
-    </>
+            />
+          }
+          label={isRefreshingDiff ? gt("Refreshing diff…") : gt("Refresh diff")}
+        >
+          <RefreshIcon size="sm" refreshing={isRefreshingDiff} />
+        </SharedTooltipTrigger>
+      )}
+    </div>
   );
 
   return (
