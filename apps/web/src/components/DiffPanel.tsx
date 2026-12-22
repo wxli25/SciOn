@@ -30,7 +30,6 @@ import { PREFERRED_HIGHLIGHTER } from "../lib/syntaxHighlighting";
 import { LIVE_REFRESH_MIN_INTERVAL_MS, useLiveRefresh } from "../hooks/useLiveRefresh";
 import { useProject, useQuietThreadShell } from "../state/entities";
 import { useClientSettings } from "../hooks/useSettings";
-import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
 import { DiffStatLabel } from "./chat/DiffStatLabel";
 import { AnnotatableCodeView } from "./diffs/AnnotatableCodeView";
@@ -121,29 +120,20 @@ function DiffFileCollapseToggle({
 
 function DiffFileHeaderSuffix({
   filePath,
-  workspaceRoot,
   hasStat,
   error,
   truncated,
   onRetry,
 }: {
   filePath: string;
-  workspaceRoot: string | undefined;
   hasStat: boolean;
   error: boolean;
   truncated: boolean;
   onRetry: (path: string) => void;
 }) {
-  return (
-    <>
-      <span data-diff-copy-path className="inline-flex">
-        <DiffFilePathCopyButton filePath={filePath} workspaceRoot={workspaceRoot} />
-      </span>
-      {hasStat ? (
-        <DiffFileStatus error={error} truncated={truncated} retry={() => onRetry(filePath)} />
-      ) : null}
-    </>
-  );
+  return hasStat ? (
+    <DiffFileStatus error={error} truncated={truncated} retry={() => onRetry(filePath)} />
+  ) : null;
 }
 
 interface DiffPanelProps {
@@ -624,7 +614,6 @@ export default function DiffPanel({
                     return (
                       <DiffFileHeaderSuffix
                         filePath={path}
-                        workspaceRoot={activeCwd}
                         hasStat={fileStats.has(path)}
                         error={state?.error ?? false}
                         truncated={state?.truncated ?? false}

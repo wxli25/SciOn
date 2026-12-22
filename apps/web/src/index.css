@@ -1348,13 +1348,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   box-shadow: none;
 }
 
-/* A diff header's copy button shows on file hover or focus. */
-@media (hover: hover) {
-  diffs-container:not(:hover) [data-diff-copy-path]:not(:focus-within) {
-    opacity: 0;
-  }
-}
-
 /* Theme files are expressed in app color roles and mapped to the existing
    semantic surface tokens here. Keep this block after the sidebar-version
    compatibility overrides so both navigation implementations receive the

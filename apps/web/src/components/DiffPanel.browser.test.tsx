@@ -127,9 +127,6 @@ vi.mock("~/hooks/useTheme", () => ({
   getRenderedAppearance: () => "dark",
   subscribeRenderedAppearance: () => () => {},
 }));
-vi.mock("~/fileContextMenu", () => ({
-  useFileContextMenuHandler: vi.fn(() => vi.fn()),
-}));
 vi.mock("~/state/queries", () => ({
   // Only a call spy: nothing may read a checkpoint diff.
   useCheckpointDiff: (target: unknown) => {
@@ -153,11 +150,9 @@ vi.mock(import("~/assets/assetUrls"), async (original) => ({
     return { _tag: "Failure" as const };
   },
 }));
-vi.mock("./DiffFilePathCopyButton", () => ({ DiffFilePathCopyButton: () => null }));
 
 import DiffPanel from "./DiffPanel";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { useFileContextMenuHandler } from "~/fileContextMenu";
 import {
   type DiffPanelSelection,
   selectThreadBranchBaseRef,
@@ -312,7 +307,7 @@ it.each([
   expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe(baseRef);
 });
 
-it("opens a repository-relative file from a nested project without a remote", async () => {
+it("does not open a repository-relative file from a nested project without a remote", async () => {
   using context = setup("origin/orphan");
   state.thread = { ...state.thread!, worktreePath: null };
   const path = "project/back\\slash.txt";
@@ -337,6 +332,9 @@ it("opens a repository-relative file from a nested project without a remote", as
     </RegistryContext.Provider>,
   );
   const title = screen.getByText(path, { exact: true });
+  await expect.element(title).toBeVisible();
+  expect(screen.container.querySelector("[data-diff-copy-path]")).toBeNull();
+  expect(screen.getByRole("button", { name: "Copy file path", exact: true }).query()).toBeNull();
   await userEvent.click(title);
   expect(
     selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, context.threadRef),
@@ -349,7 +347,6 @@ it("opens a repository-relative file from a nested project without a remote", as
   });
   title.element().dispatchEvent(contextMenuEvent);
   expect(contextMenuEvent.defaultPrevented).toBe(false);
-  expect(useFileContextMenuHandler).not.toHaveBeenCalled();
 });
 
 // The Uncommitted list follows the thread folder's own Git status.
