@@ -754,18 +754,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("diff ignore spaces edits default")],
   },
   {
-    id: "default-diff-file-state",
-    title: msg("Default diff file state"),
-    to: "/settings/diffs",
-    searchTerms: [msg("collapsed expanded collapse expand files pull request pr code tab")],
-  },
-  {
-    id: "diff-layout",
-    title: msg("Diff layout"),
-    to: "/settings/diffs",
-    searchTerms: [msg("stacked split side by side unified inline view")],
-  },
-  {
     id: "skills-in-slash-menu",
     title: msg("Show skills in slash menu"),
     to: "/settings/chat",
