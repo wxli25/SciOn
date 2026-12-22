@@ -1,4 +1,3 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { msg } from "gt-react";
 import { type ComposerPathSearchTarget } from "@t3tools/client-runtime/state/threads";
@@ -15,10 +14,8 @@ import {
   ProjectSearchContentsError,
   PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH,
   THREAD_SEARCH_QUERY_MAX_LENGTH,
-  trimAsciiWhitespace,
 } from "@t3tools/contracts";
 import { messageSearchTokens } from "@t3tools/shared/paletteSearch";
-import { mergeBranchRefPages, type VcsRefTarget } from "@t3tools/client-runtime/state/vcs";
 import type {
   EnvironmentId,
   OrchestrationV2GetTurnItemResult,
@@ -27,12 +24,9 @@ import type {
   ProjectEntryKind,
   ThreadId,
   TurnItemId,
-  VcsListRefsResult,
-  VcsRef,
 } from "@t3tools/contracts";
-import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { type AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useState } from "react";
 
 import { m, type MessageResolver } from "../i18n/messages";
@@ -40,10 +34,8 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useFilesystemReadAccess } from "./filesystem";
 import { orchestrationEnvironment } from "./orchestration";
 import { olderSettledThreads, threadFamilies } from "./threads";
-import { isPaginatedBranchesNextPagePending } from "./paginatedBranches";
 import { projectContentSearch, projectEnvironment } from "./projects";
 import { useEnvironmentQuery } from "./query";
-import { vcsEnvironment } from "./vcs";
 
 const PROJECT_PATH_SEARCH_DEBOUNCE_MS = 120;
 const COMPOSER_PATH_SEARCH_LIMIT = 80;
@@ -52,11 +44,8 @@ const PROJECT_CONTENT_SEARCH_LIMIT = 500;
 const PROJECT_CONTENT_SEARCH_SCAN_RETRY_MS = 30_000;
 const isProjectSearchContentsError = Schema.is(ProjectSearchContentsError);
 const THREAD_SEARCH_DEBOUNCE_MS = 120;
-const VCS_REF_LIST_LIMIT = 100;
-const EMPTY_REFS: ReadonlyArray<VcsRef> = [];
 const EMPTY_PROJECT_ENTRIES: ReadonlyArray<ProjectEntry> = [];
 const EMPTY_CONTENT_MATCHES: ReadonlyArray<ProjectContentMatch> = [];
-const INITIAL_BRANCH_CURSORS = [undefined] as const;
 const EMPTY_THREAD_SEARCH_MATCHES: ReadonlyArray<EnvironmentThreadSearchMatch> = Object.freeze([]);
 const EMPTY_THREAD_SEARCH_ATOM = Atom.make<ThreadSearchResultsState>({
   matches: EMPTY_THREAD_SEARCH_MATCHES,
@@ -173,122 +162,6 @@ export function useThreadSearch(
     query: visible.query,
     isPending,
     failed,
-  };
-}
-
-function vcsRefPageAtom(targetKey: string, cursor: number | undefined) {
-  const [environmentId, cwd, query] = JSON.parse(targetKey) as [EnvironmentId, string, string];
-  return vcsEnvironment.listRefs({
-    environmentId,
-    input: {
-      cwd,
-      ...(query.length > 0 ? { query } : {}),
-      ...(cursor === undefined ? {} : { cursor }),
-      limit: VCS_REF_LIST_LIMIT,
-    },
-  });
-}
-
-const EMPTY_VCS_REF_PAGES_ATOM = Atom.make<
-  ReadonlyArray<Atom.Type<ReturnType<typeof vcsRefPageAtom>>>
->([]).pipe(Atom.withLabel("web:vcs-ref-pages:empty"));
-
-const vcsRefPagesAtom = Atom.family((pagesKey: string) => {
-  const [targetKey, cursors] = JSON.parse(pagesKey) as [string, Array<number | null>];
-  const pageAtoms = cursors.map((cursor) => vcsRefPageAtom(targetKey, cursor ?? undefined));
-  return Atom.make((get) => pageAtoms.map((atom) => get(atom))).pipe(
-    Atom.withLabel(`web:vcs-ref-pages:${pagesKey}`),
-  );
-});
-
-export function usePaginatedBranches(target: VcsRefTarget, resolve: MessageResolver = m) {
-  // Leave unkeyed; mismatches already reset cursors, and a seeded key would break caching across the hook.
-  const [pagination, setPagination] = useState<{
-    readonly targetKey: string | null;
-    readonly cursors: ReadonlyArray<number | undefined>;
-  }>({
-    targetKey: null,
-    cursors: INITIAL_BRANCH_CURSORS,
-  });
-  const { environmentId, cwd } = target;
-  const query = trimAsciiWhitespace(target.query ?? "");
-  const targetKey =
-    environmentId !== null && cwd !== null ? JSON.stringify([environmentId, cwd, query]) : null;
-  const cursors = pagination.targetKey === targetKey ? pagination.cursors : INITIAL_BRANCH_CURSORS;
-  const pagesKey = targetKey === null ? null : JSON.stringify([targetKey, cursors]);
-  const results = useAtomValue(
-    pagesKey === null ? EMPTY_VCS_REF_PAGES_ATOM : vcsRefPagesAtom(pagesKey),
-  );
-  const values = results.flatMap((result) => {
-    const value = AsyncResult.getOrElse(result, () => null);
-    return value === null ? [] : [value];
-  });
-  const first = values[0] ?? null;
-  const last = values.at(-1) ?? null;
-  const data: VcsListRefsResult | null =
-    first === null || last === null
-      ? null
-      : {
-          refs: mergeBranchRefPages(values),
-          isRepo: first.isRepo,
-          hasPrimaryRemote: first.hasPrimaryRemote,
-          nextCursor: last.nextCursor,
-          totalCount: Math.max(...values.map((value) => value.totalCount)),
-        };
-  const failed = results.find((result) => result._tag === "Failure");
-  const isPending = results.some((result) => result.waiting);
-  const isLoadingFirstPage = data === null && isPending && failed === undefined;
-  // A new search keeps showing the last refs from the same checkout until its first page arrives.
-  const sourceKey = targetKey === null ? null : JSON.stringify([environmentId, cwd]);
-  const [settled, setSettled] = useState<{
-    readonly sourceKey: string;
-    readonly results: typeof results;
-    readonly data: VcsListRefsResult;
-  } | null>(null);
-  if (data !== null && sourceKey !== null && settled?.results !== results) {
-    setSettled({ sourceKey, results, data });
-  }
-  const shownData = isLoadingFirstPage && settled?.sourceKey === sourceKey ? settled.data : data;
-  const isFetchingNextPage = isPaginatedBranchesNextPagePending(results);
-  const error =
-    failed?._tag === "Failure"
-      ? (() => {
-          const cause = Cause.squash(failed.cause);
-          return (
-            (cause instanceof Error ? errorDisplayMessage(cause, resolve) : null) ??
-            resolve(msg("Failed to load refs."))
-          );
-        })()
-      : null;
-  const refresh = () => {
-    setPagination({ targetKey, cursors: INITIAL_BRANCH_CURSORS });
-    if (targetKey !== null) {
-      appAtomRegistry.refresh(vcsRefPageAtom(targetKey, undefined));
-    }
-  };
-  const nextCursor = data?.nextCursor;
-  const loadNext = () => {
-    if (targetKey === null || nextCursor === null || nextCursor === undefined) {
-      return;
-    }
-    setPagination((current) => {
-      const currentCursors =
-        current.targetKey === targetKey ? current.cursors : INITIAL_BRANCH_CURSORS;
-      return currentCursors.includes(nextCursor)
-        ? { targetKey, cursors: currentCursors }
-        : { targetKey, cursors: [...currentCursors, nextCursor] };
-    });
-  };
-
-  return {
-    data: shownData,
-    refs: shownData?.refs ?? EMPTY_REFS,
-    error,
-    isPending,
-    isLoadingFirstPage,
-    isFetchingNextPage,
-    refresh,
-    loadNext,
   };
 }
 

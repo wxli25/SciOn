@@ -824,13 +824,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "new-threads",
-    title: msg("New threads"),
-    to: "/settings/threads",
-    scope: "project-defaults",
-    searchTerms: [msg("default workspace mode draft local worktree")],
-  },
-  {
     id: "worktree-submodules",
     title: msg("Submodules"),
     to: "/settings/worktrees",

@@ -106,7 +106,7 @@ export function resolveContextStripLabelsCompact(input: {
     : input.neededWidth > input.availableWidth;
 }
 
-export function resolveEnvModeLabel(mode: EnvMode, resolve: MessageResolver = m): string {
+function resolveEnvModeLabel(mode: EnvMode, resolve: MessageResolver = m): string {
   return mode === "worktree" ? resolve(msg("New worktree")) : resolve(msg("Current checkout"));
 }
 
@@ -177,35 +177,6 @@ export function isBranchHoldCurrent(
       (checkout) => checkout.cwd === current.cwd && checkout.replaces === current.canonicalBranch,
     )
   );
-}
-
-export function resolveBranchTriggerLabel(
-  input: {
-    activeWorktreePath: string | null;
-    effectiveEnvMode: EnvMode;
-    resolvedActiveBranch: string | null;
-    resolvedActiveBranchIsRemote: boolean | null;
-    startFromOrigin: boolean;
-  },
-  resolve: MessageResolver = m,
-): string {
-  const {
-    activeWorktreePath,
-    effectiveEnvMode,
-    resolvedActiveBranch,
-    resolvedActiveBranchIsRemote,
-    startFromOrigin,
-  } = input;
-  if (!resolvedActiveBranch) {
-    return resolve(msg("Select ref"));
-  }
-  if (effectiveEnvMode === "worktree" && !activeWorktreePath) {
-    // Only the server can determine a local branch's configured remote.
-    return startFromOrigin && resolvedActiveBranchIsRemote === false
-      ? resolve(msg("From {branch} (remote)", { branch: resolvedActiveBranch }))
-      : resolve(msg("From {branch}", { branch: resolvedActiveBranch }));
-  }
-  return resolvedActiveBranch;
 }
 
 export function resolveLocalCheckoutBranchMismatch(input: {

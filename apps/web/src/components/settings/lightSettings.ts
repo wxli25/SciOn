@@ -53,8 +53,7 @@ export const LIGHT_SETTINGS_LEFT_OUT = {
     "text-generators",
     "compact-idle-threads",
     "provider-health-check-interval",
-    // Conversations: pull requests, worktrees, snoozing and how titles are written.
-    "new-threads",
+    // Conversations: pull requests, snoozing and how titles are written.
     "snooze-options",
     "snooze-limited-threads",
     "response-streaming",

@@ -13,7 +13,7 @@ const PAGES = [
   ["chat", "send-shortcut", ["composer-rich-text", "side-threads", "screen-reader"]],
   ["voice", "voice-microphone", ["speech-post-processing", "speech-silence-filtering"]],
   ["providers", "providers", ["usage-providers", "text-generators"]],
-  ["threads", "default-model", ["new-threads", "auto-settle-merged-threads", "snooze"]],
+  ["threads", "default-model", ["auto-settle-merged-threads", "snooze"]],
   ["browser", "browser-search-engine", ["browser-default-viewport", "browser-recordings"]],
   ["maintenance", "storage-delete-now", ["background", "updates"]],
 ] as const;

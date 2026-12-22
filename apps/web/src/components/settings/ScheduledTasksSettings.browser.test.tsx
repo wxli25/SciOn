@@ -291,8 +291,6 @@ describe("ScheduledTasksSettings", () => {
       );
       if (!editing) {
         await screen.getByRole("button", { name: "New task" }).click();
-        await page.getByRole("combobox", { name: "Workspace" }).click();
-        await page.getByRole("option", { name: "Use the subject checkout" }).click();
       }
       await fillTitleAndPrompt();
       await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
@@ -307,6 +305,22 @@ describe("ScheduledTasksSettings", () => {
       );
     },
   );
+
+  it.each<ScheduledTask["workspaceStrategy"]>([
+    { type: "worktree", baseRef: "release" },
+    { type: "existing_worktree", worktreePath: "/work/project" },
+  ])("moves a stored $type task to the subject folder when it is saved", async (strategy) => {
+    setupEffortTask();
+    state.tasks = [{ ...state.tasks[0]!, workspaceStrategy: strategy }];
+    await using _screen = await render(<ScheduledTasksSettings taskId={task.id} />);
+    await page.getByRole("button", { name: "Save task" }).click();
+    await vi.waitFor(() =>
+      expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
+        environmentId,
+        input: expect.objectContaining({ workspaceStrategy: { type: "root" } }),
+      }),
+    );
+  });
 
   it("saves a changed effort and drops options when switching models", async () => {
     const selection = setupEffortTask();

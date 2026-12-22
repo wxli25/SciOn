@@ -166,31 +166,11 @@ const legacyTask: ScheduledTask = {
   runCount: 0,
 };
 
-describe("editing scheduled task branch settings", () => {
-  it("keeps an omitted origin flag on the local base branch", () => {
+describe("changing a scheduled task's project", () => {
+  it("keeps the draft when the project stays the same", () => {
     const draft = taskToDraft(legacyTask);
-    expect(draft.baseRef).toBe("release");
-    expect(draft.startFromOrigin).toBe(false);
-  });
-
-  it("leaves the base automatic when a task without a worktree switches to one", () => {
-    const draft = taskToDraft({ ...legacyTask, workspaceStrategy: { type: "root" } });
-    expect(draft.baseRef).toBe("");
-  });
-
-  it("clears the old project's base branch and checkout when the project changes", () => {
-    const worktree = taskToDraft(legacyTask);
-    expect(changeDraftProject(worktree, legacyTask.projectId)).toBe(worktree);
-    expect(changeDraftProject(worktree, "other")).toMatchObject({
-      projectId: "other",
-      workspaceMode: "worktree",
-      baseRef: "",
-    });
-    const checkout = taskToDraft({
-      ...legacyTask,
-      workspaceStrategy: { type: "existing_worktree", worktreePath: "/work/project" },
-    });
-    expect(changeDraftProject(checkout, "other").existingWorktreePath).toBe("");
+    expect(changeDraftProject(draft, legacyTask.projectId)).toBe(draft);
+    expect(changeDraftProject(draft, "other")).toMatchObject({ projectId: "other" });
   });
 });
 
@@ -215,7 +195,7 @@ describe("fixed-time scheduled tasks", () => {
 });
 
 describe("scheduled task destination", () => {
-  it("unbinding leaves the shared checkout for a new worktree from the remote", () => {
+  it("unbinding leaves the thread", () => {
     const rootBound = taskToDraft({
       ...legacyTask,
       threadId: ThreadId.make("thread:bound"),
@@ -223,8 +203,6 @@ describe("scheduled task destination", () => {
     });
     expect(unbindDraftFromThread(rootBound)).toMatchObject({
       threadId: "",
-      workspaceMode: "worktree",
-      startFromOrigin: true,
     });
   });
 });

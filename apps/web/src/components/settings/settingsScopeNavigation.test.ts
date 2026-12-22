@@ -89,7 +89,7 @@ describe("settings scope navigation", () => {
 
   it("preserves the checkout through category and settings-search navigation", async () => {
     const router = createSettingsRouter();
-    await router.navigate({ to: "/settings/general", search: checkoutSearch, hash: "new-threads" });
+    await router.navigate({ to: "/settings/general", search: checkoutSearch, hash: "old-setting" });
     await router.navigate({ to: "/settings/integrations", hash: "", replace: true });
     expect(router.state.location.search).toEqual(checkoutSearch);
     expect(router.state.location.hash).toBe("");
