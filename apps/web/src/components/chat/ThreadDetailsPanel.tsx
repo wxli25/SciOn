@@ -1,8 +1,5 @@
 import type { EditorId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
 import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbar } from "../BranchToolbar";
@@ -29,7 +26,6 @@ import {
 } from "./threadDetailsItems";
 import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
 import { useClientSettings } from "../../hooks/useSettings";
-import { useProject, useServerConfigs } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { cn } from "../../lib/utils";
@@ -68,10 +64,6 @@ interface ThreadDetailsPanelProps extends Pick<
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   onEnvModeChange: (mode: EnvMode) => void;
   envMode: EnvMode;
-  activeThreadBranchOverride?: string | null;
-  onActiveThreadBranchOverrideChange?: (branch: string | null) => void;
-  startFromOrigin: boolean;
-  onStartFromOriginChange: (startFromOrigin: boolean) => void;
   onComposerFocusRequest: () => void;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
@@ -81,8 +73,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
-  const serverConfig = useServerConfigs().get(props.environmentId);
   // A worktree thread reaches tracked repositories only through its own task folder.
   const taskFolderQuery = useEnvironmentQuery(
     // Asked whatever the project tracks now: a thread keeps its task folder when that changes.
@@ -96,13 +86,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const taskFolder = taskFolderQuery.data?.taskFolder ?? null;
   // A task folder's plain project directory can sit inside someone else's repository.
   const folderIsRepo = props.isGitRepo && taskFolder?.projectIsWorktree !== false;
-  // A No project thread's folder sits inside the shared scratch root, so it must never get git.
-  // Until the config and project load, a No project thread looks like any other folder.
-  const offersGit =
-    props.gitCwd !== null &&
-    serverConfig !== undefined &&
-    project !== null &&
-    !isScratchProject(project, serverConfig.scratchWorkspaceRoot);
   const branchToolbarProps = {
     showGitControls: folderIsRepo,
     environmentId: props.environmentId,
@@ -112,15 +95,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     isServerThread: props.isServerThread,
     ...(props.draftId ? { draftId: props.draftId } : {}),
     onEnvModeChange: props.onEnvModeChange,
-    startFromOrigin: props.startFromOrigin,
-    onStartFromOriginChange: props.onStartFromOriginChange,
     envMode: props.envMode,
-    ...(props.activeThreadBranchOverride !== undefined
-      ? { activeThreadBranchOverride: props.activeThreadBranchOverride }
-      : {}),
-    ...(props.onActiveThreadBranchOverrideChange
-      ? { onActiveThreadBranchOverrideChange: props.onActiveThreadBranchOverrideChange }
-      : {}),
     envLocked: props.envLocked,
     forceNewWorktree: props.forceNewWorktree ?? false,
     onComposerFocusRequest: props.onComposerFocusRequest,
@@ -158,13 +133,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         const show = {
           environment: density === "full" && visible.environment,
           openIn: density !== "essential" && visible.openIn && props.showFileManager,
-          branch: offersGit && folderIsRepo && visible.branch,
         };
         const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
           environment: show.environment ? (
             <BranchToolbar
               layout="panel"
-              panelSection="workspace"
               availableEnvironments={props.availableEnvironments}
               {...(props.onEnvironmentChange
                 ? { onEnvironmentChange: props.onEnvironmentChange }
@@ -182,9 +155,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               availableEditors={props.availableEditors}
               openInCwd={props.gitCwd}
             />
-          ) : null,
-          branch: show.branch ? (
-            <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
           ) : null,
           automations:
             density === "full" && !props.draftId && visible.automations ? (

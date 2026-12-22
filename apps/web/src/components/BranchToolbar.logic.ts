@@ -228,19 +228,6 @@ export function resolveDraftEnvModeAfterBranchChange(input: {
   return "local";
 }
 
-export function resolveBranchToolbarValue(input: {
-  envMode: EnvMode;
-  activeWorktreePath: string | null;
-  activeThreadBranch: string | null;
-  currentGitBranch: string | null;
-}): string | null {
-  const { envMode, activeWorktreePath, activeThreadBranch, currentGitBranch } = input;
-  if (envMode === "worktree" && !activeWorktreePath) {
-    return activeThreadBranch ?? currentGitBranch;
-  }
-  return currentGitBranch ?? activeThreadBranch;
-}
-
 export interface BranchHold {
   readonly branch: string | null;
   readonly environmentId: EnvironmentId;

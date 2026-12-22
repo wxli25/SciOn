@@ -42,8 +42,6 @@ describe("thread details items", () => {
     });
     expect(visibility).toMatchObject({
       environment: false,
-
-      branch: false,
     });
     expect(visibility).not.toHaveProperty("servers");
     expect(OFFERED_THREAD_DETAILS_ITEMS.map((item) => item.id)).toEqual([
@@ -88,7 +86,6 @@ describe("thread details items", () => {
       "machineLoad",
       "environment",
       "openIn",
-      "branch",
       "automations",
     ]);
   });

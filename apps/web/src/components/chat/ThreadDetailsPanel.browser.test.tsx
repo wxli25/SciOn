@@ -281,8 +281,6 @@ function Panel({
         {...(onMachines ? { onEnvironmentChange: noop } : {})}
         onEnvModeChange={noop}
         envMode={draftEnvMode ?? "local"}
-        startFromOrigin={false}
-        onStartFromOriginChange={noop}
         onComposerFocusRequest={noop}
         usage={{} as never}
         taskList={null}
