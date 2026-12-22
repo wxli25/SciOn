@@ -1,6 +1,6 @@
 import type { MessageId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { T, Var } from "gt-react";
+import { T } from "gt-react";
 import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -43,64 +43,6 @@ function closeThreadOverlay<T>(atom: ThreadOverlayAtom<T>): void {
 function useThreadOverlay<T>(atom: ThreadOverlayAtom<T>, threadKey: string | null): T | null {
   const entry = useAtomValue(atom);
   return threadKey !== null && entry?.threadKey === threadKey ? entry.value : null;
-}
-
-const branchRestoreConfirmAtom = makeThreadOverlayAtom<true>("branch-restore-confirm");
-
-export function openBranchRestoreConfirm(threadKey: string): void {
-  appAtomRegistry.set(branchRestoreConfirmAtom, { threadKey, value: true });
-}
-
-export function BranchRestoreConfirmHost(props: {
-  readonly threadKey: string | null;
-  readonly threadBranch: string;
-  readonly canWriteSourceControl: boolean;
-  readonly onConfirm: () => void;
-}) {
-  const open = useThreadOverlay(branchRestoreConfirmAtom, props.threadKey) !== null;
-  return (
-    <AlertDialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) closeThreadOverlay(branchRestoreConfirmAtom);
-      }}
-    >
-      <AlertDialogPopup>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            <T>
-              Switch to{" "}
-              <code className="font-medium">
-                <Var>{props.threadBranch}</Var>
-              </code>
-              ?
-            </T>
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            <T>
-              You have uncommitted changes. They'll carry over to the other branch, or block the
-              switch if they conflict.
-            </T>
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" />}>
-            <T>Cancel</T>
-          </AlertDialogClose>
-          <Button
-            variant="default"
-            disabled={!props.canWriteSourceControl}
-            onClick={() => {
-              closeThreadOverlay(branchRestoreConfirmAtom);
-              props.onConfirm();
-            }}
-          >
-            <T>Switch branch</T>
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogPopup>
-    </AlertDialog>
-  );
 }
 
 interface PendingRevert {

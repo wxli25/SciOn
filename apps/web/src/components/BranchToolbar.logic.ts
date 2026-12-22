@@ -1,31 +1,11 @@
-import {
-  GitCommandError,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type VcsRef,
-  type ProjectId,
-  type WorktreeSubmodules,
+import type {
+  EnvironmentId,
+  EnvironmentMachineKind,
+  ProjectId,
+  WorktreeSubmodules,
 } from "@t3tools/contracts";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
-import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
-import { sanitizeNewRefName } from "@t3tools/shared/git";
-import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { m, type MessageResolver } from "../i18n/messages";
-import { deriveCanInterruptRunningThread } from "../session-logic";
-export { deriveLocalBranchNameFromRemoteRef, sanitizeNewRefName } from "@t3tools/shared/git";
-
-const isGitCommandError = Schema.is(GitCommandError);
-
-// A toast clamps to a few lines, so Git failures show their sanitized detail
-// rather than the message's operation and cwd prefix.
-export function toBranchActionErrorMessage(error: unknown): string {
-  if (isGitCommandError(error)) {
-    return error.reason === undefined ? error.detail : `${error.detail} (${error.reason})`;
-  }
-  return thrownErrorMessage(error, m) ?? m(msg("An error occurred."));
-}
 
 export interface EnvironmentOption {
   environmentId: EnvironmentId;
@@ -38,9 +18,6 @@ export interface EnvironmentOption {
 /** "Add to another machine" stays muted until hovered: easy to find, quieter than the machines. */
 export const ADD_TO_MACHINE_LABEL_CLASS =
   "flex min-w-0 items-center gap-1.5 opacity-55 in-data-highlighted:opacity-100 in-data-popup-open:opacity-100";
-
-export const EnvMode = Schema.Literals(["local", "worktree"]);
-export type EnvMode = typeof EnvMode.Type;
 
 const GENERIC_LOCAL_ENVIRONMENT_LABELS = new Set(["local", "local environment"]);
 
@@ -106,10 +83,6 @@ export function resolveContextStripLabelsCompact(input: {
     : input.neededWidth > input.availableWidth;
 }
 
-function resolveEnvModeLabel(mode: EnvMode, resolve: MessageResolver = m): string {
-  return mode === "worktree" ? resolve(msg("New worktree")) : resolve(msg("Current checkout"));
-}
-
 export const WORKTREE_SUBMODULES_LABELS: Record<WorktreeSubmodules, string> = {
   recursive: msg("Recursive"),
   "top-level": msg("Top level only"),
@@ -120,9 +93,7 @@ export function resolveCurrentWorkspaceLabel(
   activeWorktreePath: string | null,
   resolve: MessageResolver = m,
 ): string {
-  return activeWorktreePath
-    ? resolve(msg("Current worktree"))
-    : resolveEnvModeLabel("local", resolve);
+  return activeWorktreePath ? resolve(msg("Current worktree")) : resolve(msg("Current checkout"));
 }
 
 export function resolveLockedWorkspaceLabel(
@@ -132,158 +103,4 @@ export function resolveLockedWorkspaceLabel(
   if (activeWorktreePath)
     return activeWorktreePath.split(/[\\/]/).findLast(Boolean) ?? resolve(msg("Worktree"));
   return resolve(msg("Local checkout"));
-}
-
-export function resolveDraftEnvModeAfterBranchChange(input: {
-  nextWorktreePath: string | null;
-  currentWorktreePath: string | null;
-  effectiveEnvMode: EnvMode;
-}): EnvMode {
-  const { nextWorktreePath, currentWorktreePath, effectiveEnvMode } = input;
-  if (nextWorktreePath) {
-    return "worktree";
-  }
-  if (effectiveEnvMode === "worktree" && !currentWorktreePath) {
-    return "worktree";
-  }
-  return "local";
-}
-
-export interface BranchHold {
-  readonly branch: string | null;
-  readonly environmentId: EnvironmentId;
-  /**
-   * Each checkout the thread can show before it catches up, with the branch its status reported
-   * before the switch. A move from a worktree to the project root lists both.
-   */
-  readonly checkouts: ReadonlyArray<{ readonly cwd: string; readonly replaces: string | null }>;
-}
-
-/**
- * A finished checkout's branch stays on screen until status reports any change, because the status
- * stream and the RPC reply are not ordered and showing status first would flip back to the old branch.
- */
-export function isBranchHoldCurrent(
-  hold: BranchHold,
-  current: {
-    readonly canonicalBranch: string | null;
-    readonly environmentId: EnvironmentId;
-    readonly cwd: string | null;
-  },
-): boolean {
-  return (
-    hold.environmentId === current.environmentId &&
-    hold.checkouts.some(
-      (checkout) => checkout.cwd === current.cwd && checkout.replaces === current.canonicalBranch,
-    )
-  );
-}
-
-export function resolveLocalCheckoutBranchMismatch(input: {
-  effectiveEnvMode: EnvMode;
-  activeWorktreePath: string | null;
-  activeThreadBranch: string | null;
-  currentGitBranch: string | null;
-}): { threadBranch: string; currentBranch: string } | null {
-  const { effectiveEnvMode, activeWorktreePath, activeThreadBranch, currentGitBranch } = input;
-  if (effectiveEnvMode !== "local" || activeWorktreePath !== null) {
-    return null;
-  }
-  if (!activeThreadBranch || !currentGitBranch || activeThreadBranch === currentGitBranch) {
-    return null;
-  }
-  return { threadBranch: activeThreadBranch, currentBranch: currentGitBranch };
-}
-
-/**
- * Keeps a picked ref's worktree claim only when a read in that worktree finds it checked out.
- * `freshRead` is `null` when the read failed.
- */
-export function resolveConfirmedSelectedRef(
-  listedRef: VcsRef,
-  freshRead: { readonly refs: ReadonlyArray<VcsRef> } | null,
-): VcsRef {
-  const checkedOut =
-    freshRead?.refs.some((ref) => ref.name === listedRef.name && !ref.isRemote && ref.current) ??
-    false;
-  return checkedOut ? listedRef : { ...listedRef, worktreePath: null };
-}
-
-export function resolveBranchSelectionTarget(input: {
-  activeProjectCwd: string;
-  activeProjectCheckoutRoot?: string | undefined;
-  activeWorktreePath: string | null;
-  refName: Pick<VcsRef, "isDefault" | "worktreePath">;
-}): {
-  checkoutCwd: string;
-  nextWorktreePath: string | null;
-  reuseExistingWorktree: boolean;
-  staysInActiveCheckout: boolean;
-} {
-  const { activeProjectCwd, activeWorktreePath, refName } = input;
-
-  if (refName.worktreePath) {
-    // Until the project's checkout root loads, a checkout containing the project counts as its own.
-    const isProjectCheckout =
-      input.activeProjectCheckoutRoot === undefined
-        ? workspaceRelativeFilePath(activeProjectCwd, refName.worktreePath) !== null
-        : workspaceRelativeFilePath(input.activeProjectCheckoutRoot, refName.worktreePath) === ".";
-    const nextWorktreePath = isProjectCheckout ? null : refName.worktreePath;
-    return {
-      checkoutCwd: refName.worktreePath,
-      nextWorktreePath,
-      reuseExistingWorktree: true,
-      // Listed refs can predate a checkout made outside the picker, so only Git can confirm this one.
-      staysInActiveCheckout: nextWorktreePath === activeWorktreePath,
-    };
-  }
-
-  const nextWorktreePath =
-    activeWorktreePath !== null && refName.isDefault ? null : activeWorktreePath;
-
-  return {
-    checkoutCwd: nextWorktreePath ?? activeProjectCwd,
-    nextWorktreePath,
-    reuseExistingWorktree: false,
-    staysInActiveCheckout: nextWorktreePath === activeWorktreePath,
-  };
-}
-
-export function isWorktreeChangeBlocked(input: {
-  runtime: ThreadStructureRuntime | null;
-  currentWorktreePath: string | null;
-  nextWorktreePath: string | null;
-}): boolean {
-  return (
-    input.nextWorktreePath !== input.currentWorktreePath &&
-    deriveCanInterruptRunningThread(true, input.runtime)
-  );
-}
-
-export function shouldIncludeBranchPickerItem(input: {
-  itemValue: string;
-  normalizedQuery: string;
-  createBranchItemValue: string | null;
-}): boolean {
-  const { itemValue, normalizedQuery, createBranchItemValue } = input;
-
-  if (normalizedQuery.length === 0) {
-    return true;
-  }
-
-  if (createBranchItemValue && itemValue === createBranchItemValue) {
-    return true;
-  }
-
-  const lowerItemValue = itemValue.toLowerCase();
-  if (lowerItemValue.includes(normalizedQuery)) {
-    return true;
-  }
-
-  const sanitizedQuery = sanitizeNewRefName(normalizedQuery);
-  return (
-    sanitizedQuery.length > 0 &&
-    sanitizedQuery !== normalizedQuery &&
-    lowerItemValue.includes(sanitizedQuery)
-  );
 }

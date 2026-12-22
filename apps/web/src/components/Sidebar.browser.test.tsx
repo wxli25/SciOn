@@ -66,12 +66,6 @@ import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SidebarProvider, useSidebar } from "./ui/sidebar";
 
-// These tests lay out a thread's branch, which SciOn leaves out.
-vi.mock("~/researchWorkbench", async (original) => {
-  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
-  return { researchWorkbench: { ...researchWorkbench, sourceControl: true } };
-});
-
 vi.mock(import("../state/olderSettledShelf"), async (original) => {
   const actual = await original();
   return { ...actual, useOlderSettledShelf: vi.fn(actual.useOlderSettledShelf) };
@@ -1004,7 +998,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "title", "spacer", "time"],
         middle: ["projectName"],
-        bottom: ["branch", "spacer", "pullRequest", "agents"],
+        bottom: ["subagents", "spacer", "pullRequest", "agents"],
       },
       heights: [82, 82, 82, 82, 82],
     },
@@ -1015,7 +1009,7 @@ describe("sidebar thread card layout", () => {
           "projectIcon",
           "projectName",
           "title",
-          "branch",
+          "subagents",
           "pullRequest",
           "agents",
           "spacer",
@@ -1032,7 +1026,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "projectName", "spacer"],
         middle: ["title"],
-        bottom: ["branch", "spacer", "agents"],
+        bottom: ["subagents", "spacer", "agents"],
         // An older layout that kept only one line still means a fixed height.
         keep: ["bottom"],
       },
@@ -1044,7 +1038,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "title", "time"],
         middle: [],
-        bottom: ["branch", "spacer", "pullRequest", "agents"],
+        bottom: ["subagents", "spacer", "pullRequest", "agents"],
         hidden: ["projectName"],
         keep: ["middle", "bottom"],
       },
@@ -1056,15 +1050,7 @@ describe("sidebar thread card layout", () => {
         top: [],
         middle: ["title"],
         bottom: [],
-        hidden: [
-          "projectIcon",
-          "projectName",
-          "branch",
-          "agents",
-          "environment",
-          "subagents",
-          "pullRequest",
-        ],
+        hidden: ["projectIcon", "projectName", "agents", "environment", "subagents", "pullRequest"],
         keep: ["middle", "bottom"],
       },
       heights: [64, 64, 64, 64, 64],
@@ -1075,7 +1061,7 @@ describe("sidebar thread card layout", () => {
         top: ["projectIcon", "projectName"],
         middle: ["title"],
         bottom: ["spacer", "agents"],
-        hidden: ["branch", "pullRequest", "time"],
+        hidden: ["subagents", "pullRequest", "time"],
         keep: ["middle", "bottom"],
       },
       heights: [82, 82, 82, 82, 82],
@@ -1086,7 +1072,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "projectName"],
         middle: ["title"],
-        bottom: ["branch", "spacer", "time"],
+        bottom: ["subagents", "spacer", "time"],
       },
       heights: [82, 82, 82, 82, 82],
     },
@@ -1120,7 +1106,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "projectName", "spacer"],
         middle: ["title"],
-        bottom: ["branch", "spacer", "pullRequest", "agents"],
+        bottom: ["subagents", "spacer", "pullRequest", "agents"],
         hidden: ["time"],
       },
       heights: [82, 82, 82, 82, 82],
@@ -1131,7 +1117,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "title", "time"],
         middle: [],
-        bottom: ["branch", "agents"],
+        bottom: ["subagents", "agents"],
         hidden: ["projectName", "pullRequest", "environment"],
       },
       heights: [40, 58, 58, 58, 58],
@@ -1139,7 +1125,7 @@ describe("sidebar thread card layout", () => {
     {
       name: "compact forms",
       layout: {
-        top: ["projectIcon", "projectName", "branch:compact", "spacer", "time"],
+        top: ["projectIcon", "projectName", "subagents", "spacer", "time"],
         middle: ["title", "environment:compact"],
         bottom: ["pullRequest", "spacer", "agents"],
       },
@@ -1150,7 +1136,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["spacer", "spacer", "projectIcon", "time", "spacer"],
         middle: ["spacer", "title", "spacer", "agents"],
-        bottom: ["spacer", "projectName", "spacer", "branch", "spacer"],
+        bottom: ["spacer", "projectName", "spacer", "subagents", "spacer"],
       },
       heights: [82, 82, 82, 82, 82],
     },
@@ -1159,7 +1145,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "projectName", "spacer", "time"],
         middle: [],
-        bottom: ["title", "branch", "pullRequest", "agents"],
+        bottom: ["title", "subagents", "pullRequest", "agents"],
       },
       heights: [62, 62, 62, 62, 62],
     },
@@ -1175,7 +1161,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "projectName", "spacer", "time"],
         middle: ["title"],
-        bottom: ["environment:wide", "branch", "spacer", "pullRequest", "agents"],
+        bottom: ["environment:wide", "subagents", "spacer", "pullRequest", "agents"],
       },
       heights: [82, 82, 82, 82, 82],
       environments: 2,
@@ -1185,7 +1171,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "title", "environment:wide", "spacer", "time"],
         middle: [],
-        bottom: ["branch", "spacer", "pullRequest", "agents"],
+        bottom: ["subagents", "spacer", "pullRequest", "agents"],
       },
       heights: [40, 58, 58, 58, 58],
       environments: 2,
@@ -1237,12 +1223,8 @@ describe("sidebar thread card layout", () => {
           state === "long"
             ? "A thread title long enough that it can never fit on one sidebar line at all"
             : `Thread ${state}`,
-        branch:
-          state === "long"
-            ? "feature/a-branch-name-long-enough-to-crowd-the-line-it-sits-on-too"
-            : state === "plain"
-              ? null
-              : "fix/login",
+        pendingBackgroundTasks:
+          state === "plain" ? [] : [{ taskId: `${state}-subagent`, kind: "subagent" as const }],
         pinnedAt: state === "pinned" ? "2026-01-01T00:00:00.000Z" : null,
         ...(state === "working" && {
           runtime: {

@@ -3,7 +3,6 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { FolderGit2Icon } from "lucide-react";
 import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { useUiStateStore } from "../uiStateStore";
@@ -15,42 +14,7 @@ import {
 } from "./Sidebar.logic";
 
 import type { SidebarThreadSummary } from "../types";
-import { formatWorktreePathForDisplay } from "../worktreeCleanup";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-
-export function ThreadWorktreeIndicator({
-  thread,
-}: {
-  thread: Pick<SidebarThreadSummary, "id" | "branch" | "worktreePath">;
-}) {
-  const gt = useGT();
-  const worktreePath = thread.worktreePath?.trim();
-  if (!worktreePath) {
-    return null;
-  }
-
-  const displayPath = formatWorktreePathForDisplay(worktreePath);
-  const tooltip = thread.branch
-    ? gt("Worktree: {path} ({branch})", { path: displayPath, branch: thread.branch })
-    : gt("Worktree: {path}", { path: displayPath });
-
-  return (
-    <SharedTooltipTrigger
-      render={
-        <span
-          role="img"
-          aria-label={tooltip}
-          data-testid={`thread-worktree-${thread.id}`}
-          className="inline-flex items-center justify-center"
-        />
-      }
-      side="top"
-      label={tooltip}
-    >
-      <FolderGit2Icon className="size-3.5 shrink-0 text-icon-muted" />
-    </SharedTooltipTrigger>
-  );
-}
 
 function ThreadStatusLabel({
   status,

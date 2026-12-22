@@ -1,10 +1,9 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg } from "gt-react";
-import { useContext } from "react";
 
 import { m, type MessageResolver } from "../i18n/messages";
 
@@ -94,14 +93,4 @@ export function useEnvironmentQueryIsNewer(
   return useAtomValue(
     queryIsNewerAtom(query ?? EMPTY_ASYNC_RESULT_ATOM, than ?? EMPTY_ASYNC_RESULT_ATOM),
   );
-}
-
-/** Returns refresh and call-time pending state without subscribing to it. */
-export function useEnvironmentQueryRefresh<A, E>(
-  atom: Atom.Atom<AsyncResult.AsyncResult<A, E>> | null,
-): { readonly refresh: () => void; readonly isPending: () => boolean } {
-  const registry = useContext(RegistryContext);
-  const selectedAtom = atom ?? EMPTY_ASYNC_RESULT_ATOM;
-  const refresh = useAtomRefresh(selectedAtom);
-  return { refresh, isPending: () => atom !== null && registry.get(selectedAtom).waiting };
 }

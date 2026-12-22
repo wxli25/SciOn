@@ -207,10 +207,6 @@ interface ComposerSendInput {
   readonly isLocalDraftThread: boolean;
   readonly phase: SessionPhase;
   readonly runtimeMode: RuntimeMode;
-  readonly localCheckoutBranchMismatch: {
-    readonly threadBranch: string;
-    readonly currentBranch: string;
-  } | null;
   readonly logicalProjectEnvironments: ReturnType<typeof useLogicalProjectEnvironments>;
   readonly composerRef: ComposerHandleRef;
   readonly composerDraftTarget: ComposerThreadTarget;
@@ -270,7 +266,6 @@ interface ComposerSendInput {
   readonly persistThreadSettingsForNextTurn: (input: {
     threadId: ThreadId;
     createdAt: string;
-    branch?: string;
     runtimeMode: RuntimeMode;
     interactionMode: ProviderInteractionMode;
   }) => Promise<AtomCommandResult<void, unknown>>;
@@ -297,7 +292,6 @@ export function useComposerSend(input: ComposerSendInput) {
     isLocalDraftThread,
     phase,
     runtimeMode,
-    localCheckoutBranchMismatch,
     logicalProjectEnvironments,
     composerRef,
     composerDraftTarget,
@@ -1253,9 +1247,6 @@ export function useComposerSend(input: ComposerSendInput) {
       const settingsResult = await persistThreadSettingsForNextTurn({
         threadId: threadIdForSend,
         createdAt: messageCreatedAt,
-        ...(localCheckoutBranchMismatch
-          ? { branch: localCheckoutBranchMismatch.currentBranch }
-          : {}),
         runtimeMode,
         interactionMode: DEFAULT_INTERACTION_MODE,
       });

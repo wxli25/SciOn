@@ -1466,12 +1466,11 @@
   "66696e061bbcb1f7": "Toggle main sidebar ({shortcut})",
   "6d9bf91f0d4b7ba3": "Threads",
   "94ebdc088ba805b3": "{status}: {title}",
-  "c7fe4313def0ef2f": "New worktree",
-  "eb9abdcd6098fa3b": "Current checkout",
   "bbd8a0d1d08fe382": "Recursive",
   "5e26b21943ad7c44": "Top level only",
   "cb35cd9b294c3d02": "Skip",
   "a9d0457b171de12d": "Current worktree",
+  "eb9abdcd6098fa3b": "Current checkout",
   "28dd3410a8843fed": "Worktree",
   "bc90899d284f2b0a": "Local checkout",
   "854ac9752dd178d6": "Copy full path",
@@ -2039,8 +2038,6 @@
   "826cb862b4a11fb3": "{label}:",
   "3e597ec938e7551b": "You:",
   "a1fbf2422c588292": "Agent:",
-  "643c4b50feadc874": "Worktree: {path} ({branch})",
-  "fb7c44da0f0825ea": "Worktree: {path}",
   "042d3a13ea7d3f7b": "Title generation failed.",
   "b196327eeaacd854": "Failed to regenerate thread title",
   "d55567b99925caf8": "{total, plural, one {Failed to regenerate {failed} of {total} thread titles} other {Failed to regenerate {failed} of {total} thread titles}}",
@@ -2446,22 +2443,6 @@
   "db6b3b2fddbb9c08": "Image unavailable",
   "0b3fd76abaaea6ae": "Loading image",
   "9f951869aa5d4867": "This connection cannot read host files. Pair again with a new link to view it.",
-  "13d83e7c0e44494c": [
-    "Switch to",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "k": "_gt_value_2",
-        "v": "v"
-      }
-    },
-    "?"
-  ],
-  "2ce5b965862599cc": "You have uncommitted changes. They'll carry over to the other branch, or block the switch if they conflict.",
-  "c4280e2f9ff0e319": "Switch branch",
   "2369e92930d2d529": "Edit from here?",
   "a8581e3d8bcf9d73": "Rewind chat to before this message. Your prompt and attachments return to the composer.",
   "c1c9ebabaa960f8c": "Revert and keep changes",
@@ -3101,7 +3082,6 @@
   "dc9fef01949a098f": "Goal objective",
   "7a3a211599527349": "Failed to resume goal.",
   "37074d94e9f726c4": "Failed to clear goal.",
-  "5358225876b6dc57": "Dismiss branch change notice",
   "c186a804cc67f057": "Open approval",
   "f7a70ef48552c98f": "Open question",
   "9ac6bebc42b426de": "Resume",
@@ -3129,36 +3109,6 @@
   ],
   "58ac05b9fbce58ce": "Stopping...",
   "4bf9327818b58241": "Stop",
-  "8fe132a05b04a8dc": [
-    "This thread last ran on ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ". Sending will continue on",
-    " ",
-    {
-      "i": 2,
-      "k": "_gt_value_2",
-      "v": "v"
-    },
-    "."
-  ],
-  "4698c3007479de8c": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "Branch changed from"
-    },
-    {
-      "i": 2,
-      "k": "_gt_value_2",
-      "v": "v"
-    }
-  ],
-  "67571d84e5950239": "Restoring...",
-  "8dc01c69f37e07bb": "Restore branch",
   "2fb64d155904a473": "Could not update automation",
   "db70e572362dcbe9": "Could not run automation",
   "cb96d2ca669800f2": "Automations",
@@ -3711,8 +3661,6 @@
   "8bea7b66f2f17df7": "Updating server",
   "7444c068d7f0d536": "Retry",
   "9d743826a077a1dd": "Disconnect server",
-  "049a103605fb7b7b": "Failed to switch checkout",
-  "aa4fc5b9acda0f2e": "Checkout switched, but the thread could not be updated",
   "eb2cc2e7c234d4fd": "Failed to stop background work.",
   "a0aa3533b5a60cc4": "This thread is no longer available",
   "9abc8144c24eb42b": "Snoozed, {remaining} left",
@@ -8311,7 +8259,6 @@
   "e9ced65134f2f36c": "Wake thread now",
   "a8f30f631e2b010e": "Waiting to sync with its environment",
   "374dac09151d4578": "Pending",
-  "aca5896600bf173e": "You're currently checked out on another branch.",
   "f665b5be60d8c144": [
     "Handed off from ",
     {
