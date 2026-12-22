@@ -3251,9 +3251,7 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.vcsInit]: (input) =>
           vcsProvisioning.initRepository(input).pipe(Effect.tap(() => refreshGitStatus(input.cwd))),
-        [WS_METHODS.reviewGetBranchCommits]: (input) => review.getBranchCommits(input),
         [WS_METHODS.reviewGetDiffPreview]: (input) => review.getDiffPreview(input),
-        [WS_METHODS.reviewGetDiffFileContents]: (input) => review.getDiffFileContents(input),
         // Conversations have no terminal: only the agent setup session reaches the manager.
         [WS_METHODS.terminalOpen]: (input) =>
           requireAgentSetupLaunch(input).pipe(Effect.andThen(() => terminalManager.open(input))),
