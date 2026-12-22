@@ -335,6 +335,24 @@ it("does not open a repository-relative file from a nested project without a rem
   await expect.element(title).toBeVisible();
   expect(screen.container.querySelector("[data-diff-copy-path]")).toBeNull();
   expect(screen.getByRole("button", { name: "Copy file path", exact: true }).query()).toBeNull();
+  // Neither the toolbar nor a file header counts added and removed lines. Both were read: the
+  // scope picker sits in the toolbar, the expand toggle in the file's header.
+  const ariaLabels = Array.from(
+    document.querySelectorAll("[aria-label]"),
+    (element) => element.getAttribute("aria-label") ?? "",
+  );
+  expect(ariaLabels).toContain("Diff scope: Changes");
+  expect(ariaLabels).toContain(`Expand ${path}`);
+  expect(ariaLabels.filter((label) => /additions, .*deletions/i.test(label))).toEqual([]);
+  // The viewer counts lines in each file header on its own; the panel keeps those hidden.
+  const header = screen.container
+    .querySelector("diffs-container")!
+    .shadowRoot!.querySelector("[data-diffs-header]")!;
+  const viewerCounts = [
+    ...header.querySelectorAll<HTMLElement>("[data-additions-count], [data-deletions-count]"),
+  ];
+  expect(viewerCounts.length).toBeGreaterThan(0);
+  for (const count of viewerCounts) expect(getComputedStyle(count).display).toBe("none");
   await userEvent.click(title);
   expect(
     selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, context.threadRef),

@@ -1,6 +1,5 @@
 import { T, useGT, useMessages } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
-import type { FileDiffMetadata } from "@pierre/diffs";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { ArrowRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
@@ -21,7 +20,6 @@ import { useRenderedAppearance } from "../hooks/useTheme";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
   buildFileDiffEntries,
-  getDiffLineStat,
   getRenderablePatch,
   useDiffThemeName,
   resolveFileDiffPath,
@@ -31,7 +29,6 @@ import { LIVE_REFRESH_MIN_INTERVAL_MS, useLiveRefresh } from "../hooks/useLiveRe
 import { useProject, useQuietThreadShell } from "../state/entities";
 import { useClientSettings } from "../hooks/useSettings";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
-import { DiffStatLabel } from "./chat/DiffStatLabel";
 import { AnnotatableCodeView } from "./diffs/AnnotatableCodeView";
 import { getDiffHeaderClickAction } from "./diffs/diffHeaderClick";
 import { Button } from "./ui/button";
@@ -294,15 +291,6 @@ export default function DiffPanel({
     messages,
   );
   const fileStats = new Map(lazySource?.files?.map((file) => [file.path, file]));
-  const sourceLineStat = selectedGitSource?.files
-    ? selectedGitSource.files.reduce(
-        (total, file) => ({
-          additions: total.additions + file.additions,
-          deletions: total.deletions + file.deletions,
-        }),
-        { additions: 0, deletions: 0 },
-      )
-    : null;
   const showsComparisonTarget = canReadFiles && canRefreshGitDiff && selectedGitScope === "branch";
   const {
     isPending: areFilePatchesPending,
@@ -388,7 +376,6 @@ export default function DiffPanel({
       collapsedDiffFileKeys.has(fileKey) || fileDiff.cacheKey?.endsWith(":pending") === true,
   }));
   const pendingFiles = renderableFiles.filter((file) => file.cacheKey?.endsWith(":pending"));
-  const diffLineStat = sourceLineStat ?? getDiffLineStat(renderableFiles);
   const toggleDiffFileCollapsed = useStableCallback((fileKey: string) => {
     const file = renderableFileEntries.find((file) => file.fileKey === fileKey);
     if (lazySource && file) requestFile(resolveFileDiffPath(file.fileDiff));
@@ -486,14 +473,6 @@ export default function DiffPanel({
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
-        {codeViewFiles.length > 0 || (selectedGitSource?.files?.length ?? 0) > 0 ? (
-          <DiffStatLabel
-            additions={diffLineStat.additions}
-            deletions={diffLineStat.deletions}
-            className="mr-1 text-2xs"
-            layout="inline"
-          />
-        ) : null}
         {canRefreshGitDiff && (
           <SharedTooltipTrigger
             render={
@@ -621,18 +600,7 @@ export default function DiffPanel({
                       />
                     );
                   }}
-                  {...(lazySource
-                    ? {
-                        unsafeCSSExtra:
-                          "[data-additions-count], [data-deletions-count] { display: none; }",
-                        renderHeaderMetadata: (fileDiff: FileDiffMetadata) => {
-                          const stat = fileStats.get(resolveFileDiffPath(fileDiff));
-                          return stat ? (
-                            <DiffStatLabel additions={stat.additions} deletions={stat.deletions} />
-                          ) : null;
-                        },
-                      }
-                    : {})}
+                  unsafeCSSExtra="[data-additions-count], [data-deletions-count] { display: none; }"
                   onFileCollapsedChange={setDiffFileCollapsed}
                   renderHeaderPrefix={(fileDiff, fileKey, collapsed) => {
                     return (
