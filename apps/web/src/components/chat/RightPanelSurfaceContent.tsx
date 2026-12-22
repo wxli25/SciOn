@@ -8,7 +8,6 @@ import type {
   ProjectId,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { lazy, Suspense } from "react";
 import SideThreadPane from "./SideThreadPane";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
@@ -18,7 +17,6 @@ import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStor
 const PreviewPanel = lazy(() =>
   import("../preview/PreviewPanel").then((module) => ({ default: module.PreviewPanel })),
 );
-const DiffPanel = lazy(() => import("../DiffPanel"));
 const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
 
 interface RightPanelFileProps {
@@ -39,8 +37,6 @@ export function RightPanelSurfaceContent(props: {
   readonly visible: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly workspaceMutationId: string | null;
-  /** What the diff is read under, as the Changes totals are; see `useWorkspaceRevision`. */
-  readonly workspaceRevision: string | null;
   readonly getShortcutContext: () => ShortcutMatchContext;
   readonly onExplainPaper?: ((citation: PaperCitation) => Promise<boolean>) | undefined;
   readonly onCitePaper: (citation: AssistantCitation) => boolean;
@@ -81,17 +77,7 @@ export function RightPanelSurfaceContent(props: {
         </Suspense>
       );
     case "diff":
-      return (
-        <Suspense fallback={null}>
-          <DiffPanel
-            key={scopedThreadKey(threadRef)}
-            mode="embedded"
-            composerDraftTarget={props.composerDraftTarget}
-            workspaceMutationId={props.workspaceRevision}
-            visible={visible}
-          />
-        </Suspense>
-      );
+      return null;
     case "thread":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (

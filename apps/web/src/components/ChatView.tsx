@@ -3125,7 +3125,6 @@ export default function ChatView(props: ChatViewProps) {
       visible={rightPanelOpen}
       composerDraftTarget={composerDraftTarget}
       workspaceMutationId={workspaceMutationId}
-      workspaceRevision={workspaceRevision.revision}
       getShortcutContext={getShortcutContextStable}
       onCitePaper={citeAssistantTextStable}
       onExplainPaper={sideChat.available && !sideChatDisabledReason ? explainPaper : undefined}
