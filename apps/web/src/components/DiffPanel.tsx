@@ -2,7 +2,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { ArrowRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import {
@@ -39,7 +39,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "./ui/menu";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query";
 import { reviewEnvironment } from "../state/review";
@@ -255,11 +254,6 @@ export default function DiffPanel({
   const selectedGitSource = branchDiffPreview.data?.sources.find(
     (source) => source.kind === (selectedGitScope === "unstaged" ? "working-tree" : "branch-range"),
   );
-  const comparisonHeadRef = selectedGitSource?.headRef ?? gitStatusQuery.data?.refName ?? "HEAD";
-  const comparisonBaseRef =
-    selectedGitSource?.baseRef ??
-    selectedBaseRef ??
-    gt("Automatic", { $context: "compare against the default base ref" });
   const selectedGitScopeLabel = selectedGitScope === "unstaged" ? gt("Uncommitted") : gt("Changes");
   const reviewSectionTitle = selectedGitScopeLabel;
   const refreshPreviewQuery = branchDiffPreview.refresh;
@@ -291,7 +285,6 @@ export default function DiffPanel({
     messages,
   );
   const fileStats = new Map(lazySource?.files?.map((file) => [file.path, file]));
-  const showsComparisonTarget = canReadFiles && canRefreshGitDiff && selectedGitScope === "branch";
   const {
     isPending: areFilePatchesPending,
     fileStates,
@@ -410,7 +403,7 @@ export default function DiffPanel({
 
   const headerRow = (
     <>
-      <div className="@container/diff-refs flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
+      <div className="flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
         {/* A folder with no Git repository to read has no scope to pick. */}
         {isGitRepo && (
           <DropdownMenu>
@@ -438,38 +431,6 @@ export default function DiffPanel({
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
-        {showsComparisonTarget && (
-          <div
-            className="flex min-w-0 max-w-full items-center gap-2 overflow-hidden text-xs text-muted-foreground"
-            aria-label={gt("Comparing {head} against {base}", {
-              head: comparisonHeadRef,
-              base: comparisonBaseRef,
-            })}
-          >
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  // Too narrow for both refs, keep the target readable and drop the head, which
-                  // is the thread's own branch.
-                  <span className="flex min-w-[min(3rem,calc(100%-2.75rem))] items-center gap-2 overflow-hidden @max-[20rem]/diff-refs:hidden" />
-                }
-              >
-                <span className="min-w-0 max-w-48 truncate">{comparisonHeadRef}</span>
-                <ArrowRightIcon className="size-3.5 shrink-0 opacity-70" />
-              </TooltipTrigger>
-              <TooltipPopup side="top">
-                {`${comparisonHeadRef} → ${comparisonBaseRef}`}
-              </TooltipPopup>
-            </Tooltip>
-            <SharedTooltipTrigger
-              render={<span aria-hidden className="hidden @max-[20rem]/diff-refs:inline" />}
-              label={`${comparisonHeadRef} → ${comparisonBaseRef}`}
-            >
-              <T>vs</T>
-            </SharedTooltipTrigger>
-            <span className="min-w-0 max-w-48 truncate">{comparisonBaseRef}</span>
-          </div>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">

@@ -280,7 +280,7 @@ it.each([
     </RegistryContext.Provider>,
   );
   await expect.element(screen.getByText(errorMessage, { exact: true })).toBeVisible();
-  // The comparison target is text: no selector offers another base to pick.
+  // No selector offers another base to pick.
   expect(screen.getByRole("combobox").query()).toBeNull();
   // Uncommitted reads the working tree, which no branch needs a common commit with.
   const metadata = preview();
@@ -306,6 +306,23 @@ it.each([
   expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({ kind: "unstaged" });
   expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe(baseRef);
 });
+
+// The viewer counts lines in each file header on its own, inside its shadow root; the panel
+// keeps those counts hidden however the patch arrived. Each kind named has to be in the header,
+// so one that never rendered fails rather than passes as nothing left to hide.
+function expectViewerLineCountsHidden(
+  container: HTMLElement,
+  ...kinds: ReadonlyArray<"additions" | "deletions">
+) {
+  const header = container
+    .querySelector("diffs-container")!
+    .shadowRoot!.querySelector("[data-diffs-header]")!;
+  for (const kind of kinds) {
+    const counts = header.querySelectorAll<HTMLElement>(`[data-${kind}-count]`);
+    expect(counts.length).toBeGreaterThan(0);
+    for (const count of counts) expect(getComputedStyle(count).display).toBe("none");
+  }
+}
 
 it("does not open a repository-relative file from a nested project without a remote", async () => {
   using context = setup("origin/orphan");
@@ -344,15 +361,7 @@ it("does not open a repository-relative file from a nested project without a rem
   expect(ariaLabels).toContain("Diff scope: Changes");
   expect(ariaLabels).toContain(`Expand ${path}`);
   expect(ariaLabels.filter((label) => /additions, .*deletions/i.test(label))).toEqual([]);
-  // The viewer counts lines in each file header on its own; the panel keeps those hidden.
-  const header = screen.container
-    .querySelector("diffs-container")!
-    .shadowRoot!.querySelector("[data-diffs-header]")!;
-  const viewerCounts = [
-    ...header.querySelectorAll<HTMLElement>("[data-additions-count], [data-deletions-count]"),
-  ];
-  expect(viewerCounts.length).toBeGreaterThan(0);
-  for (const count of viewerCounts) expect(getComputedStyle(count).display).toBe("none");
+  expectViewerLineCountsHidden(screen.container, "additions", "deletions");
   await userEvent.click(title);
   expect(
     selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, context.threadRef),
@@ -596,6 +605,37 @@ it("says a Git diff cut off at the server's size limit is incomplete", async () 
     .toBeVisible();
   expect(state.checkpointSummaryReads).toEqual([]);
   expect(state.checkpointDiffReads).toEqual([]);
+});
+
+// A patch the server sent whole lists no files to load one by one. Its file header still
+// carries the viewer's own line counts, and the panel hides those as it does for a file list.
+it("hides the viewer's line counts in a patch the server sent whole", async () => {
+  using context = setup("origin/orphan");
+  const metadata = preview();
+  const source: ReviewDiffPreviewSource = {
+    id: "branch",
+    kind: "branch-range",
+    title: "Changes",
+    baseRef: "main",
+    headRef: "dev",
+    diff: "diff --git a/first.txt b/first.txt\n--- a/first.txt\n+++ b/first.txt\n@@ -1 +1 @@\n-before\n+after\n",
+    diffHash: "whole",
+    truncated: false,
+  };
+  state.previews.set(
+    "origin/orphan",
+    Atom.make(AsyncResult.success({ ...metadata, sources: [source] })),
+  );
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </div>
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText("first.txt", { exact: true }).first()).toBeVisible();
+  await expect.element(screen.getByText("after", { exact: true })).toBeVisible();
+  expectViewerLineCountsHidden(screen.container, "additions", "deletions");
 });
 
 // Paths as git's numstat reports them; the parsed patch keeps their edge whitespace.
@@ -1178,15 +1218,15 @@ it.each([
   },
 );
 
-// The comparison target is text to read, however its base was chosen.
+// Nothing names the comparison, however its base was chosen.
 it.each([
   { label: "a saved base ref", baseRef: "main", serverBase: "main" },
   { label: "the automatic base", baseRef: null, serverBase: "origin/main" },
 ])(
-  "shows the comparison target for $label as read-only text, without listing refs",
+  "hides the comparison target for $label without listing refs",
   async ({ baseRef, serverBase }) => {
     using context = setup("origin/orphan");
-    // The server names the base it resolved, so an automatic one is shown by that name.
+    // The server names the base it resolved, so an automatic one has a name that could show.
     const metadata = preview();
     state.previews.set(
       baseRef,
@@ -1203,12 +1243,17 @@ it.each([
         <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
       </RegistryContext.Provider>,
     );
-    const target = screen.getByLabelText(`Comparing dev against ${serverBase}`, { exact: true });
-    // A header this narrow drops the thread's own branch and keeps the base readable.
-    await expect.element(target.getByText("dev", { exact: true })).toBeInTheDocument();
-    await expect.element(target.getByText(serverBase, { exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
+      .toBeVisible();
+    // The diff's answer is what named the base, so wait for it to show. No comparison target
+    // comes with it: no label, the thread's own branch, the base or "Automatic", and nothing
+    // offers another base to pick.
+    await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+    expect(screen.getByLabelText(/^Comparing /).query()).toBeNull();
+    expect(screen.getByText("dev", { exact: true }).query()).toBeNull();
+    expect(screen.getByText(serverBase, { exact: true }).query()).toBeNull();
     expect(screen.getByText("Automatic", { exact: true }).query()).toBeNull();
-    // Nothing offers another base: the target is no selector's trigger.
     expect(screen.getByRole("combobox").query()).toBeNull();
     // Every read is that branch range, and none asked for the refs to pick from.
     expect(state.previewInputs.length).toBeGreaterThan(0);
@@ -1270,9 +1315,14 @@ it.each([
       }
       expect(input).not.toHaveProperty("commitSha");
     }
-    // The target is read-only text naming the base the server resolved.
-    const target = screen.getByLabelText(`Comparing dev against ${resolvedBase}`, { exact: true });
-    await expect.element(target.getByText(resolvedBase, { exact: true })).toBeVisible();
+    // No comparison target names the base the server resolved: no label, the thread's own
+    // branch or the base, and nothing offers another base to pick.
+    await expect
+      .element(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }))
+      .toBeVisible();
+    expect(screen.getByLabelText(/^Comparing /).query()).toBeNull();
+    expect(screen.getByText("dev", { exact: true }).query()).toBeNull();
+    expect(screen.getByText(resolvedBase, { exact: true }).query()).toBeNull();
     expect(screen.getByRole("combobox").query()).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Diff scope: Changes", exact: true }));
