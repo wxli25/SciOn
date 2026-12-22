@@ -1,6 +1,5 @@
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-react";
-import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import {
   isLiveSubagentTurnItem,
@@ -54,7 +53,6 @@ import {
   isOrchestrationV2WorkActive,
   type MessageId,
   type OrchestrationV2IdleCompaction,
-  type WorktreeSetupSnapshot,
   type OrchestrationV2ProjectedTurnItem,
   type RunAttemptId,
   type RuntimeRequestId,
@@ -548,13 +546,6 @@ function timelineEntryHistoryOrdinal(entry: TimelineEntry | undefined): number |
 }
 
 type MessagesTimelineRowContent =
-  | {
-      kind: "worktree-setup";
-      id: string;
-      createdAt: string | null;
-      snapshot: WorktreeSetupSnapshot;
-      embedded: boolean;
-    }
   | {
       kind: "work";
       id: string;
@@ -1655,7 +1646,6 @@ export function deriveMessagesTimelineRows(
     threadStartCheckpointAvailable?: boolean;
     historyGaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
     availableRevertTurnCounts?: ReadonlySet<number> | undefined;
-    worktreeSetup?: WorktreeSetupSnapshot | null;
     toolCallVisibility?: ToolCallVisibility;
     revealedMessageId?: MessageId | null;
   },
@@ -2379,49 +2369,6 @@ export function deriveMessagesTimelineRows(
     });
   }
 
-  const setupHandedOff =
-    input.worktreeSetup !== null &&
-    input.worktreeSetup !== undefined &&
-    worktreeSetupAgentStarted(input.worktreeSetup) &&
-    input.latestRun?.startedAt != null;
-  const setupOwnsWorkingSlot =
-    !setupHandedOff &&
-    (input.worktreeSetup?.phase === "running" || input.worktreeSetup?.phase === "done");
-  if (input.worktreeSetup && (!setupHandedOff || input.worktreeSetup.phase !== "running")) {
-    const setupRow = {
-      kind: "worktree-setup",
-      id: WORKTREE_SETUP_ROW_ID,
-      createdAt: input.worktreeSetup.startedAt,
-      snapshot: input.worktreeSetup,
-      embedded: setupHandedOff,
-    } as const;
-    const firstUserRowIndex = nextRows.findIndex(
-      (row) => row.kind === "message" && row.message.role === "user",
-    );
-    const workingRowIndex = setupOwnsWorkingSlot
-      ? nextRows.findIndex((row) => row.kind === "working")
-      : -1;
-    if (workingRowIndex >= 0) {
-      nextRows.splice(workingRowIndex + 1, 0, setupRow);
-    } else {
-      const insertAt = firstUserRowIndex >= 0 ? firstUserRowIndex + 1 : nextRows.length;
-      nextRows.splice(
-        insertAt,
-        0,
-        ...(setupOwnsWorkingSlot
-          ? [
-              {
-                kind: "working",
-                id: "working-indicator-row",
-                createdAt: input.worktreeSetup.startedAt,
-              } as const,
-              setupRow,
-            ]
-          : [setupRow]),
-      );
-    }
-  }
-
   const latestTimelineEntry = timelineEntries.at(-1);
   const replyIsStreaming =
     latestTimelineEntry?.kind === "message" &&
@@ -2435,7 +2382,6 @@ export function deriveMessagesTimelineRows(
     input.isWorking &&
     input.latestRun?.turnEnded !== true &&
     !replyIsStreaming &&
-    !setupOwnsWorkingSlot &&
     !hasActiveCompaction &&
     !compactionOnlyRunFinished &&
     (latestToolFailed || (!hasActivityRow && !input.pendingApprovalRequestIds?.size))
@@ -2561,8 +2507,6 @@ function attachCreatedThreadSummaries(
     return [row];
   });
 }
-
-const WORKTREE_SETUP_ROW_ID = "worktree-setup-row";
 
 export type MessagesTimelineRowsInput = Parameters<typeof deriveMessagesTimelineRows>[0];
 
@@ -2833,11 +2777,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.label === bt.label
       );
     }
-    case "worktree-setup": {
-      const bw = b as typeof a;
-      return a.snapshot === bw.snapshot && a.embedded === bw.embedded;
-    }
-
     case "assistant-meta": {
       const bm = b as typeof a;
       return (

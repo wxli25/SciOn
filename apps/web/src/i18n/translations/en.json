@@ -1563,7 +1563,6 @@
   "36232b4aa998700b": "Rewinding conversation",
   "0e974f4d7d582b12": "Sending feedback",
   "abb59f572874d3b4": "Messages loading",
-  "9c353040cc3010c4": "Preparing worktree",
   "536ad0c3529ef1b3": "Clipboard API is unavailable while copying command.",
   "7e06782c1ee65b02": "Failed to copy command to the clipboard.",
   "61bc68e834fb83af": "Copy command",
@@ -3512,9 +3511,6 @@
   "a3048aaa541b7744": "Activity",
   "4a3cbccb2beedeb0": "image",
   "36fb7b9046d2e288": "Tool calls",
-  "e81991d4a58ce959": "Setup script",
-  "512e5f7d08325a74": "Background setup is still running: {scriptName}. Show setup progress.",
-  "ff6edf13509031be": "Setting up worktree…",
   "eb06160a98c4dd18": [
     "Working for ",
     {
@@ -3523,7 +3519,6 @@
     }
   ],
   "90e4f528f3f30fc2": "Working...",
-  "6f4b0e797341e214": "Background setup",
   "e81927b01b8b505c": [
     "Compacting for ",
     {
@@ -3853,18 +3848,6 @@
   "220a38fc2b0771c5": "{title} phase",
   "ad6717b82320da35": "Show full script",
   "24eea689f67a94a3": "Workflow started",
-  "0ba1f43e53ce79b7": "Setting up worktree…",
-  "8b3d09e8905dda54": "Worktree ready, setup script failed",
-  "030b98b5a873a78a": "Worktree ready",
-  "83734945bbc83594": "Worktree setup failed",
-  "6657de14eaa305f3": "Worktree setup cancelled",
-  "1600a13f16305896": "skipped",
-  "c2a1ccfd0e37bae4": "Worktree setup",
-  "8747248ce40d33be": "Branch",
-  "6769d95831ddd2d2": "Base",
-  "8a26eab2f53bfc4e": "Path",
-  "dc60a55261658ce6": "Setup",
-  "d493907255bf9f03": "Work locally",
   "6120db6070524903": "{name}, zoomable image",
   "8f5a5e74cf9d9df3": "Click to zoom in or return to fit. Pinch or Ctrl+scroll to zoom, scroll or drag to pan. Use Enter to toggle zoom, plus or minus to zoom, and 0 to fit.",
   "eda0aff2e22d2c23": "{percent}% zoom",

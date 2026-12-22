@@ -26,7 +26,6 @@ function setup() {
     isSendBusy: false,
     sendDisabledReason: null,
     isEnvironmentUnavailable: false,
-    isPreparingWorktree: false,
     hasSendableContent: false,
     onPreviousPendingQuestion: vi.fn(),
     onInterrupt: vi.fn(),

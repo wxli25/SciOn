@@ -199,7 +199,6 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
   children?: React.ReactNode;
   compact: boolean;
   canOperateThread: boolean;
-  isPreparingWorktree: boolean;
   pendingAction: {
     questionIndex: number;
     isLastQuestion: boolean;
@@ -248,7 +247,6 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         isSendHeld={props.isSendHeld ?? false}
         sendDisabledReason={props.sendDisabledReason}
         isEnvironmentUnavailable={props.isEnvironmentUnavailable}
-        isPreparingWorktree={props.isPreparingWorktree}
         hasSendableContent={props.hasSendableContent}
         canResume={props.canResume}
         preserveComposerFocusOnPointerDown={props.preserveComposerFocusOnPointerDown ?? false}

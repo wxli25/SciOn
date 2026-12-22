@@ -57,7 +57,6 @@ interface ComposerPrimaryActionsProps {
   isSendHeld?: boolean;
   sendDisabledReason: string | null;
   isEnvironmentUnavailable: boolean;
-  isPreparingWorktree: boolean;
   hasSendableContent: boolean;
   canResume?: boolean;
   preserveComposerFocusOnPointerDown?: boolean;
@@ -248,7 +247,6 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   isSendHeld = false,
   sendDisabledReason,
   isEnvironmentUnavailable,
-  isPreparingWorktree,
   hasSendableContent,
   canResume = false,
   preserveComposerFocusOnPointerDown = false,
@@ -407,13 +405,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     : isSendHeld
       ? gt("Sending when ready")
       : (sendDisabledReason ??
-        (isPreparingWorktree
-          ? gt("Preparing worktree")
-          : isSendBusy
-            ? isEditingQueuedMessage
-              ? gt("Updating queued message")
-              : gt("Submitting message")
-            : null));
+        (isSendBusy
+          ? isEditingQueuedMessage
+            ? gt("Updating queued message")
+            : gt("Submitting message")
+          : null));
   const modifier = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
   const dispatchTooltip =
     alternateAction === "queue"
