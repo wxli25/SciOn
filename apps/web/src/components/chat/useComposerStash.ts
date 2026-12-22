@@ -277,6 +277,7 @@ export function useComposerStash(input: {
       setComposerDraftReplyTo(composerDraftTarget, stashedReply);
     }
     const restoredPrompt = replaceComposerContextReferences(entry.prompt, (reference) => {
+      if (reference.kind === "terminal") return "";
       const contextId = rewrittenContextIds.get(reference.contextId);
       return contextId
         ? formatInlineContextReference({

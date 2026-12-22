@@ -1,7 +1,9 @@
 import {
+  type ComposerContextId,
   EnvironmentId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   RuntimeRequestId,
+  type TerminalContextRecord,
   ThreadId,
 } from "@t3tools/contracts";
 import { useState } from "react";
@@ -552,6 +554,51 @@ it("restores a stashed code fragment with its first-line indentation", async () 
     expect(usePromptStashStore.getState().entries).toEqual([]);
   });
   expect(promptRef.current).toBe(original);
+});
+
+it("restores a stash saved with a terminal excerpt without its link", async () => {
+  const target = DraftId.make("stash-terminal-excerpt");
+  using _draft = {
+    [Symbol.dispose]: () => useComposerDraftStore.getState().clearComposerContent(target),
+  };
+  using _stash = {
+    [Symbol.dispose]: () => {
+      writePromptStashStorageForTest("");
+      removeLocalStorageItem(PROMPT_STASH_STORAGE_KEY);
+    },
+  };
+  const terminal: TerminalContextRecord = {
+    version: 1,
+    contextId: "terminal_terminal-1" as ComposerContextId,
+    kind: "terminal",
+    label: "Terminal 1 lines 1-2",
+    terminalId: "terminal-1",
+    terminalLabel: "Terminal 1",
+    lineStart: 1,
+    lineEnd: 2,
+    text: "npm test",
+  };
+  const prompt = `Before ${formatInlineContextReference(terminal)} after.`;
+  usePromptStashStore.getState().stashEntry({
+    id: "stash-terminal-excerpt",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    prompt,
+    attachments: [],
+    droppedImageNames: [],
+    records: [terminal],
+  });
+  const promptRef = { current: "" };
+  await using screen = await render(<RestoreHarness input={queuedEditInput(target, promptRef)} />);
+
+  await act(() => {
+    screen.container.querySelector("button")!.click();
+  });
+
+  await vi.waitFor(() => {
+    expect(usePromptStashStore.getState().entries).toEqual([]);
+  });
+  expect(promptRef.current).toBe("Before  after.");
+  expect(promptRef.current).not.toContain("t3-context://v1/terminal");
 });
 
 function RestoreHarness({ input }: { input: StashInput }) {

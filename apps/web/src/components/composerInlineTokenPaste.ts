@@ -79,12 +79,12 @@ export function importPastedComposerText(
 ): string {
   const rewrittenIds =
     fragment && fragment.records.length > 0 ? importContextFragment?.(fragment) : null;
-  if (!rewrittenIds || rewrittenIds.size === 0) return pastedText;
   const nextId = (contextId: string) => {
-    const id = rewrittenIds.get(contextId);
+    const id = rewrittenIds?.get(contextId);
     return id ? ComposerContextId.make(id) : undefined;
   };
   const text = replaceComposerContextReferences(pastedText, (occurrence) => {
+    if (occurrence.kind === "terminal") return "";
     const contextId = nextId(occurrence.contextId);
     return contextId
       ? formatComposerContextReference({
@@ -94,6 +94,7 @@ export function importPastedComposerText(
         })
       : occurrence.source;
   });
+  if (!rewrittenIds || rewrittenIds.size === 0) return text;
   // A thread the import refused, on a machine this agent cannot read, stays the link it was.
   return threadLinkContextReferences(text, fragment?.records ?? [], threadTitle, (record) =>
     nextId(record.contextId),

@@ -1,5 +1,11 @@
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
-import { type ComposerContextClipboardFragment, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  type ComposerContextClipboardFragment,
+  type ComposerContextId,
+  EnvironmentId,
+  type TerminalContextRecord,
+  ThreadId,
+} from "@t3tools/contracts";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,
@@ -73,5 +79,47 @@ describe("importPastedComposerText", () => {
     expect(
       importPastedComposerText(clipboard({ "text/plain": "x\r\n\r\ny\rz" }), () => new Map()),
     ).toBe("x\n\ny\nz");
+  });
+
+  it("drops a copied terminal excerpt link while keeping the text around it", () => {
+    const terminal: TerminalContextRecord = {
+      version: 1,
+      contextId: "terminal_terminal-1" as ComposerContextId,
+      kind: "terminal",
+      label: "Terminal 1 lines 1-2",
+      terminalId: "terminal-1",
+      terminalLabel: "Terminal 1",
+      lineStart: 1,
+      lineEnd: 2,
+      text: "npm test",
+    };
+    const link = `[${terminal.label}](t3-context://v1/terminal/${terminal.contextId})`;
+    const fragment: ComposerContextClipboardFragment = {
+      version: 1,
+      source: { environmentId: EnvironmentId.make("env-1") },
+      records: [terminal],
+    };
+    const before = "Before ";
+    const after = " after.";
+    const text = importPastedComposerText(
+      clipboard({
+        "text/plain": `${before}${link}${after}`,
+        [COMPOSER_CONTEXT_CLIPBOARD_MIME]: encodeComposerContextFragment(fragment)!,
+      }),
+      () => new Map(),
+    );
+    expect(text).toBe(`${before}${after}`);
+    expect(text).not.toContain("t3-context://v1/terminal");
+  });
+
+  it("drops a terminal excerpt link pasted without T3's clipboard format", () => {
+    const terminal = "[Terminal 1](t3-context://v1/terminal/terminal_1)";
+    const file = "[notes.txt](t3-context://v1/file/file_notes)";
+    const text = importPastedComposerText(
+      clipboard({ "text/plain": `Keep ${file} and drop ${terminal}` }),
+      importAll([]),
+    );
+    expect(text).toBe(`Keep ${file} and drop `);
+    expect(text).not.toContain("t3-context://v1/terminal");
   });
 });
