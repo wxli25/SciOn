@@ -1,4 +1,3 @@
-import { researchWorkbench } from "~/researchWorkbench";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { requestCustomSnooze } from "../components/CustomSnoozeDialog";
 import {
@@ -101,14 +100,6 @@ export function useThreadActionMenu(input: {
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
     onError: (error) => failureToast(m(msg("Failed to copy path")), error),
   });
-  const { copyToClipboard: copyBranchToClipboard } = useCopyToClipboard<{ branch: string }>({
-    target: {
-      target: "branch name",
-      unavailableMessage: msg("Clipboard API is unavailable while copying branch name."),
-      failureMessage: msg("Failed to copy branch name to the clipboard."),
-    },
-    onError: (error) => failureToast(m(msg("Failed to copy branch")), error),
-  });
   const { copyToClipboard: copyThreadIdToClipboard } = useCopyToClipboard<{ threadId: ThreadId }>({
     onError: (error) => failureToast(m(msg("Failed to copy thread ID")), error),
   });
@@ -134,7 +125,6 @@ export function useThreadActionMenu(input: {
       canTriage: threadTriagePermitted(threadRef.environmentId),
       canFind: onFind !== undefined,
       canRename: onStartRename !== undefined,
-      branch: researchWorkbench.sourceControl ? (thread.branch ?? null) : null,
       projectFilter: null,
       isPinned: thread.pinnedAt != null,
       isSettled: supports.settlement && thread.settledOverride === "settled",
@@ -282,11 +272,6 @@ export function useThreadActionMenu(input: {
           copyPathToClipboard(workspacePath, { path: workspacePath });
           return;
         }
-        case "copy-branch":
-          if (thread.branch) {
-            copyBranchToClipboard(thread.branch, { branch: thread.branch });
-          }
-          return;
         case "copy-thread":
           void copyThreadReference(threadChipCopyTarget(threadRef, thread.title, m));
           return;

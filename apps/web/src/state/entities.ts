@@ -145,12 +145,6 @@ export function useDelegatedUnderParent(): ReadonlySet<string> {
   return useAtomValue(environmentThreadShells.delegatedUnderParentAtom);
 }
 
-export function useThreadShellsForProjectRefs(
-  refs: ReadonlyArray<ScopedProjectRef>,
-): ReadonlyArray<EnvironmentThreadShell> {
-  return useAtomValue(environmentThreadShells.threadShellsForProjectRefsAtom(refs));
-}
-
 export function useProject(ref: ScopedProjectRef | null): EnvironmentProject | null {
   return useAtomValue(ref === null ? EMPTY_PROJECT_ATOM : environmentProjects.projectAtom(ref));
 }
@@ -303,12 +297,6 @@ export function subscribeProject(
 
 export function readProjects(): ReadonlyArray<EnvironmentProject> {
   return appAtomRegistry.get(environmentProjects.projectsAtom);
-}
-
-export function subscribeProjects(
-  listener: (projects: ReadonlyArray<EnvironmentProject>) => void,
-): () => void {
-  return appAtomRegistry.subscribe(environmentProjects.projectsAtom, listener);
 }
 
 export function waitForProject(

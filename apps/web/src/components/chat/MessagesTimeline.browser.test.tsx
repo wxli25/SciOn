@@ -912,7 +912,7 @@ describe("MessagesTimeline work rows", () => {
       expect(text).toContain("Verified remote checkout");
       expect(text).toContain("GPT-5.4 · Work Codex");
       expect(text).toContain("Remote Repo");
-      expect(text).toContain("feat/remote-branch");
+      expect(text).toContain("remote-wt");
       expect(text).not.toContain("Wrong Model");
     });
 

@@ -29,7 +29,7 @@ export function ComposerContextPermissions(props: {
   environmentId: EnvironmentId | null;
   runtimeMode: RuntimeMode;
   supportedRuntimeModes: ReadonlyArray<RuntimeMode> | undefined;
-  /** The one provider this draft sends to and its folder; undefined for a multi-model send. */
+  /** The provider this draft sends to, and the folder it runs in. */
   instanceId: ProviderInstanceId | undefined;
   cwd: string | null;
   onRuntimeModeChange: (mode: RuntimeMode) => void;

@@ -402,7 +402,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
     searchTerms: [
       msg(
-        "customize layout sidebar thread row card line branch worktree environment machine subject pull request terminals agents hide move",
+        "customize layout sidebar thread row card line environment machine subject pull request terminals agents hide move",
       ),
     ],
   },

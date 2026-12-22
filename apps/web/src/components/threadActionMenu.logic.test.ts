@@ -10,7 +10,6 @@ vi.mock("~/researchWorkbench", async (original) => {
 
 const baseState: ThreadActionMenuState = {
   canOperate: true,
-  branch: null,
   projectFilter: null,
   isPinned: false,
   isSettled: false,

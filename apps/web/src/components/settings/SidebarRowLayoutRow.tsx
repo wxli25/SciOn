@@ -13,7 +13,6 @@ import {
   ChevronDownIcon,
   ClockIcon,
   FolderIcon,
-  GitBranchIcon,
   GripVerticalIcon,
   LaptopIcon,
   PlusIcon,
@@ -838,12 +837,11 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
   );
 }
 
-const ITEM_ICONS: Record<Exclude<SidebarRowItemId, "spacer">, typeof TypeIcon> = {
+const ITEM_ICONS: Record<Exclude<SidebarRowItemId, "spacer" | "branch">, typeof TypeIcon> = {
   title: TypeIcon,
   projectIcon: SquareDashedIcon,
   projectName: FolderIcon,
   environment: LaptopIcon,
-  branch: GitBranchIcon,
   subagents: BotIcon,
   pullRequest: PullRequestGlyph.pullRequest,
   agents: CpuIcon,
@@ -853,7 +851,7 @@ const ITEM_ICONS: Record<Exclude<SidebarRowItemId, "spacer">, typeof TypeIcon> =
 function ItemFace(props: { token: SidebarRowToken }) {
   const label = useItemLabel();
   const formLabel = useFormLabel();
-  if (props.token.id === "spacer") return null;
+  if (props.token.id === "spacer" || props.token.id === "branch") return null;
   const Icon = ITEM_ICONS[props.token.id];
   return (
     <span className="flex min-w-0 items-center gap-1.5">

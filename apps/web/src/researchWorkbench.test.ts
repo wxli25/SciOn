@@ -11,7 +11,6 @@ import { OFFERED_BUILT_IN_THEMES } from "./themePalette";
 
 const thread: ThreadActionMenuState = {
   canOperate: true,
-  branch: null,
   projectFilter: null,
   isPinned: false,
   isSettled: false,

@@ -137,8 +137,6 @@ function useThreadActionItems(input: {
               projectEnvironmentLocationById.get(thread.environmentId)?.label ??
               gt("Remote", { $context: "machine location" })
             }
-            branch={thread.branch}
-            worktreePath={thread.worktreePath}
             isCurrent={
               thread.id === activeThread?.id && thread.environmentId === activeThread.environmentId
             }

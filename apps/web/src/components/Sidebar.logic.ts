@@ -44,7 +44,6 @@ import {
 import type { SidebarThreadSummary, Thread } from "../types";
 import { isLatestRunSettled } from "../session-logic";
 import { THREAD_STATUS_TEXT } from "@t3tools/client-runtime/state/thread-activity-announcement";
-import { observeIntersection } from "../lib/observeIntersection";
 import { deadlineAfter, deadlineStore, type ClockStore } from "@t3tools/client-runtime/clock";
 import { useDeadlinePassed } from "../hooks/useDeadline";
 import { legacyProjectCwdPreferenceKey } from "../uiStateStore";
@@ -82,31 +81,6 @@ export function resolveSidebarRowAccessibility(input: {
   return {
     label: [input.title, input.statusLabel, input.projectDisplayName].filter(Boolean).join(", "),
     current: input.isActive ? "page" : undefined,
-  };
-}
-
-// Each prewarm retains growing thread detail and a live subscription, multiplying heap and server load.
-const SIDEBAR_ROW_SUBSCRIPTION_OVERSCAN_PX = 160;
-
-export function useSidebarRowSubscriptionLease(isActive: boolean): {
-  readonly leaseLiveStatus: boolean;
-  readonly rowRef: (row: HTMLElement | null) => (() => void) | undefined;
-} {
-  const [isNearViewport, setIsNearViewport] = React.useState(isActive);
-  if (isActive && !isNearViewport) setIsNearViewport(true);
-  const canObserve = typeof IntersectionObserver !== "undefined";
-
-  return {
-    leaseLiveStatus: isActive || isNearViewport || !canObserve,
-    rowRef: (row) => {
-      if (row === null || isActive || !canObserve) return undefined;
-      // The overscan has to apply to the sidebar's own scroller; a viewport-rooted
-      // margin is still clipped by it.
-      return observeIntersection(row, (entry) => setIsNearViewport(entry.isIntersecting), {
-        root: row.closest('[data-slot="scroll-area-viewport"]'),
-        rootMargin: `${SIDEBAR_ROW_SUBSCRIPTION_OVERSCAN_PX}px 0px`,
-      });
-    },
   };
 }
 

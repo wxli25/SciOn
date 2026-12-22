@@ -25,23 +25,16 @@ export type ThreadActionMenuId =
   | "mark-unread"
   | "copy"
   | "copy-path"
-  | "copy-branch"
   | "copy-thread"
   | "copy-thread-id"
   | "archive"
   | "delete";
 
-export type DraftActionMenuId =
-  | "copy"
-  | "copy-path"
-  | "copy-branch"
-  | "project-settings"
-  | "discard";
+export type DraftActionMenuId = "copy" | "copy-path" | "project-settings" | "discard";
 
 export function buildDraftActionMenuItems(
   options: {
     readonly hasPath: boolean;
-    readonly hasBranch: boolean;
     readonly hasProject: boolean;
   },
   resolve: MessageResolver = m,
@@ -51,27 +44,16 @@ export function buildDraftActionMenuItems(
       id: "copy",
       label: resolve(msg("Copy", { $context: "submenu of things to copy" })),
       icon: "copy",
-      disabled: !options.hasPath && !options.hasBranch,
-      children: [
-        ...(options.hasPath
-          ? [
-              {
-                id: "copy-path" as const,
-                label: resolve(msg("Path", { $context: "copy the file path" })),
-                icon: "folder",
-              },
-            ]
-          : []),
-        ...(options.hasBranch
-          ? [
-              {
-                id: "copy-branch" as const,
-                label: resolve(msg("Branch", { $context: "copy the git branch name" })),
-                icon: "git-branch",
-              },
-            ]
-          : []),
-      ],
+      disabled: !options.hasPath,
+      children: options.hasPath
+        ? [
+            {
+              id: "copy-path",
+              label: resolve(msg("Path", { $context: "copy the file path" })),
+              icon: "folder",
+            },
+          ]
+        : [],
     },
     ...(options.hasProject
       ? [
@@ -99,7 +81,6 @@ export interface ThreadActionMenuState {
   readonly canFind?: boolean;
   /** False where no inline title editor is rendered, such as sidebar search results. */
   readonly canRename?: boolean;
-  readonly branch: string | null;
   readonly projectFilter: {
     readonly label: string;
     readonly isActive: boolean;
@@ -134,7 +115,6 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "mark-unread",
     "copy",
     "copy-path",
-    "copy-branch",
     "copy-thread",
     "copy-thread-id",
   ].includes(action);
@@ -286,15 +266,6 @@ export function buildThreadActionMenuItems(
           label: resolve(msg("Path", { $context: "copy the file path" })),
           icon: "folder",
         },
-        ...(state.branch
-          ? [
-              {
-                id: "copy-branch" as const,
-                label: resolve(msg("Branch", { $context: "copy the git branch name" })),
-                icon: "git-branch",
-              },
-            ]
-          : []),
         {
           id: "copy-thread",
           label: resolve(msg("Thread", { $context: "copy the thread contents" })),

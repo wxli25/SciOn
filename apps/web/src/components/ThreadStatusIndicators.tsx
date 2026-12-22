@@ -1,5 +1,4 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { useStableCallback } from "~/hooks/useStableCallback";
 
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
@@ -10,7 +9,6 @@ import {
   resolveThreadLastVisitedAt,
   resolveThreadStatusPill,
   type ThreadStatusPill,
-  useSidebarRowSubscriptionLease,
 } from "./Sidebar.logic";
 
 import type { SidebarThreadSummary } from "../types";
@@ -68,11 +66,6 @@ function ThreadStatusLabel({
 }
 
 export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummary }) {
-  const { rowRef } = useSidebarRowSubscriptionLease(false);
-  // A new ref callback would detach and reattach the row, and each reattach sets lease state.
-  const statusRef = useStableCallback((node: HTMLSpanElement | null) =>
-    rowRef(node?.parentElement ?? null),
-  );
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const localLastVisitedAt = useUiStateStore(
     (state) => state.threadLastVisitedAtById[scopedThreadKey(threadRef)],
@@ -86,10 +79,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
   });
 
   return (
-    <span
-      ref={statusRef}
-      className={threadStatus ? "inline-flex shrink-0 items-center gap-1.5" : "contents"}
-    >
+    <span className={threadStatus ? "inline-flex shrink-0 items-center gap-1.5" : "contents"}>
       {threadStatus ? <ThreadStatusLabel status={threadStatus} /> : null}
     </span>
   );

@@ -22,7 +22,6 @@ import {
   CircleDashedIcon,
   CircleXIcon,
   FolderIcon,
-  GitBranchIcon,
   TerminalIcon,
 } from "lucide-react";
 import { ThreadHoverCard } from "../ThreadHoverCard";
@@ -42,9 +41,7 @@ export function SubagentTooltipContent(props: {
   driver?: ProviderDriverKind | undefined;
   elapsed?: ReactNode;
   parentThread?: Pick<OrchestrationV2ThreadShell, "projectId" | "worktreePath"> | undefined;
-  childThread?:
-    | Pick<OrchestrationV2ThreadShell, "branch" | "worktreePath" | "modelSelection">
-    | undefined;
+  childThread?: Pick<OrchestrationV2ThreadShell, "worktreePath" | "modelSelection"> | undefined;
   parentProject?: Pick<OrchestrationProjectShell, "workspaceRoot"> | undefined;
   childProject?: Pick<OrchestrationProjectShell, "id" | "title" | "workspaceRoot"> | undefined;
   status: OrchestrationV2TurnItemStatus;
@@ -60,11 +57,15 @@ export function SubagentTooltipContent(props: {
     modelLabel,
     modelSlug,
     workspace: metadata,
-  } = resolveSubagentMetadata({ ...props, modelSelection: childSelection }, messages);
-  const hasProjectRow =
-    props.parentThread !== undefined &&
-    props.childProject !== undefined &&
-    props.childProject.id !== props.parentThread.projectId;
+  } = resolveSubagentMetadata(
+    {
+      ...props,
+      modelSelection: childSelection,
+      // A child with a branch would show its name in place of the folder.
+      childThread: props.childThread && { ...props.childThread, branch: null },
+    },
+    messages,
+  );
   const preview = subagentDetailPreview(props);
   const providerModel = props.provider?.models.find((candidate) => candidate.slug === modelSlug);
   const childModel = props.provider
@@ -197,17 +198,13 @@ export function SubagentTooltipContent(props: {
         </span>
         {props.elapsed}
       </div>
-      {metadata.map(({ label, value }, index) => {
-        const Icon =
-          props.childThread?.branch && !(hasProjectRow && index === 0) ? GitBranchIcon : FolderIcon;
-        return (
-          <div key={label} className="flex min-w-0 items-center gap-2">
-            <Icon aria-hidden className="size-3 shrink-0" />
-            <span className="sr-only">{label}</span>
-            <MiddleTruncate value={value} className="flex" showTitle={false} />
-          </div>
-        );
-      })}
+      {metadata.map(({ label, value }) => (
+        <div key={label} className="flex min-w-0 items-center gap-2">
+          <FolderIcon aria-hidden className="size-3 shrink-0" />
+          <span className="sr-only">{label}</span>
+          <MiddleTruncate value={value} className="flex" showTitle={false} />
+        </div>
+      ))}
       {preview ? (
         <div className="flex min-w-0 items-center gap-2">
           <TerminalIcon aria-hidden className="size-3 shrink-0" />

@@ -29,7 +29,6 @@ interface PreviewSpec {
   readonly title: number;
   readonly status: PreviewStatus;
   readonly project: 0 | 1;
-  readonly branch: string | null;
   readonly pullRequest: {
     readonly number: number;
     readonly state: "open" | "merged" | "closed";
@@ -64,21 +63,12 @@ const TITLES = [
   }),
 ] as const;
 
-const BRANCHES = [
-  "t3/mobile-workflows",
-  "fix/deploy-check",
-  "feature/settings-rename",
-  "perf/build-cache",
-  "fix/sidebar-jumps-when-the-window-is-resized-in-split-view",
-] as const;
-
 /** A fixed set covering every status, so the first look at the preview shows each one. */
 const EXAMPLES: ReadonlyArray<PreviewSpec> = [
   {
     title: 0,
     status: "working",
     project: 0,
-    branch: BRANCHES[0],
     pullRequest: { number: 18642, state: "open", draft: false },
     minutesAgo: 4,
     remote: false,
@@ -89,7 +79,6 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     title: 3,
     status: "input",
     project: 1,
-    branch: BRANCHES[2],
     pullRequest: null,
     minutesAgo: 12,
     remote: true,
@@ -99,7 +88,6 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     title: 2,
     status: "done",
     project: 0,
-    branch: BRANCHES[1],
     pullRequest: { number: 18630, state: "merged", draft: false },
     minutesAgo: 35,
     remote: false,
@@ -109,7 +97,6 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     title: 6,
     status: "approval",
     project: 1,
-    branch: BRANCHES[3],
     pullRequest: { number: 18660, state: "open", draft: true },
     minutesAgo: 50,
     remote: true,
@@ -119,7 +106,6 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     title: 5,
     status: "woke",
     project: 1,
-    branch: null,
     pullRequest: null,
     minutesAgo: 180,
     remote: false,
@@ -129,7 +115,6 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     title: 4,
     status: "waiting",
     project: 0,
-    branch: BRANCHES[3],
     pullRequest: null,
     minutesAgo: 9,
     remote: true,
@@ -139,7 +124,6 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     title: 7,
     status: "failed",
     project: 0,
-    branch: BRANCHES[4],
     pullRequest: { number: 18501, state: "closed", draft: false },
     minutesAgo: 300,
     remote: false,
@@ -149,7 +133,6 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     title: 1,
     status: "idle",
     project: 0,
-    branch: null,
     pullRequest: null,
     minutesAgo: 2880,
     remote: false,
@@ -182,7 +165,6 @@ function randomSpecs(random: () => number): ReadonlyArray<PreviewSpec> {
       title,
       status,
       project: random() < 0.6 ? 0 : 1,
-      branch: random() < 0.7 ? pick(BRANCHES) : null,
       pullRequest:
         random() < 0.5
           ? {
@@ -256,7 +238,7 @@ function previewThread(
     modelSelection: { instanceId: providerInstanceId, model: "preview" },
     runtimeMode: "full-access",
     interactionMode: "default",
-    branch: spec.branch,
+    branch: null,
     worktreePath: null,
     activeProviderThreadId: null,
     lineage: { rootThreadId: id, parentThreadId: null, relationshipToParent: null },
@@ -308,7 +290,7 @@ function previewThread(
             snapshot: {
               state: spec.pullRequest.state,
               title: title,
-              headBranch: spec.branch ?? "main",
+              headBranch: "main",
               baseBranch: "main",
               isDraft: spec.pullRequest.draft,
               updatedAt: iso(now, spec.minutesAgo),

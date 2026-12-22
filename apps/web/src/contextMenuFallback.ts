@@ -47,12 +47,6 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
       },
     },
   ],
-  "git-branch": [
-    { tag: "line", attrs: { x1: "6", x2: "6", y1: "3", y2: "15" } },
-    { tag: "circle", attrs: { cx: "18", cy: "6", r: "3" } },
-    { tag: "circle", attrs: { cx: "6", cy: "18", r: "3" } },
-    { tag: "path", attrs: { d: "M18 9a9 9 0 0 1-9 9" } },
-  ],
   hash: [
     { tag: "line", attrs: { x1: "4", x2: "20", y1: "9", y2: "9" } },
     { tag: "line", attrs: { x1: "4", x2: "20", y1: "15", y2: "15" } },

@@ -488,9 +488,6 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
     if (projectTitle) {
       descriptionParts.push(projectTitle);
     }
-    if (thread.branch) {
-      descriptionParts.push(`#${thread.branch}`);
-    }
     const isCurrent =
       thread.id === input.activeThread?.id &&
       thread.environmentId === input.activeThread.environmentId;

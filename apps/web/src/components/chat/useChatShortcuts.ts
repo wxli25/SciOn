@@ -73,7 +73,7 @@ interface ChatShortcutsInput {
     readonly modelPickerOpen: boolean;
   };
   readonly threadFindActive: boolean;
-  /** Takes type-to-focus keys and the composer and branch toolbar chords. */
+  /** Takes type-to-focus keys and the composer chords. */
   readonly composerRef: ComposerHandleRef;
   readonly closeThreadFind: () => void;
   readonly commands: ChatShortcutCommands;

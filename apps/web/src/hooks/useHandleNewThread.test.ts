@@ -91,25 +91,24 @@ const testState = vi.hoisted(() => {
 });
 
 const testServerConfigs = () =>
-  new Map([
+  new Map(
     [
-      "environment-primary",
-      {
-        settings: {
-          ...testState.targetSettings,
-          newWorktreesStartFromOrigin: !testState.targetSettings.newWorktreesStartFromOrigin,
+      [
+        "environment-primary",
+        {
+          settings: {
+            ...testState.targetSettings,
+            newWorktreesStartFromOrigin: !testState.targetSettings.newWorktreesStartFromOrigin,
+          },
         },
-      },
-    ],
-    ["environment-ssh", { settings: testState.targetSettings }],
-  ]);
+      ] as const,
+      ["environment-ssh", { settings: testState.targetSettings }] as const,
+    ].filter(([environmentId]) => testState.connectedEnvironmentIds.includes(environmentId)),
+  );
 
 vi.mock("../rpc/atomRegistry", () => ({
   appAtomRegistry: {
-    get: (atom: unknown) =>
-      atom === "connected-environment-ids"
-        ? testState.connectedEnvironmentIds
-        : testServerConfigs(),
+    get: () => testServerConfigs(),
   },
 }));
 
@@ -196,16 +195,11 @@ vi.mock("../state/entities", () => {
   return {
     readProjects: () => [project],
     readThreadShell: () => null,
-    readThreadShells: () => [],
     useProjects: () => [],
     useThread: () => null,
   };
 });
 vi.mock("../state/projects", () => ({ defaultProjectFallbackReadyAtom: () => true }));
-vi.mock("../state/olderSettledShelf", () => ({ readUnloadedThreadCount: () => 0 }));
-vi.mock("../state/presentation", () => ({
-  environmentSummaries: { connectedEnvironmentIdsAtom: "connected-environment-ids" },
-}));
 vi.mock("../state/server", () => ({
   environmentServerConfigsAtom: {},
   primaryServerSettingsAtom: "primary-settings",

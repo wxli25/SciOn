@@ -274,11 +274,7 @@ export function ComposerModelPicker({
   onProviderModelSelect,
   ...pickerProps
 }: Omit<ComponentProps<typeof ProviderModelPicker>, "onInstanceModelChange"> & {
-  readonly onProviderModelSelect: (
-    instanceId: ProviderInstanceId,
-    model: string,
-    options?: { focusComposer?: boolean },
-  ) => void;
+  readonly onProviderModelSelect: (instanceId: ProviderInstanceId, model: string) => void;
 }) {
   return (
     <ProviderModelPicker

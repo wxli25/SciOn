@@ -226,7 +226,7 @@ export function createNewThreadHandler(router: AnyRouter) {
             });
           }
         }
-        // Remapping physical projects clears workspace context; preserve the branch.
+        // Remapping physical projects clears workspace context; set the current folder again.
         setLogicalProjectDraftThreadId(
           logicalProjectKey,
           projectRef,
