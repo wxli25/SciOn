@@ -1259,7 +1259,8 @@ it("a new thread on a branch with changes shows totals in thread details without
   expect(
     Object.values(useRightPanelStore.getState().byThreadKey)
       .flatMap((panel) => panel.surfaces)
-      .some((surface) => surface.kind === "diff"),
+      .map((surface): string => surface.kind)
+      .includes("diff"),
   ).toBe(false);
   expect(page.getByRole("button", { name: "Diff", exact: true }).elements()).toHaveLength(0);
 });
@@ -1277,7 +1278,8 @@ it("a new thread on a branch with changes has no Changes entry in thread details
   expect(
     Object.values(useRightPanelStore.getState().byThreadKey)
       .flatMap((panel) => panel.surfaces)
-      .some((surface) => surface.kind === "diff"),
+      .map((surface): string => surface.kind)
+      .includes("diff"),
   ).toBe(false);
 });
 
