@@ -23,12 +23,10 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
 import { type EnvironmentPresentation, useEnvironmentProviders } from "../../state/environments";
-import { readProject, readProjects, subscribeProjects, useProjects } from "../../state/entities";
+import { readProject, readProjects, useProjects } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { DraftSessionState } from "../../composerDraftStore";
 import { loadBalancingSendWarning } from "./composerSend.logic";
-import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
-import { trackPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
 import { vcsEnvironment } from "../../state/vcs";
 import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
@@ -52,11 +50,6 @@ interface DraftEnvironmentRoutingInput {
   readonly activeProjectIsScratch: boolean;
   readonly projectGroupingSettings: ReturnType<typeof selectProjectGroupingSettings>;
   readonly sendInFlightRef: { readonly current: boolean };
-}
-
-// A send waits on this; a read stuck on a reconnecting machine falls back to no project file.
-function readDestinationWorkspace(draft: DraftSessionState, projectRef: ScopedProjectRef) {
-  return retargetDraftWorkspace(draft, projectRef, AbortSignal.timeout(5_000));
 }
 
 function changesProject(draft: DraftSessionState, projectRef: ScopedProjectRef) {
@@ -230,8 +223,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       }
       const projectRef = scopeProjectRef(target.environmentId, target.projectId);
       const moved = changesProject(originalDraft, projectRef);
-      const workspace = moved ? await readDestinationWorkspace(originalDraft, projectRef) : {};
-      const isWorktree = (workspace.envMode ?? originalDraft.envMode) === "worktree";
+      const isWorktree = originalDraft.envMode === "worktree";
       const branch =
         isWorktree && (moved || originalDraft.branch === null)
           ? await readWorktreeBase(projectRef, originalDraft.branch)
@@ -252,7 +244,6 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           projectRef,
           environmentSelection: "auto",
           loadBalancedEnvironmentId: target.environmentId,
-          ...workspace,
           branch,
         }),
       );
@@ -290,18 +281,6 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       environmentSelection: "auto",
       loadBalancedEnvironmentId: target.environmentId,
     });
-    if (changesProject(draft, projectRef)) {
-      const current = { envMode: draft.envMode, startFromOrigin: draft.startFromOrigin };
-      trackPendingWorkspaceDefault(
-        draftId,
-        projectRef,
-        current,
-        readDestinationWorkspace(draft, projectRef).then((workspace) => ({
-          ...current,
-          ...workspace,
-        })),
-      );
-    }
   }, [
     needsLoadBalancing,
     loadBalancing.pending,
@@ -419,22 +398,6 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
             candidate.environmentId === projectRef.environmentId &&
             candidate.id === projectRef.projectId,
         );
-      const workspaceRoot = findDestination(readProjects())?.workspaceRoot;
-      const controller = new AbortController();
-      const unsubscribe = subscribeProjects((projects) => {
-        if (findDestination(projects)?.workspaceRoot !== workspaceRoot) controller.abort();
-      });
-      const workspaceRead =
-        workspaceRoot === undefined
-          ? Promise.resolve({})
-          : retargetDraftWorkspace(
-              draft,
-              projectRef,
-              AbortSignal.any([request.controller.signal, controller.signal]),
-            );
-      const defaultWorkspace = await workspaceRead.finally(unsubscribe);
-      const currentDraft = readSwitchingDraft();
-      if (!currentDraft) return;
       const destination = findDestination(readProjects());
       if (!destination) {
         toastManager.add(
@@ -446,27 +409,19 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         );
         return;
       }
-      if (controller.signal.aborted || destination.workspaceRoot !== workspaceRoot) {
-        return retarget(destination);
-      }
-      const workspace =
-        currentDraft.workspaceExplicit || currentDraft.worktreePath !== null
-          ? {}
-          : defaultWorkspace;
-      const moved = changesProject(currentDraft, projectRef);
+      const moved = changesProject(draft, projectRef);
       if (activeProjectIsScratch) {
         setLogicalProjectDraftThreadId(
           deriveLogicalProjectKeyFromSettings(destination, projectGroupingSettings),
           projectRef,
           draftId,
-          { environmentSelection: "manual", loadBalancedEnvironmentId: null, ...workspace },
+          { environmentSelection: "manual", loadBalancedEnvironmentId: null },
         );
       } else {
         setDraftThreadContext(draftId, {
           projectRef,
           environmentSelection: "manual",
           loadBalancedEnvironmentId: null,
-          ...workspace,
         });
       }
       if (moved) seedDraftModelSelection(draftId, projectRef);

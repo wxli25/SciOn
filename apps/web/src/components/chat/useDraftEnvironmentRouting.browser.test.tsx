@@ -2,9 +2,8 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
 import * as Option from "effect/Option";
 import type { VcsListRefsInput, VcsRef } from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
 import type { EnvironmentPresentation } from "../../state/environments";
-import type { ProjectReadFileResult, ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { createModelSelection } from "@t3tools/shared/model";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
@@ -19,23 +18,13 @@ import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { useDraftEnvironmentRouting } from "./useDraftEnvironmentRouting";
-import { appAtomRegistry, AppAtomRegistryProvider } from "../../rpc/atomRegistry";
-import { readPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
-import { readProjects } from "../../state/entities";
+import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 const resources = vi.hoisted(() => ({
   projects: [] as EnvironmentProject[],
   refs: [] as VcsRef[],
   refsEnvironment: "machine-b",
   beforeRefs: vi.fn<() => Promise<void>>(),
-  projectListeners: new Set<(projects: readonly EnvironmentProject[]) => void>(),
-  getProjectFileQueryAtom:
-    vi.fn<
-      (
-        environmentId: EnvironmentId,
-        root: string,
-      ) => Atom.Atom<AsyncResult.AsyncResult<ProjectReadFileResult, never>>
-    >(),
   pickedEnvironmentId: null as EnvironmentId | null,
   refreshSelection: vi.fn<(ids: readonly EnvironmentId[]) => Promise<EnvironmentId | null>>(),
 }));
@@ -51,11 +40,6 @@ vi.mock("../../hooks/useLoadBalancedEnvironment", () => ({
 vi.mock("../../state/entities", () => ({
   useProjects: () => resources.projects,
   readProjects: () => resources.projects,
-  subscribeProjects: (listener: (projects: readonly EnvironmentProject[]) => void) => {
-    resources.projectListeners.add(listener);
-    return () => resources.projectListeners.delete(listener);
-  },
-  readThreadShells: () => [],
   readProject: (ref: { environmentId: EnvironmentId; projectId: ProjectId }) =>
     resources.projects.find(
       (project) => project.environmentId === ref.environmentId && project.id === ref.projectId,
@@ -109,40 +93,12 @@ vi.mock(import("../../state/vcs"), async (original) => {
     },
   };
 });
-vi.mock(import("../files/projectFilesQueryState"), async (original) => ({
-  ...(await original()),
-  getProjectFileQueryAtom: resources.getProjectFileQueryAtom,
-}));
-
-function projectFileResult(contents: string) {
-  return AsyncResult.success<ProjectReadFileResult>({
-    relativePath: "t3.json",
-    byteLength: new TextEncoder().encode(contents).byteLength,
-    contents,
-    truncated: false,
-  });
-}
-
-function projectFileAtom(contents: string) {
-  return Atom.make(projectFileResult(contents));
-}
-
-function holdProjectFile() {
-  const pending = Atom.make<AsyncResult.AsyncResult<ProjectReadFileResult, never>>(
-    AsyncResult.initial(),
-  );
-  resources.getProjectFileQueryAtom.mockReturnValue(pending);
-  return (contents: string) => appAtomRegistry.set(pending, projectFileResult(contents));
-}
-
 function setup() {
   resources.refreshSelection.mockReset();
-  resources.getProjectFileQueryAtom.mockReset().mockReturnValue(projectFileAtom("{}"));
   resources.refs = [];
   resources.refsEnvironment = "machine-b";
   resources.beforeRefs.mockReset().mockResolvedValue(undefined);
   resources.projects = [];
-  resources.projectListeners.clear();
   resources.pickedEnvironmentId = null;
   const a = EnvironmentId.make("machine-a");
   const b = EnvironmentId.make("machine-b");
@@ -360,28 +316,6 @@ function draftRoutingSetup() {
   return routing;
 }
 
-it.each([false, true])(
-  "settles a cold destination workspace default after an automatic pick (explicit=%s)",
-  async (explicit) => {
-    const { b, draftId, input, store } = draftRoutingSetup();
-    store.setDraftThreadContext(draftId, { envMode: "local", environmentSelection: "auto" });
-    resources.pickedEnvironmentId = b;
-    const resolveFile = holdProjectFile();
-    await using screen = await render(
-      <Harness input={{ ...input, draftThread: store.getDraftSession(draftId) }} />,
-    );
-    await expect.element(screen.getByText(b)).toBeInTheDocument();
-    const pending = readPendingWorkspaceDefault(draftId);
-    expect(pending).not.toBeNull();
-    await act(async () => {
-      if (explicit) store.setDraftThreadContext(draftId, { workspaceExplicit: true });
-      resolveFile('{"defaultThreadEnvMode":"worktree"}');
-      await pending;
-    });
-    expect(store.getDraftSession(draftId)?.envMode).toBe(explicit ? "local" : "worktree");
-  },
-);
-
 it.each([
   { branch: null, expected: "remote-base" },
   { branch: "source-only", expected: "remote-base" },
@@ -390,7 +324,7 @@ it.each([
 ])("sends on a usable destination worktree base from $branch", async ({ branch, expected }) => {
   const { a, b, draftId, input, store } = draftRoutingSetup();
   store.setDraftThreadContext(draftId, {
-    envMode: "local",
+    envMode: "worktree",
     branch,
     environmentSelection: "auto",
     loadBalancedEnvironmentId: a,
@@ -407,7 +341,6 @@ it.each([
       worktreePath: null,
     },
   ];
-  const resolveFile = holdProjectFile();
   const onPrepared = vi.fn();
   await using screen = await render(
     <Harness
@@ -417,9 +350,6 @@ it.each([
   );
 
   await screen.getByRole("button", { name: "Send" }).click();
-  await vi.waitFor(() => expect(resources.getProjectFileQueryAtom).toHaveBeenCalled());
-  expect(onPrepared).not.toHaveBeenCalled();
-  await act(async () => resolveFile('{"defaultThreadEnvMode":"worktree"}'));
   await vi.waitFor(() => expect(onPrepared).toHaveBeenCalledWith(true));
   expect(store.getDraftSession(draftId)).toMatchObject({
     environmentId: b,
@@ -465,39 +395,14 @@ it.each([
   },
 );
 
-it("abandons Send when the draft closes during the destination workspace read", async () => {
-  const { a, draftId, input, store } = draftRoutingSetup();
-  store.setDraftThreadContext(draftId, {
-    environmentSelection: "auto",
-    loadBalancedEnvironmentId: a,
-  });
-  const resolveFile = holdProjectFile();
-  const onPrepared = vi.fn();
-  await using screen = await render(
-    <Harness
-      input={{ ...input, draftThread: store.getDraftSession(draftId) }}
-      onPrepared={onPrepared}
-    />,
-  );
-  await screen.getByRole("button", { name: "Send" }).click();
-  await vi.waitFor(() => expect(resources.getProjectFileQueryAtom).toHaveBeenCalled());
-  await screen.rerender(<p>Another thread</p>);
-  await act(async () => resolveFile('{"defaultThreadEnvMode":"local"}'));
-  await vi.waitFor(() => expect(onPrepared).toHaveBeenCalledWith(false));
-  expect(store.getDraftSession(draftId)?.environmentId).toBe(a);
-});
-
 it("drops the source branch when Send moves to a current checkout", async () => {
   const { a, b, draftId, input, store } = draftRoutingSetup();
   store.setDraftThreadContext(draftId, {
-    envMode: "worktree",
+    envMode: "local",
     branch: "source-only",
     environmentSelection: "auto",
     loadBalancedEnvironmentId: a,
   });
-  resources.getProjectFileQueryAtom.mockReturnValue(
-    projectFileAtom('{"defaultThreadEnvMode":"local"}'),
-  );
   const onPrepared = vi.fn();
   await using screen = await render(
     <Harness
@@ -570,25 +475,6 @@ it("keeps the shown model when the draft is moved by hand to the machine it is a
   expect(draft?.modelSelectionByProvider[claude]?.model).toBe("claude-haiku-5-5");
 });
 
-it("takes the destination's default workspace when the draft switches machine by hand", async () => {
-  const { b, draftId, input, store } = draftRoutingSetup();
-  resources.projects = resources.projects.map((project) =>
-    project.environmentId === b
-      ? { ...project, defaultThreadEnvMode: "worktree" as const }
-      : project,
-  );
-  // The source's own default, never picked by the user.
-  store.setDraftThreadContext(draftId, { envMode: "local", startFromOrigin: false });
-  await using screen = await render(
-    <Harness
-      input={{ ...input, automaticEnvironment: false, draftThread: store.getDraftSession(draftId) }}
-    />,
-  );
-  await screen.getByRole("button", { name: `Switch to ${b}` }).click();
-  await expect.element(screen.getByText(b)).toBeInTheDocument();
-  expect(store.getDraftSession(draftId)?.envMode).toBe("worktree");
-});
-
 it("keeps a workspace the user picked when the draft switches machine by hand", async () => {
   const { b, draftId, input, store } = draftRoutingSetup();
   resources.projects = resources.projects.map((project) =>
@@ -611,64 +497,3 @@ it("keeps a workspace the user picked when the draft switches machine by hand", 
   await expect.element(screen.getByText(b)).toBeInTheDocument();
   expect(store.getDraftSession(draftId)?.envMode).toBe("local");
 });
-
-it.each(["deleted", "moved"] as const)(
-  "checks the destination again when the project was %s during the default read",
-  async (change) => {
-    const { a, b, draftId, input, store } = draftRoutingSetup();
-    const pending = Atom.make(AsyncResult.initial<ProjectReadFileResult, never>());
-    const moved = projectFileAtom('{"defaultThreadEnvMode":"worktree"}');
-    resources.getProjectFileQueryAtom.mockImplementation((_environmentId, root) =>
-      root === "/workspace/moved" ? moved : pending,
-    );
-    store.setDraftThreadContext(draftId, { envMode: "local" });
-
-    await using screen = await render(
-      <Harness input={{ ...input, automaticEnvironment: false }} />,
-    );
-    await screen.getByRole("button", { name: `Switch to ${b}` }).click();
-    const send = screen.getByRole("button", { name: "Send", exact: true });
-    await expect.element(send).toBeDisabled();
-    await act(async () => {
-      resources.projects = resources.projects.flatMap((project) => {
-        if (project.environmentId !== b) return [project];
-        return change === "deleted" ? [] : [{ ...project, workspaceRoot: "/workspace/moved" }];
-      });
-      for (const listener of resources.projectListeners) listener(readProjects());
-    });
-    await expect.element(send).toBeEnabled();
-    expect(store.getDraftSession(draftId)).toMatchObject({
-      environmentId: change === "moved" ? b : a,
-      envMode: change === "moved" ? "worktree" : "local",
-    });
-    expect(store.getComposerDraft(draftId)?.prompt).toBe("Keep this prompt");
-  },
-);
-
-it.each(["leave the draft", "choose automatic routing", "switch to another machine"] as const)(
-  "stops watching the destination when users %s before the default loads",
-  async (action) => {
-    const { a, b, input } = draftRoutingSetup();
-    const pending = Atom.make(AsyncResult.initial<ProjectReadFileResult, never>());
-    const settled = projectFileAtom("{}");
-    resources.getProjectFileQueryAtom.mockImplementation((environmentId) =>
-      environmentId === b ? pending : settled,
-    );
-    await using screen = await render(
-      <Harness input={{ ...input, automaticEnvironment: false }} />,
-    );
-    await screen.getByRole("button", { name: `Switch to ${b}` }).click();
-    const send = screen.getByRole("button", { name: "Send", exact: true });
-    await expect.element(send).toBeDisabled();
-    expect(resources.projectListeners.size).toBe(1);
-
-    if (action === "leave the draft") {
-      await screen.unmount();
-    } else {
-      const button = action === "choose automatic routing" ? "Auto balance" : `Switch to ${a}`;
-      await screen.getByRole("button", { name: button, exact: true }).click();
-      await expect.element(send).toBeEnabled();
-    }
-    expect(resources.projectListeners.size).toBe(0);
-  },
-);

@@ -2474,6 +2474,79 @@ describe("composerDraftStore model seed migration", () => {
       vi.useRealTimers();
     }
   });
+
+  it("opens a stored draft that asked for a new worktree in the current folder", async () => {
+    vi.useFakeTimers();
+    try {
+      const storage = useComposerDraftStore.persist.getOptions().storage;
+      expect(storage).toBeDefined();
+      storage?.setItem(COMPOSER_DRAFT_STORAGE_KEY, {
+        version: 8,
+        state: {
+          draftsByThreadKey: {},
+          draftThreadsByThreadKey: {
+            [typedDraftId]: {
+              ...draftThread(typedThreadId),
+              envMode: "worktree",
+              worktreePath: null,
+              branch: "main",
+              startFromOrigin: true,
+            },
+          },
+          logicalProjectDraftThreadKeyByLogicalProjectKey: { [logicalProjectKey]: typedDraftId },
+          stickyModelSelectionByProvider: {},
+          stickyActiveProvider: null,
+        },
+      } as never);
+      await vi.advanceTimersByTimeAsync(300);
+
+      await useComposerDraftStore.persist.rehydrate();
+
+      expect(useComposerDraftStore.getState().getDraftSession(typedDraftId)).toMatchObject({
+        envMode: "local",
+        branch: null,
+        startFromOrigin: false,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a stored draft that is already in a worktree", async () => {
+    vi.useFakeTimers();
+    try {
+      const storage = useComposerDraftStore.persist.getOptions().storage;
+      expect(storage).toBeDefined();
+      storage?.setItem(COMPOSER_DRAFT_STORAGE_KEY, {
+        version: 8,
+        state: {
+          draftsByThreadKey: {},
+          draftThreadsByThreadKey: {
+            [typedDraftId]: {
+              ...draftThread(typedThreadId),
+              envMode: "worktree",
+              worktreePath: "/tmp/worktrees/feature",
+              branch: "feature",
+            },
+          },
+          logicalProjectDraftThreadKeyByLogicalProjectKey: { [logicalProjectKey]: typedDraftId },
+          stickyModelSelectionByProvider: {},
+          stickyActiveProvider: null,
+        },
+      } as never);
+      await vi.advanceTimersByTimeAsync(300);
+
+      await useComposerDraftStore.persist.rehydrate();
+
+      expect(useComposerDraftStore.getState().getDraftSession(typedDraftId)).toMatchObject({
+        envMode: "worktree",
+        worktreePath: "/tmp/worktrees/feature",
+        branch: "feature",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 function createMockStorage() {

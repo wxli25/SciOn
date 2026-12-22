@@ -71,7 +71,6 @@ import {
 } from "@t3tools/shared/composerContextClipboard";
 import { newMessageId, newThreadId } from "~/lib/utils";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-import { readPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import {
   beginBackgroundDraftSubmissionByRef,
@@ -1786,15 +1785,9 @@ export function useComposerSend(input: ComposerSendInput) {
     const { result: ready, draftReady } = await waitBeforeSend(refresh);
     if (ready && draftReady) return onSendLatest(...args);
   };
-  const sendWithEnvironmentRefreshLatest = useStableCallback(sendWithEnvironmentRefresh);
   const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {
     args[0]?.preventDefault();
-    const workspaceDefault =
-      draftId && !sendInFlightRef.current ? readPendingWorkspaceDefault(draftId) : null;
-    if (workspaceDefault === null) return sendWithEnvironmentRefresh(...args);
-    const { draftReady, sameRoute } = await waitBeforeSend(workspaceDefault);
-    if (!draftReady || !sameRoute) return;
-    return sendWithEnvironmentRefreshLatest(...args);
+    return sendWithEnvironmentRefresh(...args);
   };
   // No load-balancing refresh: it bails once the draft is no longer displayed, which is the
   // only time a detached send runs, so the draft keeps the environment it was dictated for.

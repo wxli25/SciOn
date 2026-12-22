@@ -1431,10 +1431,8 @@ function normalizeDraftThreadEnvMode(
   value: unknown,
   fallbackWorktreePath: string | null,
 ): DraftThreadEnvMode {
-  if (value === "local" || value === "worktree") {
-    return value;
-  }
-  return fallbackWorktreePath ? "worktree" : "local";
+  if (!fallbackWorktreePath) return "local";
+  return value === "local" ? "local" : "worktree";
 }
 
 function projectDraftKey(projectRef: ScopedProjectRef): string {
@@ -1850,8 +1848,14 @@ function normalizePersistedDraftThreads(
       const createdAt = candidateDraftThread.createdAt;
       const branch = candidateDraftThread.branch;
       const worktreePath = candidateDraftThread.worktreePath;
-      const startFromOrigin = candidateDraftThread.startFromOrigin === true;
       const normalizedWorktreePath = typeof worktreePath === "string" ? worktreePath : null;
+      const envMode = normalizeDraftThreadEnvMode(
+        candidateDraftThread.envMode,
+        normalizedWorktreePath,
+      );
+      // The stored branch was the base for a worktree that will no longer be created.
+      const droppedNewWorktree = candidateDraftThread.envMode === "worktree" && envMode === "local";
+      const startFromOrigin = !droppedNewWorktree && candidateDraftThread.startFromOrigin === true;
       const checkoutPullRequest = normalizePersistedCheckoutPullRequest(
         candidateDraftThread.checkoutPullRequest,
       );
@@ -1898,9 +1902,9 @@ function normalizePersistedDraftThreads(
           candidateDraftThread.interactionMode === "default"
             ? candidateDraftThread.interactionMode
             : DEFAULT_INTERACTION_MODE,
-        branch: typeof branch === "string" ? branch : null,
+        branch: !droppedNewWorktree && typeof branch === "string" ? branch : null,
         worktreePath: normalizedWorktreePath,
-        envMode: normalizeDraftThreadEnvMode(candidateDraftThread.envMode, normalizedWorktreePath),
+        envMode,
         startFromOrigin,
         ...(candidateDraftThread.workspaceExplicit === true ? { workspaceExplicit: true } : {}),
         ...(candidateDraftThread.environmentSelection === "manual" ||
