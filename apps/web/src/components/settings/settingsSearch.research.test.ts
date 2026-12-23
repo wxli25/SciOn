@@ -31,10 +31,7 @@ it("finds no row on a page it leaves out", () => {
   const unlisted = SETTINGS_SEARCH_ITEMS.filter((item) => !isSettingsPageListed(item.to));
   expect(new Set(unlisted.map((item) => item.to))).toEqual(
     new Set([
-      "/settings/diffs",
       "/settings/projects",
-      "/settings/source-control",
-      "/settings/worktrees",
       "/settings/connections",
       "/settings/access",
       "/settings/scheduled-tasks",
@@ -47,9 +44,6 @@ it("finds no row on a page it leaves out", () => {
     ).not.toContain(item.id);
   }
   expect(searchSettings("theme").length).toBeGreaterThan(0);
-  expect(searchSettings("Clone into host folders").map((item) => item.id)).not.toContain(
-    "ghq-clone-layout",
-  );
 });
 
 it("finds the research folders and output language on the Research page", () => {
@@ -71,13 +65,7 @@ it("opens no page the sidebar leaves out, except a subject's settings", () => {
       path === "/settings/projects" || isSettingsPageListed(path as SettingsPath),
     );
   }
-  for (const path of [
-    "/settings/source-control",
-    "/settings/worktrees",
-    "/settings/connections",
-    "/settings/access",
-    "/settings/scheduled-tasks",
-  ])
+  for (const path of ["/settings/connections", "/settings/access", "/settings/scheduled-tasks"])
     expect(isSettingsPageOpen(path), path).toBe(false);
   // Pages reached from a link on another page.
   for (const path of ["/settings/diagnostics", "/settings/open-source-licenses"])

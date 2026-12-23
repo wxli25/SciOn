@@ -1,11 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  EnvironmentId,
-  makeProviderSettingsSchema,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
-import { UNKNOWN_SOURCE_CONTROL_CLIENT } from "@t3tools/client-runtime/source-control-clients";
-import * as Schema from "effect/Schema";
+import { EnvironmentId } from "@t3tools/contracts";
 import { decodeMsg } from "gt-react";
 
 import zh from "../../i18n/translations/zh.json";
@@ -21,8 +15,6 @@ import {
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
   SETTINGS_SEARCH_ITEMS,
-  sourceControlHostSearchItems,
-  sourceControlHostSettingsSearchId,
   type SettingsSearchItem,
 } from "./settingsSearch";
 
@@ -79,22 +71,22 @@ describe("searchSettings", () => {
     expect(searchSettings("long lines", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     const spanish = (message: string) => (message === "Word wrap" ? "Ajuste de línea" : message);
     expect(searchSettings("ajuste", ITEMS, spanish).map((item) => item.id)).toEqual(["word-wrap"]);
-    const sourceControlItems: ReadonlyArray<SettingsSearchItem> = [
-      { id: "commit-style", title: "Commit style", to: "/settings/source-control" },
+    const contextualNavItems: ReadonlyArray<SettingsSearchItem> = [
+      { id: "commit-style", title: "Commit style", to: "/settings/access" },
     ];
     for (const [section, nav] of [
       ["Versionshantering och ärenden", "Versioner och ärenden"],
       ["Page title", "Navigation: localized suffix"],
     ] as const) {
       const translate = (message: string) =>
-        message === SETTINGS_NAV_LABELS["/settings/source-control"]
+        message === SETTINGS_NAV_LABELS["/settings/access"]
           ? nav
-          : message === SETTINGS_SECTION_LABELS["/settings/source-control"]
+          : message === SETTINGS_SECTION_LABELS["/settings/access"]
             ? section
             : message;
       for (const query of [section, nav]) {
         expect(
-          searchSettings(query, sourceControlItems, translate).map((item) => item.id),
+          searchSettings(query, contextualNavItems, translate).map((item) => item.id),
           query,
         ).toEqual(["commit-style"]);
       }
@@ -166,7 +158,6 @@ describe("searchSettings", () => {
     }
     expect(searchSettings("xyzzy")).toEqual([]);
     const contextualItems: ReadonlyArray<SettingsSearchItem> = [
-      { id: "source", title: "Example", to: "/settings/source-control" },
       { id: "access", title: "Example", to: "/settings/access" },
     ];
     for (const query of ["ci", "md", "min", "io", "eyik"]) {
@@ -207,8 +198,6 @@ describe("searchSettings", () => {
       "network-access",
       "publish-agent-activity",
       "provider-health-check-interval",
-      "source-control-writer-model",
-      "source-control-writing-style",
       "t3-connect",
       "hold-webhooks-while-offline",
       "tailscale-https",
@@ -252,10 +241,6 @@ describe("searchSettings", () => {
 
   it("finds rows by the titles shown on their pages", () => {
     for (const [title, id] of [
-      ["Automatic worktree cleanup", "storage-worktrees"],
-      ["Delete settled worktrees", "storage-worktrees"],
-      ["Delete worktrees with deleted threads", "storage-worktrees"],
-      ["Delete merged worktrees", "storage-worktrees"],
       ["Delete old browser artifacts", "storage-artifacts"],
       ["Delete old rotated logs", "storage-artifacts"],
       ["Custom search URL", "browser-search-engine"],
@@ -392,42 +377,6 @@ describe("auto-settlement search availability", () => {
   });
 });
 
-describe("source control host search items", () => {
-  const definition = {
-    ...UNKNOWN_SOURCE_CONTROL_CLIENT,
-    kind: SourceControlProviderKind.make("example"),
-    label: "Example",
-    searchKeywords: ["sample"],
-    settings: makeProviderSettingsSchema({ apiToken: Schema.String }),
-  };
-
-  it("lists a host by its label, its keywords, and its settings fields", () => {
-    const items = sourceControlHostSearchItems([UNKNOWN_SOURCE_CONTROL_CLIENT, definition]);
-    expect(items.map((item) => decodeMsg(item.title))).toEqual(["Example credentials"]);
-    expect(searchSettings("sample apitoken", items).map((item) => item.id)).toEqual([
-      sourceControlHostSettingsSearchId("example"),
-    ]);
-  });
-
-  it("lists a host with credentials by its accounts, token and CLI", () => {
-    const items = sourceControlHostSearchItems([
-      {
-        ...definition,
-        credentials: {
-          cliName: "ex",
-          cliLabel: "Example CLI",
-          loginCommand: "ex login",
-          tokenEnvVar: "EX_TOKEN",
-          tokenAccess: "access",
-          newTokenUrl: (host) => `https://${host}/tokens`,
-        },
-      },
-    ]);
-    expect(items.map((item) => decodeMsg(item.title))).toEqual(["Example accounts and token"]);
-    expect(searchSettings("ex switch accounts", items)).toHaveLength(1);
-  });
-});
-
 describe("movedSettingsPath", () => {
   it("sends old links to the page their row moved to", () => {
     expect(movedSettingsPath("/settings/general", "text-generation-model")).toBe(
@@ -436,12 +385,7 @@ describe("movedSettingsPath", () => {
     expect(movedSettingsPath("/settings/connections", "authorized-clients")).toBe(
       "/settings/access",
     );
-    expect(movedSettingsPath("/settings/source-control", "worktree-branch-naming")).toBe(
-      "/settings/worktrees",
-    );
-    expect(movedSettingsPath("/settings/appearance", "diff-color-scheme")).toBe("/settings/diffs");
     expect(movedSettingsPath("/settings/connections", "network-access")).toBe("/settings/access");
-    expect(movedSettingsPath("/settings/storage", "storage-worktrees")).toBe("/settings/worktrees");
     expect(movedSettingsPath("/settings/storage", "")).toBe("/settings/maintenance");
     expect(movedSettingsPath("/settings/integrations", "devices")).toBe("/settings/browser");
   });

@@ -2,12 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
-  EnvironmentId,
-  ProjectId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { act, render, stubGlobal } from "../../test/render";
@@ -17,13 +12,6 @@ import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { moveDraftToProject } from "../lib/moveDraftToProject";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { projectEnvironment } from "../state/projects";
-import { sourceControlEnvironment } from "../state/sourceControl";
-
-// These composition cases also exercise the upstream clone and publish dialogs.
-vi.mock("~/researchWorkbench", async (original) => {
-  const { researchWorkbench } = await original<typeof import("~/researchWorkbench")>();
-  return { researchWorkbench: { ...researchWorkbench, sourceControl: true } };
-});
 
 const createdProject = {
   _tag: "Success",
@@ -32,22 +20,19 @@ const createdProject = {
 
 const scopes = vi.hoisted(() => ({
   denied: undefined as string | undefined,
-  sourceControl: undefined as unknown,
   isBrowsePending: false,
-  lookupRepository: vi.fn(),
   createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
   openSubject: vi.fn<() => Promise<void>>(),
   addProject: vi.fn<() => Promise<{ _tag: "Success"; value: { projectId: string } }>>(),
   waitForProject: vi.fn<() => Promise<EnvironmentProject | undefined>>(),
 }));
-const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = false) => {
+const setup = (deniedScope?: string, isBrowsePending = false) => {
   scopes.denied = deniedScope;
-  scopes.sourceControl = sourceControl;
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
   scopes.openSubject.mockReset().mockResolvedValue(undefined);
   scopes.addProject.mockReset().mockResolvedValue({
     _tag: "Success",
-    value: { projectId: "project-cloned" },
+    value: { projectId: "project-added" },
   });
   scopes.isBrowsePending = isBrowsePending;
   scopes.waitForProject.mockReset().mockResolvedValue(undefined);
@@ -84,20 +69,16 @@ vi.mock("../hooks/useHandleNewThread", () => ({
 }));
 vi.mock("../connection/useDesktopLocalBootstraps", () => ({ useDesktopLocalBootstraps: () => [] }));
 vi.mock("../state/use-atom-command", () => ({
-  // The add-project destination step starts a clone and follows its project id.
   useAtomCommand: (command: unknown) =>
     command === projectEnvironment.createNew
       ? scopes.createNewProject
       : command === projectEnvironment.create
         ? scopes.addProject
-        : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+        : async () => ({ _tag: "Success", value: undefined }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
-  // Doubles as the add-project folder scan, which finds nothing to track.
-  useAtomQueryRunner: (family: unknown) =>
-    family === sourceControlEnvironment.repository
-      ? scopes.lookupRepository
-      : async () => ({ _tag: "Success", value: { folders: [] } }),
+  // The add-project folder scan finds nothing to track.
+  useAtomQueryRunner: () => async () => ({ _tag: "Success", value: { folders: [] } }),
 }));
 vi.mock("../state/environments", async (original) => ({
   ...(await original<typeof import("../state/environments")>()),
@@ -150,7 +131,7 @@ vi.mock("../state/filesystem", async (original) => ({
 vi.mock("../state/query", async (original) => ({
   ...(await original<typeof import("../state/query")>()),
   useEnvironmentQuery: () => ({
-    data: scopes.sourceControl,
+    data: undefined,
     isLoading: false,
     isPending: scopes.isBrowsePending,
   }),
@@ -160,7 +141,7 @@ vi.mock("./settings/useAvailableSettingsSearchItems", () => ({
 }));
 
 // The real palette and Base UI input must agree that confirming composition is typing.
-describe.each(["repository", "folder", "destination"] as const)("add-project %s", (step) => {
+describe("add-project folder", () => {
   it.each([
     { isComposing: true, keyCode: 13 },
     { isComposing: false, keyCode: 229 },
@@ -168,15 +149,9 @@ describe.each(["repository", "folder", "destination"] as const)("add-project %s"
     setup();
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
     await act(() => openCommandPalette({ open: "add-project" }));
-    await page
-      .getByText(step === "folder" ? "Open local folder" : "Git URL", { exact: true })
-      .click();
+    await page.getByText("Open local folder", { exact: true }).click();
     const input = () => page.getByRole("combobox");
-    if (step === "destination") {
-      await input().fill("https://example.com/team/project.git");
-      await userEvent.keyboard("{Enter}");
-    }
-    const value = step === "repository" ? "https://example.com/team/計画.git" : "/workspace/計画";
+    const value = "/workspace/計画";
     await input().fill(value);
     const event = new KeyboardEvent("keydown", {
       key: "Enter",
@@ -187,13 +162,8 @@ describe.each(["repository", "folder", "destination"] as const)("add-project %s"
     await act(() => input().element().dispatchEvent(event));
     expect(event.defaultPrevented).toBe(false);
     await expect.element(input()).toHaveValue(value);
-    if (step === "repository") {
-      await userEvent.keyboard("{Enter}");
-      await expect.element(input()).toHaveValue("/workspace/計画");
-    } else {
-      await userEvent.keyboard("{Enter}");
-      await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
-    }
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
   });
 });
 
@@ -203,7 +173,7 @@ it.each([
 ])(
   "Tab with nothing to complete in the folder path: %j",
   async ({ isBrowsePending, leavesInput }) => {
-    setup(undefined, undefined, isBrowsePending);
+    setup(undefined, isBrowsePending);
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
     await act(() => openCommandPalette({ open: "add-project" }));
     await page.getByText("Open local folder", { exact: true }).click();
@@ -231,7 +201,6 @@ it.each([
     keys: "{ArrowDown}",
     description: /Add.*(Ctrl|⌘) Enter/,
   },
-  { step: "repository", source: "Git URL", keys: "", description: /Continue.*Enter/ },
   { step: "new project", source: "New subject", keys: "", description: /Create.*Enter/ },
   {
     step: "permission-blocked folder",
@@ -239,13 +208,6 @@ it.each([
     keys: "",
     deniedScope: AuthOrchestrationOperateScope,
     description: "This connection cannot add subjects.",
-  },
-  {
-    step: "permission-blocked destination",
-    source: "Git URL",
-    keys: "https://example.com/team/project.git{Enter}",
-    deniedScope: AuthSourceControlWriteScope,
-    description: "This connection needs permission to write source control and add subjects.",
   },
 ])(
   "tells screen readers how to submit the $step step",
@@ -274,21 +236,21 @@ it("keeps the caret in place when an edit briefly makes the folder path not a pa
   await expect.element(input()).toHaveValue("/wworkspace/project");
 });
 
-it.each([
-  { flow: "Git URL", value: "https://github.com/pingdotgg/t3code.git", submit: "Continue (Enter)" },
-  { flow: "New subject", value: "demo-tab-order", submit: /^Create \(/ },
-])("moves focus from the $flow input to its enabled submit button on Tab", async (step) => {
-  setup();
-  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
-  await act(() => openCommandPalette({ open: "add-project" }));
-  await page.getByText(step.flow, { exact: true }).click();
-  const input = page.getByRole("combobox");
-  await input.fill(step.value);
-  const submit = page.getByRole("button", { name: step.submit });
-  await expect.element(submit).toBeEnabled();
-  await userEvent.keyboard("{Tab}");
-  await expect.element(submit).toHaveFocus();
-});
+it.each([{ flow: "New subject", value: "demo-tab-order", submit: /^Create \(/ }])(
+  "moves focus from the $flow input to its enabled submit button on Tab",
+  async (step) => {
+    setup();
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    await act(() => openCommandPalette({ open: "add-project" }));
+    await page.getByText(step.flow, { exact: true }).click();
+    const input = page.getByRole("combobox");
+    await input.fill(step.value);
+    const submit = page.getByRole("button", { name: step.submit });
+    await expect.element(submit).toBeEnabled();
+    await userEvent.keyboard("{Tab}");
+    await expect.element(submit).toHaveFocus();
+  },
+);
 
 async function submitProjectAdd(source: string, input: string, draftId?: DraftId) {
   await act(() => openCommandPalette({ open: "add-project", ...(draftId && { draftId }) }));
@@ -342,11 +304,11 @@ it("keeps the view the user went back to when a folder add finishes late", async
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
   const finish = await startLateProjectAdd("Open local folder", "/workspace/existing");
   await page.getByRole("combobox").fill("");
-  await expect.element(page.getByText("Git URL", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("New subject", { exact: true })).toBeVisible();
 
   await finish();
   expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
-  expect(page.getByText("Git URL", { exact: true }).element()).toBeVisible();
+  expect(page.getByText("New subject", { exact: true }).element()).toBeVisible();
 });
 
 it.each(["/", "/?panel=files"])(

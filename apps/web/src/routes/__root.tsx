@@ -26,7 +26,6 @@ import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAp
 import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
 import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
-import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
 import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcomeCoordinator";
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
@@ -158,15 +157,10 @@ function RootRouteBranch() {
       <ReopenClosedViewShortcut />
       <ConfirmDialogHost />
       <CustomSnoozeDialogHost />
-      {/* SciOn mounts none of the hosts below: what opens each of them is switched off. */}
+      {/* SciOn does not mount the host below: what opens it is switched off. */}
       {researchWorkbench.remoteConnections ? (
         <>
           <AddProjectToMachineDialogHost />
-        </>
-      ) : null}
-      {researchWorkbench.sourceControl ? (
-        <>
-          <ProjectCloneToastCoordinator />
         </>
       ) : null}
       {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}

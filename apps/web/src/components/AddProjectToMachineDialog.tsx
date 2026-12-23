@@ -40,7 +40,6 @@ import { seedDraftModelSelection } from "../lib/seedDraftModelSelection";
 import { newProjectId } from "../lib/utils";
 import { readProject, subscribeProject, useProject } from "../state/entities";
 import { useEnvironments } from "../state/environments";
-import { holdProjectCloneToasts, silenceProjectCloneToasts } from "../state/projectClones";
 import { projectEnvironment } from "../state/projects";
 import { useDebouncedValue } from "../state/queries";
 import { useEnvironmentQuery } from "../state/query";
@@ -229,11 +228,6 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
     }
     setSubmitting(true);
     setError(null);
-    const requestedId = newProjectId();
-    // The clone list can arrive before the start reply.
-    const releaseToastHold = holdProjectCloneToasts(
-      scopeProjectRef(target.environmentId, requestedId),
-    );
     try {
       const projectId = await addProjectToMachine(
         {
@@ -243,7 +237,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
             project.workspaceRoot,
           ),
           target: { environmentId: target.environmentId, label: target.label },
-          projectId: requestedId,
+          projectId: newProjectId(),
           title: project.title,
           remoteUrl,
           destinationPath: destinationPath.trim(),
@@ -255,16 +249,12 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
         const targetRef = scopeProjectRef(target.environmentId, projectId);
         close();
         if (request.onReady) request.onReady(targetRef);
-        else {
-          silenceProjectCloneToasts(targetRef);
-          openClonedProject(targetRef);
-        }
+        else openClonedProject(targetRef);
       }
     } catch (cause) {
       setError(thrownErrorMessage(cause, m) ?? gt("Could not start the clone."));
       setSubmitting(false);
     }
-    releaseToastHold();
   };
 
   return (

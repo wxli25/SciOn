@@ -36,7 +36,7 @@ function createSettingsRouter(initialEntry = "/settings/general") {
   const general = createRoute({ getParentRoute: () => settings, path: "general" });
   const projects = createRoute({ getParentRoute: () => settings, path: "projects" });
   const integrations = createRoute({ getParentRoute: () => settings, path: "integrations" });
-  const sourceControl = createRoute({ getParentRoute: () => settings, path: "source-control" });
+  const maintenance = createRoute({ getParentRoute: () => settings, path: "maintenance" });
   const providers = createRoute({
     getParentRoute: () => settings,
     path: "providers",
@@ -64,7 +64,7 @@ function createSettingsRouter(initialEntry = "/settings/general") {
         general,
         projects,
         integrations,
-        sourceControl,
+        maintenance,
         providers,
         scheduledTasks,
       ]),
@@ -93,7 +93,7 @@ describe("settings scope navigation", () => {
     await router.navigate({ to: "/settings/integrations", hash: "", replace: true });
     expect(router.state.location.search).toEqual(checkoutSearch);
     expect(router.state.location.hash).toBe("");
-    await router.navigate({ to: "/settings/source-control", hash: "source-control-writing-style" });
+    await router.navigate({ to: "/settings/maintenance", hash: "source-control-writing-style" });
     expect(router.state.location.search).toEqual(checkoutSearch);
     expect(router.state.location.hash).toBe("source-control-writing-style");
     await router.navigate({ to: "/settings/projects", hash: "project-defaults" });
@@ -268,7 +268,7 @@ describe("settings scope navigation", () => {
       expect(matched?.machine).toBe("machine" in expected ? expected.machine : undefined);
       expect(matched?.checkout).toBeUndefined();
       // Navigate straight from the uncleaned URL to exercise retainSettingsScope on client navigation.
-      await router.navigate({ to: "/settings/source-control" });
+      await router.navigate({ to: "/settings/maintenance" });
       expect(router.state.location.search).toEqual(expected);
     }
   });
@@ -302,7 +302,7 @@ describe("scheduled task scope navigation", () => {
     await router.navigate({ to: "/settings/scheduled-tasks" });
     await router.navigate({
       from: "/settings",
-      to: "/settings/source-control",
+      to: "/settings/maintenance",
       search: (prev) => prev,
     });
     expect(router.state.location.search).toEqual({ machine: "remote-server" });
@@ -332,7 +332,7 @@ describe("scheduled task scope navigation", () => {
       expect(matched?.taskId).toBe(
         "taskId" in expectedMatched ? expectedMatched.taskId : undefined,
       );
-      await router.navigate({ to: "/settings/source-control" });
+      await router.navigate({ to: "/settings/maintenance" });
       expect(router.state.location.search).toEqual(expectedNavigated);
     }
   });

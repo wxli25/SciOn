@@ -1569,8 +1569,6 @@
   "55c0ee6932df7c18": "Enter subject path (e.g. ~/research/my-topic)",
   "e1a353c384c700f1": "Search...",
   "a187fb9d1ecd8454": "Enter path (e.g. ~/research/my-topic)",
-  "8b2568d16b3c4862": "Enter Git clone URL",
-  "b405e5c74b9171a4": "Enter {source} repository ({hint})",
   "711be1156ddc8f81": "Change theme",
   "d1cfebdc64096517": "File picker",
   "f017860c493e57ae": "Search subject contents",
@@ -1580,10 +1578,6 @@
   "264d9bfa6806e746": "Browse a folder on disk",
   "c7ab66977b186c18": "New subject",
   "ea8e2783dd98b4c5": "Create a local subject folder",
-  "298a89c7f047146f": "{source} repository",
-  "31ee8679b5c7b22b": "Clone from a remote URL",
-  "7d16bbddb4ffae49": "Clone {source} {hint}",
-  "4ba121fae8d68d16": "Open Settings -> Source control to configure this provider.",
   "9b716cd83af188fb": "Sources",
   "81a3f8580a37f609": "Environment unavailable",
   "59e45b02b09e183d": "{environment} is not connected.",
@@ -1616,46 +1610,26 @@
   "abd25df861b2fd3a": "Failed to unarchive subject",
   "ec5cb708fd964dc0": "Cannot add subject",
   "9d94eda016091f21": "This connection cannot add subjects.",
-  "f807845a21f3ed62": "Repository name incomplete",
-  "7ff1a34a54fd254b": "Repository lookup failed",
-  "165e4907c2f1c99e": "Clone unavailable",
-  "c117c91312c8034b": "This connection needs permission to write source control and add subjects.",
   "248bc04cf6af4c45": "Clone failed",
   "5f25178eda152381": "Failed to open subject",
-  "85306df093b4c1e1": "Select where to clone",
-  "00a3ea73238e6fe5": "Options",
-  "7af67e84de71c3d6": "Create private repository",
-  "a38e643c4e6e3b57": "Create private repository on {host}",
-  "597278551d5bdc78": "Your {host} account",
-  "0eefaf4f6e43c290": "Create & Clone",
-  "c7584afcc1667aae": "Clone",
   "c5a30ed9422a5f27": "Create & Add",
   "dbc4887cf9155158": "Add",
   "2630e7b58f5f271b": "Continue",
-  "6d405b7a03ec4926": "Lookup",
   "e6351fc3045942f8": "Thread search is unavailable on this server.",
   "33d63dbdb6f29827": "Update the server to enable it.",
   "c009af96b5177548": "Unable to run command",
   "4d5ecbb9f076fe6e": "An unexpected error occurred.",
   "e3b82ba83c6e4c2a": "Could not add WSL subject",
   "c2de1f8ef4e99281": "Start the matching WSL backend, then choose the folder again.",
-  "823df676ca5a355b": "Choose a folder in the environment the repository is cloned into.",
   "d6bdb703a75da170": "Creating",
   "bbecac783d914b1d": "Create",
   "3b6d6a1134e3398c": "Create ({shortcut})",
-  "0b3768657d3d4e30": "{action} (Enter)",
-  "58ce0b4b1aebebe5": "Cloning",
-  "7d68e91ca1f1bd5e": "Toggle",
   "e0fa959d80ac0d81": "Select",
   "77978c88cb189298": "Open in {app}",
   "d894f6cb29f7a3ea": "Back",
-  "bee3be75a8aeda74": "Enter a Git clone URL and press Enter to continue.",
-  "a92130f53da62803": "Enter a repository path and press Enter to look it up.",
-  "55f8c06adf17ca74": "Choose a destination path and press Enter to clone.",
   "2512349e2db69f20": "Press Enter to create this folder and add it as a subject.",
   "889266d70ae46113": "Searching thread messages…",
   "82fef397e837ceb0": "Couldn't search thread messages.",
-  "1fe6afb5ec4534b7": "Setup Required",
   "cd33738b793eb8a6": [
     "New thread in",
     " ",
@@ -1671,12 +1645,10 @@
   ],
   "dbc0288da29ce1d4": "Searching messages…",
   "360702bf29668cf7": "Loading folders...",
-  "159c7333f9276090": "Host for the new repository",
   "63a1741dd56c681b": "Creates {path}",
   "cef115822cc61afa": "Creates {path} on {environment}",
   "05eb54ba58e3d37b": "Goes in {root}",
   "42df29db7df79d71": "Goes in {root} on {environment}",
-  "640914bc91985c4c": "Repository",
   "50582c6b45965a9f": "Navigate",
   "9db16884c1c9d324": "Back",
   "480646ceb98c7163": "Close",
@@ -1806,11 +1778,8 @@
   "b11375ba00e506b5": "Cloning {name}",
   "00ad8aeed0a6c461": "Cancel",
   "f10d1278b1a29dae": "Failed to cancel clone",
-  "046759be4571cf85": "Cloned {name}",
-  "d4d772c9f686b156": "Open subject",
   "aa5674d75dc47395": "Cancelled cloning {name}",
   "3c38548cbd950933": "Failed to clone {name}",
-  "a177a5a05d580209": "The clone failed.",
   "1c79d42e902ff431": "Retry",
   "5952671c8cf107c6": "Failed to retry clone",
   "e38625a1d25c98c6": "Remove subject",
@@ -2099,9 +2068,6 @@
   "8f109e64ea66ebaf": "Failed to copy text to the clipboard.",
   "3444fc0e046baae6": "Clipboard API is unavailable while reading text.",
   "ec2160de6dd9c8d3": "Failed to read text from the clipboard.",
-  "433bd7a75c28a858": "Could not create the {label} repository",
-  "181a251357eeca66": "{error} Use Publish Repository in the Git menu to try again.",
-  "fc6379bdbd00c0a3": "Published to {label}",
   "4e398cd28cfedf27": "Could not create the subject",
   "3ca310078cbcad3a": "Created {name}",
   "4d914be9dfe6b924": "Created {name} without a first commit",
@@ -4883,22 +4849,8 @@
   "d13f97c11d2f322b": "Reset all",
   "fb4516dffeebe159": "Done",
   "cc310b2ec0179edf": "Configure background activity",
-  "e116ed85458b6613": "Static prefix",
-  "575ae567e3b6ca3d": "Semantic prefix",
   "6675de66f9b3f71d": "Custom instructions",
-  "688e74dbf5037a5f": "Choose how new worktree branches are named from your first message.",
-  "ee73c6d54510a572": "The model chooses a prefix that describes the work, such as feat/add-search, fix/login-timeout, or refactor/auth.",
-  "f818040c75078d53": "Reset branch naming to default",
-  "2c82cf0bf586ddd8": "Worktree branch naming",
-  "bff8a0d14cb10f17": "Branch prefix",
-  "4e33e869882b8ef3": "For example, t3 or t3/ produces t3/add-search. Leave empty for no prefix.",
-  "fc32aa5738bccb9a": "Reset branch prefix to default",
-  "452b86cb8c4e0432": "No prefix",
-  "abcdead6f7529103": "Branch naming instructions",
-  "820d2f52218914ef": "Appended to the naming prompt. The model returns the complete branch name; no prefix or suffix is added.",
-  "41126a14bd7ce52b": "Reset branch naming instructions to default",
   "011a880d28ad813b": "Mixed. Enter instructions to apply to all selected targets.",
-  "a8edab62f7a0e5dc": "Use julius/ followed by the issue ID and a short description.",
   "eb61b42f989896b8": "{domains} and {last}",
   "fa338b04cd05c0cf": "{count, plural, one {{domains} and {count} more} other {{domains} and {count} more}}",
   "35c482e288f87f27": "no cookies",
@@ -5584,21 +5536,6 @@
   "5bc9f9650f7c0cc6": "Default permissions for new threads. Subjects can override them.",
   "367269c9abaa3d2c": "Reset default permissions to default",
   "369554d95bf3fc1e": "Default permissions",
-  "abe5615aea30066d": "Automatically pull",
-  "2afc3ce55aff4155": "Keeps this subject's default branch current when the checkout has no local changes or commits.",
-  "852bfc54a2289718": "Keeps the default branch current when the checkout has no local changes or commits. Subjects can override it.",
-  "1a58c587c585a39e": "Reset default automatic pull to default",
-  "4f2a1d5aef3f73a5": "Reset automatic pull to off",
-  "0c8037e10e1354fa": "Default automatic pull",
-  "553f7007fe9693e2": "Remove recognized agent credit lines from merge and squash messages on hosts that support it, keeping human co-authors. Includes auto-merge. Excludes merge queues, stack merges, and existing commits.",
-  "f90a903847ac4a4d": "Reset agent credit removal to default",
-  "edf48fd6b2e8f9df": "Keep agent credits",
-  "efb65f53a2382026": "Remove agent credits when merging",
-  "d3a0bb1848be95d8": "How new worktrees in this subject populate git submodules.",
-  "d91ff878854ebae5": "How new worktrees populate git submodules. Subjects and their t3.json can override it.",
-  "74a80f6d7962be21": "Reset worktree submodules to default",
-  "1c97d5a78ca1fdb6": "Worktree submodules",
-  "a22721e847136f21": "Unavailable",
   "2c2b437431e4cd1d": "No providers available",
   "fff0192f66f279e1": "Searching subject files…",
   "d559adda9ad3845b": "Indexing subject files…",
@@ -6582,22 +6519,12 @@
   "cffe3d745e6c9e34": "Reset screen reader announcements to default",
   "45d544caaabd1a31": "Start the window title with the thread's status, like Needs approval, and its name, so screen readers read them first when you switch apps. Taskbars, shared screens, and time trackers see it too.",
   "a44c3a64fb82f86c": "Reset screen reader window title to default",
-  "dcc57e043ff432b7": "Choose colors for additions and deletions, including change counts.",
-  "6dd6203c74354420": "Reset diff colors to default",
-  "2f019f0b4e55d916": "Blue & orange",
-  "5ca2302ec416f499": "Red & green",
-  "8063eba66d3eac2f": "Diffs",
-  "ccf8b1be97e2ad94": "Set whether the diff panel ignores whitespace-only edits by default.",
-  "7fa43ec1cf9714f1": "Reset diff whitespace changes to default",
-  "6272d601c80c5082": "Hide whitespace changes by default",
   "c5424f09d77138ff": "When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.",
   "3e99c5c14f4939c8": "Reset compact idle threads to default",
   "d52b3d6bf9f2a013": "Mixed",
   "a03bb435fc10efd5": "New subjects",
   "ad765161ee255ddc": "Leave empty to use \"~/\" when the Add Subject browser opens.",
   "af0e4b58e345c0a9": "Reset add subject base directory to default",
-  "6fc9e5e722cf3c73": "Clones go to github.com/owner/repo under the folder above, like ghq.",
-  "bee548d674abd0d2": "Reset clone into host folders to default",
   "ef27c4211844aef9": "Snooze",
   "4df30d44eb0b0728": "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
   "0769f91ca46e3003": "Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.",
@@ -6647,8 +6574,6 @@
   "c711b55bc1500f08": "Steer",
   "e79128045796685d": "Side panel",
   "d81dc62319ba223e": "Main view",
-  "54139af0114a2729": "Red & green (default)",
-  "8d4a851d370639e4": "Blue & orange",
   "126a28a1ad4b2d57": "Connect an environment to choose its text generation model.",
   "5fe5a45199fa9c07": "No text generation providers available.",
   "99ceba64591c9257": "View diagnostics",
@@ -6861,31 +6786,19 @@
   "1738f499d0c9cf60": "Research",
   "fa19046edd6cfbd4": "Appearance",
   "afda415d2d75a5d3": "Chat",
-  "4beeab8d1814b251": "Diffs & pull requests",
   "2ab325baee3ec9a3": "Scheduled tasks",
-  "a4380762611c94e4": "Source control",
   "4889f7885396c26b": "Worktrees",
   "1de0df2b8a4fb96e": "Sharing & access",
   "79b768229c9ef672": "Maintenance",
   "f41ea186c275b56e": "About",
   "af4b7734da1d5ce7": "Voice",
-  "3b00fa94fa415738": "Source control",
   "f2bf529f85e05494": "Sharing & access",
   "7cf24feddad00a5e": "Preferences",
   "58058320796d28f6": "Code",
   "1a07e4d043f5df4e": "Connections",
   "bda5af471ef547e0": "More",
-  "d8cd577c915539bd": "{label} accounts and token",
-  "a5ea998202be1fbc": "{label} credentials",
-  "dedbe2e53ad42127": "Keep worktrees with local changes",
-  "8f636f473e42e657": "any local files uncommitted changes edited tracked files ignored env build output cleanup",
   "09688748bad5da1c": "Delete now",
   "b1c7f74049a4147c": "storage cleanup run now results report removed kept failed",
-  "2678550365a59e17": "Worktree cleanup",
-  "c009c901f3eefe78": "Delete worktrees with deleted threads",
-  "60eb68692e2315a0": "disk storage automatic delete deleted archived threads old inactive merged settled unchanged worktrees retention days subject inherit off custom",
-  "da6138080e9709f7": "Worktree location",
-  "c875f7fa9a48560a": "worktree location folder directory path drive external disk",
   "f9544ac51c5f1e53": "Artifacts and logs",
   "c7254dc82b23d291": "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
   "677510bb271a059d": "Subject defaults and overrides",
@@ -6902,7 +6815,6 @@
   "8f5966eebd2b110f": "appearance colors palette custom import",
   "633ed64e952cca3b": "colors borders interface",
   "9cf8308531b4ff31": "transparent transparency solid menus dialogs composer",
-  "d8d6cfd630cff22d": "red green blue orange additions deletions changes counts palette colorblind",
   "717e49895cfee1c7": "wide full width column layout messages composer monitor",
   "9d5c7430a7ff76cf": "wide full width inline page render chart dashboard artifact centered",
   "5b2da047ce64976b": "customize show hide panel card environment file manager automations lineage usage limits 5 hour weekly quota tokens context window",
@@ -6975,8 +6887,6 @@
   "115c71b4af27f6f7": "data directory folder location path database long-term memory",
   "6ebe7130c2aedf31": "timestamp clock locale system browser os 12 hour 24 hour",
   "23f7dd84f1f777f0": "output token paragraph buffered wait turn legacy",
-  "ae2b01407d954a0c": "Hide whitespace changes",
-  "28595b22d495356e": "diff ignore spaces edits default",
   "5256dd2ed3a24332": "command menu dollar $ slash /",
   "ade91c8927c48175": "composer rich text tiptap bold italic markdown styled wysiwyg",
   "34d74827c2a8b009": "enter return command ctrl multiline prompt new line composer",
@@ -6986,13 +6896,8 @@
   "64f12530d55d2ad1": "resume running active interrupted work restart reboot machine crash desktop update automatically",
   "214a98497c4ed05d": "caffeinate sleep prevent stay awake power laptop lid inhibit",
   "00469926c7027e2d": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
-  "b2ece956b72c4a48": "Submodules",
-  "579153f275a1636f": "git submodule init recursive top-level none worktree t3.json",
-  "88553740587a9beb": "Start from remote",
-  "4a172e139167badc": "new worktrees start remote origin latest fetched branch local",
   "9d499b2af6866620": "Add subject starts in",
   "70bcb8df9015ae2a": "base directory folder browser path home",
-  "061cb86367f49363": "ghq clone destination host owner repository root layout",
   "2bb905a7e7cddff7": "ask before thread pinned section",
   "53390c9ebb75f5d3": "ask before thread second click inline action",
   "a26bd55959bfa3d3": "ask before thread chat history",
@@ -7027,13 +6932,8 @@
   "f6f5c578ec375f63": "links default browser in-app browser external open",
   "e3bc100bd5d2d5a8": "address bar duckduckgo google bing brave kagi ecosia custom url",
   "ee4fbb5b618e0410": "agent opens browser pop into view hide",
-  "12abd0fe135419bc": "auto pull default branch current checkout fast forward upstream",
   "2f251b69a6c324f3": "Git fetch interval",
   "deed4a583dfa2c44": "automatic remote branch refresh background credentials security keys seconds off",
-  "23bbd4c6a9bb0a25": "static semantic prefix custom prompt instructions feat fix refactor chore",
-  "cfcede89d3697aec": "Commit and pull request writing",
-  "c50454606207c947": "repository conventions conventional commits custom instructions commit messages change pr pull request merge request titles descriptions body style prompt write my own",
-  "98de02327747cd0a": "override generated commit change request pr titles descriptions branch bookmark",
   "756e41fd7e0b044c": "tracked folders multi repo workspace code-workspace rescan add folder",
   "c349ea1db3f9e9f1": "Environment icon",
   "18bd7981d6c50994": "machine glyph sidebar mac mini studio laptop desktop server cloud vm",
@@ -7140,319 +7040,7 @@
     },
     " options"
   ],
-  "5a15598cf35f21d5": "Hidden account",
-  "fc3bfdc366686e4b": "Toggle source control account visibility: {account}",
-  "4f3c3b40b25cac07": "Toggle source control account visibility",
-  "9a45e39fc525861b": "Hide {label} accounts",
-  "7a41204a0c474da6": "Reveal {label} accounts",
-  "08bef4c99734eb67": "Use {label} on {host}",
-  "ac84c037d4bef01d": "{label} account for {host}",
-  "0013f3b084afe69b": "Account {number}",
-  "01bc6ecd8046472b": [
-    "Sign in with",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "k": "_gt_value_2",
-        "v": "v"
-      }
-    },
-    " ",
-    "on the server host, then rescan to choose accounts here."
-  ],
-  "e16fcb963aa57134": [
-    "Choose which",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "k": "_gt_value_2",
-        "v": "v"
-      }
-    },
-    " ",
-    "login each ",
-    {
-      "i": 3,
-      "k": "_gt_value_3",
-      "v": "v"
-    },
-    " host uses, or turn a host off."
-  ],
-  "9e8b725de0072098": "Signed in as",
-  "daf8daec701f0863": "Account",
-  "25d2d58cd2a8f103": [
-    "Active ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " account (",
-    {
-      "t": "RedactedLogin",
-      "i": 2
-    },
-    ")"
-  ],
-  "5047a415b9380805": [
-    "Active ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " account"
-  ],
-  "5274057e57269312": [
-    "The chosen login is no longer signed in, so the active ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " ",
-    "login is used."
-  ],
-  "6e72b298ef439944": "Use active login",
-  "720ad3bcd44f1740": [
-    {
-      "t": "RedactedLogin",
-      "i": 1
-    },
-    " ",
-    {
-      "t": "span",
-      "i": 2,
-      "c": [
-        "can't be used: ",
-        {
-          "i": 3,
-          "k": "_gt_value_3",
-          "v": "v"
-        }
-      ]
-    }
-  ],
-  "4a95a2620a1e282c": [
-    {
-      "t": "RedactedLogin",
-      "i": 1
-    },
-    " ",
-    {
-      "t": "span",
-      "i": 2,
-      "c": [
-        "can't be used: ",
-        {
-          "i": 3,
-          "k": "_gt_value_3",
-          "v": "v"
-        },
-        " reports this login as invalid."
-      ]
-    }
-  ],
-  "216ea20c7b110871": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " is set on the server, so it overrides the account chosen here until it is unset."
-  ],
-  "b53527a02b031077": "Clipboard API is unavailable while copying sign-in code.",
-  "a9a5c6fe0166c0e3": "Failed to copy sign-in code to the clipboard.",
-  "f18f93cf2941bfc3": "Signed-in GitHub account",
-  "f7b3ac7ea71b2a41": "Show account",
-  "8de5a4366b58bdba": "Hide account",
-  "362486999f207b7d": "Signed in, but the token saved below is used while it can be read.",
   "9e8db85a88bbfa4a": "Signed in",
-  "4e4ab7e39d3cb684": "Approve the app on GitHub to finish signing in.",
-  "154b0a0947b7f831": "A far higher GitHub API rate limit than a personal token or gh login.",
-  "e860c536bb9cad2d": "Sign in with GitHub",
-  "c97e21dd6897fa79": [
-    "Signed in as",
-    {
-      "t": "RedactedSensitiveText",
-      "i": 1
-    }
-  ],
-  "a9d6996c73500a5c": "Copy code & open GitHub",
-  "4b4a237faa5c3ded": [
-    "Waiting for approval · code expires at ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "795283fe03fcfac4": "Reaches repositories in accounts and organizations that installed the app.",
-  "834dced9a4651f60": "Install on an organization",
-  "d15cc7522e8d9637": "Manage on GitHub",
-  "7813f10f3f534004": "Status unknown",
-  "16ffdd2f02752973": "Toggle {label} details",
-  "2b4e41161a53d6d0": "Offer {label} when adding or publishing a subject",
-  "002c2e4a8d3d9e78": "{label} availability",
-  "516da46e1bc929e2": "Server environment",
-  "c69a143ba3383658": "Could not scan the server environment",
-  "6985d8cfe8f3f2f2": "Nothing detected yet",
-  "5b17411e32ec9ee8": "Install Git on the server, add optional hosting integrations or credentials your workspace needs, then rescan.",
-  "52f500fa58827159": "Rescan server environment",
-  "ae10d34e11064fec": "Version Control",
-  "3bd42b40bd62ca11": "Source control providers",
-  "d6738114d4de6d92": [
-    "Support for ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " is coming soon."
-  ],
-  "babdf7cafe2344e4": [
-    "Not available on this server: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "3d084099adaeed61": "Authenticated",
-  "3dbd16ab0f7ba2b3": [
-    "Available. ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "1bbe294e31d1e6e8": [
-    "Every ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " host is turned off."
-  ],
-  "856bf9625cba9748": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " is not authenticated on this server. Sign in or configure credentials using the",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "k": "_gt_value_3",
-        "v": "v"
-      }
-    },
-    " ",
-    "tool on the server host to enable change request features."
-  ],
-  "25f92ebf1aefb563": [
-    "Could not verify ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ". ",
-    {
-      "i": 2,
-      "k": "_gt_value_2",
-      "v": "v"
-    }
-  ],
-  "64481e76ed30c67f": "Available",
-  "59045f37c3c67266": "Coming Soon",
-  "62512d09e531270a": "Offer when adding or publishing a subject",
-  "03de6915d6392cf4": "Scan",
-  "76a2280b1b70b042": "Or use your own credentials",
-  "027d70661a6fc7ac": "Rescan Git and hosting integrations",
-  "847dfcd39ed0f9a5": "Connect an environment to inspect its version control tools and hosting integrations.",
-  "7b09564f31eb8171": "read and write access to pull requests and contents",
-  "8dd881ec9fd8c074": "{host} token",
-  "4f7ff2645d23d463": "No token saved; the server uses {envVar} or the {cliName} login.",
-  "8ea7a295f2739627": "Saved for {hosts}.",
-  "36c33a32cfe8dc68": [
-    "A token saved here is used before",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "k": "_gt_value_2",
-        "v": "v"
-      }
-    },
-    " ",
-    "and the",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": {
-        "i": 4,
-        "k": "_gt_value_4",
-        "v": "v"
-      }
-    },
-    " ",
-    "login, so ",
-    {
-      "i": 5,
-      "k": "_gt_value_5",
-      "v": "v"
-    },
-    " works without the",
-    " ",
-    {
-      "i": 6,
-      "k": "_gt_value_6",
-      "v": "v"
-    },
-    ". Give it ",
-    {
-      "i": 7,
-      "k": "_gt_value_7",
-      "v": "v"
-    },
-    "."
-  ],
-  "c3b322e041dd88da": "Create a token",
-  "e147ee6a5a38e6cd": "Host",
-  "ded875ce84c22d60": "Token",
-  "9eb2dbf6073def42": "Save",
-  "c9fa149b7a108cd3": "Commit messages and pull request titles and descriptions match each subject's history.",
-  "f512a778a446d715": "Conventional Commit prefixes, with short pull request titles and descriptions.",
-  "5c17613bac933fdc": "Your instructions shape commit messages and pull request titles and descriptions.",
-  "91380075e112c616": "Commits & pull requests",
-  "d927877dfe788c1e": "Reset commit and pull request writing to default",
-  "853e1e7e1b355e80": "Custom commit and pull request instructions for all selected environments",
-  "0038788a6ebd5e09": "Write the instructions each selected environment should use.",
-  "ff43ec87b5a6551f": "Keep commit subjects under 60 characters. Keep pull request descriptions short and plain.",
-  "1d918492dbeb2149": "Custom commit and pull request instructions",
-  "0be8f33d18bb8d07": "Model for commit messages, pull request text, and branch or bookmark names. When disabled, use the text generation model configured for this environment.",
-  "765b4e46f9f60794": "Source control writer model not saved",
-  "80c811c3f3aa47b7": "Writer model not saved",
-  "1d474296596c8f4e": "Use a separate source control writer model",
-  "a126620439bdc9f2": "Apply instructions to all",
-  "ce81a3fa832af18f": "Write custom instructions for all",
-  "61c697969348e228": "Connect an environment to choose its source control writer model.",
   "b0378e3b527213f4": "Auto-detect",
   "1801a747a2340fdb": "{language} unavailable",
   "807d5b4fc4d41cc6": "{language} ({unavailable})",
@@ -7512,13 +7100,7 @@
     " ",
     "/ 30 s"
   ],
-  "b421ab1c80f1ea92": "Any local files",
-  "189c753a02fed5f2": "Uncommitted changes",
-  "8ccc880c41e5e646": "Edited tracked files",
   "dde724d790183148": "{counts} on every machine",
-  "96fde8cda73aa873": "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.",
-  "c7d07d2bed742b25": "Reset worktree location to default",
-  "e40e6d4ec89b5365": "Default",
   "8711a1de99862971": "Decrease {label}",
   "dc96c09cd7c6e3de": "{label} in days",
   "568556fb7ba81f65": "Increase {label}",
@@ -7541,26 +7123,8 @@
   "527a2b6d78ecd186": "Last run",
   "1c2aff0e7746630f": "Update the selected environments to use storage cleanup, or choose a machine that supports it.",
   "10bfcbb24db0e2c3": "Mixed across selected machines",
-  "2ae3b8b8f0d44afe": "Update the selected machines to configure subject worktree cleanup.",
-  "ab5c8420b30542fb": "Automatic worktree cleanup",
-  "ecda35e8992c333c": "Keep this subject's worktrees until you delete them manually.",
-  "f1207216f468fafa": "Use these rules for this subject.",
-  "72c279824d15a999": "Use each machine's worktree cleanup settings.",
   "90a258fff61fd77e": "Off",
   "b5702d0b64866b08": "Custom",
-  "431c7cd6d50102b7": "Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.",
-  "b70574afdcac8b7e": "Delete merged worktrees",
-  "0e343ae57335818e": "Remove worktrees whose pull request is merged and whose commits are included in the default branch.",
-  "fe935d4285ae7c13": "Delete inactive worktrees",
-  "2ea5413a226ebda1": "Remove worktrees after their threads have been inactive for this many days. Branches and thread history are kept.",
-  "d809adf558688c40": "Delete settled worktrees",
-  "8f84c4a643dd0c98": "Offline machines will not get this setting",
-  "e698aad0e2214f80": "Remove worktrees this many days after their thread settles. Set 0 days to remove them at the next cleanup. Branches and thread history are kept.",
-  "fc8fda1373d72890": "Delete unchanged worktrees",
-  "b3aa872c6a63ab3a": "Remove worktrees with no commits beyond the default branch.",
-  "8f780b72a41b690f": "Includes ignored files, except node_modules.",
-  "e14c9bc6f8397282": "Deletes untracked and ignored files, including .env.",
-  "512b81ec53587030": "Keeps edits and untracked files. Deletes ignored files, including .env.",
   "4257cdcb9c317795": "Delete old browser artifacts",
   "b0d0aebadc521ed1": "Delete saved browser captures after this many days. Older capture links will no longer open.",
   "fe4208562792c313": "Delete old rotated logs",
@@ -7578,11 +7142,7 @@
     },
     ": Nothing needed cleanup."
   ],
-  "9e2be427e443b069": "Inherit",
   "d292627e33bc2cc2": "Custom",
-  "a899361f5deb3476": "Any local files",
-  "8c92f29a2b29adb5": "Uncommitted changes",
-  "deb572d6e83f3818": "Edited tracked files",
   "83729e5228731819": "Traces endpoint",
   "8739ffcda2007458": "Metrics endpoint",
   "5c90c5ba936fb908": "Logs endpoint",
@@ -8137,11 +7697,6 @@
   ],
   "625f25278bc683ba": "Chosen environment (unavailable)",
   "e69e34d4f44d4136": "Built-in",
-  "ae0b91ed52736998": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
-  "81f82840d9589bc9": "Reset new worktrees start from remote to default",
-  "f68e05c50f67ab91": "Start new worktrees from remote by default",
-  "9fe97e290e08f82f": "Creation",
-  "10e3b1efa85ed4b3": "Branches",
   "0d1a41cbf4fab7af": "Failed to update WSL backend.",
   "c0945ab375a2a3cd": "Could not change WSL backend",
   "acbd63f7100b3045": "Couldn't load the WSL backend state.",

@@ -4,10 +4,6 @@ import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/uti
 import { researchWorkbench } from "~/researchWorkbench";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import {
-  sourceControlClients,
-  type SourceControlDefinition,
-} from "@t3tools/client-runtime/source-control-clients";
 import * as Schema from "effect/Schema";
 import { decodeMsg, msg, useMessages } from "gt-react";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
@@ -23,13 +19,10 @@ export type SettingsPath =
   | "/settings/voice"
   | "/settings/appearance"
   | "/settings/chat"
-  | "/settings/diffs"
   | "/settings/providers"
   | "/settings/threads"
   | "/settings/browser"
   | "/settings/scheduled-tasks"
-  | "/settings/source-control"
-  | "/settings/worktrees"
   | "/settings/connections"
   | "/settings/access"
   | "/settings/maintenance"
@@ -63,11 +56,8 @@ export interface SettingsSearchItem {
   readonly primaryEnvironmentOnly?: boolean;
   readonly wslAvailableOnly?: boolean;
   readonly managedTunnelOnly?: boolean;
-  readonly fastWorktreeCheckoutOnly?: boolean;
   /** A row about T3's own services; SciOn leaves these out. */
   readonly upstreamOnly?: boolean;
-  /** A row about code repositories, shown only along with source control. */
-  readonly sourceControlOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
@@ -82,7 +72,6 @@ export interface SettingsSearchAvailability {
   readonly isWslSettingsRowVisible: boolean;
   readonly hasThreadAutoSettlement: boolean;
   readonly managedTunnelActive?: boolean;
-  readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
@@ -95,13 +84,10 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/research": msg("Research"),
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
-  "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
-  "/settings/source-control": msg("Source control"),
-  "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
   "/settings/access": msg("Sharing & access"),
   "/settings/maintenance": msg("Maintenance"),
@@ -113,9 +99,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
 export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string>> = {
   ...SETTINGS_SECTION_LABELS,
-  "/settings/source-control": msg("Source control", {
-    $context: "settings navigation item",
-  }),
   "/settings/access": msg("Sharing & access", { $context: "settings navigation item" }),
 };
 
@@ -135,7 +118,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/research",
       "/settings/appearance",
       "/settings/chat",
-      "/settings/diffs",
       "/settings/voice",
     ],
   },
@@ -150,7 +132,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
   {
     heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
+    paths: ["/settings/projects"],
   },
   {
     heading: msg("Connections"),
@@ -163,13 +145,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
 ];
 
-/** Pages for writing code, hidden along with source control. */
-const CODE_SETTINGS_PAGES: ReadonlySet<SettingsPath> = new Set([
-  "/settings/diffs",
-  "/settings/projects",
-  "/settings/source-control",
-  "/settings/worktrees",
-]);
 /** Pages for reaching this computer from another one, hidden along with remote connections. */
 const REMOTE_SETTINGS_PAGES: ReadonlySet<SettingsPath> = new Set([
   "/settings/connections",
@@ -179,7 +154,7 @@ const REMOTE_SETTINGS_PAGES: ReadonlySet<SettingsPath> = new Set([
 /** Whether the sidebar and search offer a page. */
 export function isSettingsPageListed(path: SettingsPath): boolean {
   return (
-    (researchWorkbench.sourceControl || !CODE_SETTINGS_PAGES.has(path)) &&
+    (researchWorkbench.sourceControl || path !== "/settings/projects") &&
     (researchWorkbench.remoteConnections || !REMOTE_SETTINGS_PAGES.has(path)) &&
     !isSettingLeftOut(path)
   );
@@ -206,85 +181,13 @@ export function settingsNavGroups() {
   return SETTINGS_NAV_GROUPS;
 }
 
-export function sourceControlHostSettingsSearchId(kind: string) {
-  return `source-control-host-${kind}` as const;
-}
-
-/** Each host's own settings: its accounts and token, or the fields of its settings form. */
-export function sourceControlHostSearchItems(
-  definitions: ReadonlyArray<SourceControlDefinition>,
-): ReadonlyArray<
-  SettingsSearchItem & { readonly id: ReturnType<typeof sourceControlHostSettingsSearchId> }
-> {
-  return definitions.flatMap((definition) => {
-    if (!definition.settings) return [];
-    const names = [definition.label, ...(definition.searchKeywords ?? [])].join(" ");
-    const { credentials } = definition;
-    return [
-      {
-        id: sourceControlHostSettingsSearchId(definition.kind),
-        title: credentials
-          ? msg("{label} accounts and token", { label: definition.label })
-          : msg("{label} credentials", { label: definition.label }),
-        to: "/settings/source-control" as const,
-        searchTerms: [
-          credentials
-            ? `${names} ${credentials.cliName} account login user host switch multiple accounts disable sign in token personal access token pat api key credential`
-            : `${names} ${Object.keys(definition.settings.fields).join(" ")} token credentials sign in`,
-        ],
-        environmentOnly: true,
-        scope: "environment-defaults" as const,
-      },
-    ];
-  });
-}
-
-/** For settings that apply to every host. */
-const SOURCE_CONTROL_HOST_LABELS = sourceControlClients.definitions
-  .map((definition) => definition.label)
-  .join(" ");
-const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
-  .flatMap((definition) => [definition.label, ...(definition.searchKeywords ?? [])])
-  .join(" ");
-
 export const SETTINGS_SEARCH_ITEMS = [
-  {
-    id: "storage-worktree-keep-when",
-    targetId: "storage-worktrees",
-    title: msg("Keep worktrees with local changes"),
-    to: "/settings/worktrees",
-    scope: "project-defaults",
-    searchTerms: [
-      msg(
-        "any local files uncommitted changes edited tracked files ignored env build output cleanup",
-      ),
-    ],
-  },
   {
     id: "storage-delete-now",
     title: msg("Delete now"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [msg("storage cleanup run now results report removed kept failed")],
-  },
-  {
-    id: "storage-worktrees",
-    title: msg("Worktree cleanup"),
-    to: "/settings/worktrees",
-    scope: "project-defaults",
-    searchTerms: [
-      msg("Delete worktrees with deleted threads"),
-      msg(
-        "disk storage automatic delete deleted archived threads old inactive merged settled unchanged worktrees retention days subject inherit off custom",
-      ),
-    ],
-  },
-  {
-    id: "storage-worktrees-location",
-    title: msg("Worktree location"),
-    to: "/settings/worktrees",
-    scope: "environment-defaults",
-    searchTerms: [msg("worktree location folder directory path drive external disk")],
   },
   {
     id: "storage-artifacts",
@@ -365,14 +268,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Glass opacity"),
     to: "/settings/appearance",
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
-  },
-  {
-    id: "diff-color-scheme",
-    title: msg("Diff colors"),
-    to: "/settings/diffs",
-    searchTerms: [
-      msg("red green blue orange additions deletions changes counts palette colorblind"),
-    ],
   },
   {
     id: "chat-width",
@@ -748,12 +643,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("output token paragraph buffered wait turn legacy")],
   },
   {
-    id: "hide-whitespace-changes",
-    title: msg("Hide whitespace changes"),
-    to: "/settings/diffs",
-    searchTerms: [msg("diff ignore spaces edits default")],
-  },
-  {
     id: "skills-in-slash-menu",
     title: msg("Show skills in slash menu"),
     to: "/settings/chat",
@@ -824,33 +713,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "worktree-submodules",
-    title: msg("Submodules"),
-    to: "/settings/worktrees",
-    scope: "project-defaults",
-    searchTerms: [msg("git submodule init recursive top-level none worktree t3.json")],
-  },
-  {
-    id: "start-from-origin",
-    title: msg("Start from remote"),
-    to: "/settings/worktrees",
-    scope: "project-defaults",
-    searchTerms: [msg("new worktrees start remote origin latest fetched branch local")],
-  },
-  {
     id: "add-project-starts-in",
     title: msg("Add subject starts in"),
     to: "/settings/threads",
     scope: "environment-defaults",
     searchTerms: [msg("base directory folder browser path home")],
-  },
-  {
-    id: "ghq-clone-layout",
-    title: msg("Clone into host folders"),
-    to: "/settings/threads",
-    scope: "environment-defaults",
-    sourceControlOnly: true,
-    searchTerms: [msg("ghq clone destination host owner repository root layout")],
   },
   {
     id: "unpin-confirmation",
@@ -1074,31 +941,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("agent opens browser pop into view hide")],
   },
   {
-    id: "automatic-pull",
-    title: msg("Automatically pull"),
-    to: "/settings/source-control",
-    scope: "project-defaults",
-    searchTerms: [msg("auto pull default branch current checkout fast forward upstream")],
-  },
-  {
-    id: "remove-agent-credits-on-merge",
-    title: msg("Remove agent credits when merging"),
-    to: "/settings/source-control",
-    scope: "project-defaults",
-    searchTerms: [
-      `pull request ${SOURCE_CONTROL_HOST_LABELS} squash co-authored-by attribution claude codex generated`,
-    ],
-  },
-  {
-    id: "source-control",
-    title: msg("Source control"),
-    to: "/settings/source-control",
-    scope: "environment-defaults",
-    searchTerms: [
-      `version control git ${SOURCE_CONTROL_HOST_TERMS} hosting integrations credentials scan server environment`,
-    ],
-  },
-  {
     id: "git-fetch-interval",
     title: msg("Git fetch interval"),
     to: "/settings/maintenance",
@@ -1108,36 +950,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
     environmentOnly: true,
     scope: "environment-defaults",
-  },
-  {
-    id: "worktree-branch-naming",
-    title: msg("Worktree branch naming"),
-    to: "/settings/worktrees",
-    searchTerms: [msg("static semantic prefix custom prompt instructions feat fix refactor chore")],
-    environmentOnly: true,
-    scope: "project-defaults",
-  },
-  ...sourceControlHostSearchItems(sourceControlClients.definitions),
-  {
-    id: "source-control-writing-style",
-    title: msg("Commit and pull request writing"),
-    to: "/settings/source-control",
-    searchTerms: [
-      msg(
-        "repository conventions conventional commits custom instructions commit messages change pr pull request merge request titles descriptions body style prompt write my own",
-      ),
-    ],
-    environmentOnly: true,
-  },
-  {
-    id: "source-control-writer-model",
-    title: msg("Source control writer model"),
-    to: "/settings/source-control",
-    searchTerms: [
-      msg("override generated commit change request pr titles descriptions branch bookmark"),
-    ],
-    environmentOnly: true,
-    scope: "project-defaults",
   },
   {
     id: "project-repositories",
@@ -1293,12 +1105,9 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/voice": null,
   "/settings/appearance": null,
   "/settings/chat": null,
-  "/settings/diffs": null,
   "/settings/providers": null,
   "/settings/threads": null,
   "/settings/browser": null,
-  "/settings/source-control": "environment-defaults",
-  "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
   "/settings/access": "connections",
   "/settings/scheduled-tasks": null,
@@ -1436,8 +1245,6 @@ export function filterAvailableSettingsSearchItems(
       (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
       (!item.managedTunnelOnly || availability.managedTunnelActive === true) &&
-      (!item.fastWorktreeCheckoutOnly ||
-        availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true),
   );
 }
@@ -1451,7 +1258,6 @@ export function settingsForThisPlatform(
     (item) =>
       (isElectron || item.desktopOnly !== true) &&
       (researchWorkbench.upstreamServices || item.upstreamOnly !== true) &&
-      (researchWorkbench.sourceControl || item.sourceControlOnly !== true) &&
       isSettingsPageListed(item.to) &&
       !isSettingLeftOut(item.id) &&
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&

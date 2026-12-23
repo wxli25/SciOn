@@ -1,4 +1,3 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   foldSearchQuery,
   PALETTE_SECONDARY_LIMIT,
@@ -14,24 +13,14 @@ import { threadSearchSubject } from "@t3tools/client-runtime/state/thread-search
 import type { CommandPaletteLinkedThreads } from "../commandPaletteBus";
 import type { DraftId } from "../composerDraftStore";
 import {
-  addProjectRemoteSourceLabel,
-  addProjectRemoteSourcePathHint,
-  buildAddProjectRemoteSourceReadiness,
-  type AddProjectRemoteSource,
-  type AddProjectRemoteSourceReadiness,
-} from "@t3tools/client-runtime/operations/projects";
-import {
   type ScopedThreadRef,
   type EnvironmentId,
   type ProjectId,
   type EnvironmentMachineKind,
   type FilesystemBrowseEntry,
   type KeybindingCommand,
-  type SourceControlDiscoveryResult,
-  type SourceControlRepositoryInfo,
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
-import { filterFilesystemBrowseEntries } from "@t3tools/client-runtime/state/filesystem";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import { type ReactNode } from "react";
 import { msg } from "gt-react";
@@ -233,8 +222,6 @@ export interface CommandPaletteActionItem extends CommandPaletteItem {
   readonly run: () => Promise<void>;
   /** A pin toggle on the row, also reached with the pin shortcut while the row is highlighted. */
   readonly pin?: CommandPaletteItemPin;
-  /** Set on toggle rows; exposed to assistive technology as `aria-checked`. */
-  readonly checked?: boolean;
 }
 
 export interface CommandPaletteItemPin {
@@ -785,30 +772,6 @@ export function buildBrowseGroups(
   return [{ value: "directories", label: resolve(msg("Directories")), items }];
 }
 
-export function filterPinnedBrowseEntries(input: {
-  browseEntries: ReadonlyArray<FilesystemBrowseEntry>;
-  filterQuery: string;
-  pinnedDirectoryName: string;
-  caseSensitive: boolean;
-}): ReturnType<typeof filterFilesystemBrowseEntries> {
-  const namesMatch = (left: string, right: string) =>
-    input.caseSensitive ? left === right : left.toLowerCase() === right.toLowerCase();
-  const visibleFilterQuery = namesMatch(input.filterQuery, input.pinnedDirectoryName)
-    ? ""
-    : input.filterQuery;
-  const { visibleEntries } = filterFilesystemBrowseEntries(input.browseEntries, visibleFilterQuery);
-  const normalizedFilterQuery = input.filterQuery.normalize("NFC");
-  const normalizedMatches = input.browseEntries.filter((entry) =>
-    namesMatch(entry.name.normalize("NFC"), normalizedFilterQuery),
-  );
-  const exactEntry =
-    input.filterQuery.length > 0
-      ? (input.browseEntries.find((entry) => namesMatch(entry.name, input.filterQuery)) ??
-        (normalizedMatches.length === 1 ? normalizedMatches[0] : null))
-      : null;
-  return { visibleEntries, exactEntry };
-}
-
 export function getCommandPaletteMode(input: {
   currentView: CommandPaletteView | null;
   isBrowsing: boolean;
@@ -876,52 +839,6 @@ export interface AddProjectEnvironmentOption {
   readonly isPrimary: boolean;
   readonly isConnected: boolean;
   readonly status: string;
-}
-
-export type AddProjectCloneFlow =
-  | {
-      readonly step: "repository";
-      readonly environmentId: EnvironmentId;
-      readonly source: AddProjectRemoteSource;
-    }
-  | {
-      readonly step: "confirm";
-      readonly environmentId: EnvironmentId;
-      readonly source: AddProjectRemoteSource;
-      readonly repositoryInput: string;
-      readonly repository: SourceControlRepositoryInfo | null;
-      readonly remoteUrl: string;
-    };
-
-export function remoteProjectInputPlaceholder(
-  flow: AddProjectCloneFlow | null,
-  resolve: MessageResolver = m,
-): string | null {
-  if (!flow) return null;
-  if (flow.step === "confirm") return null;
-  if (flow.source === "url") {
-    return resolve(msg("Enter Git clone URL"));
-  }
-  return resolve(
-    msg("Enter {source} repository ({hint})", {
-      source: addProjectRemoteSourceLabel(flow.source, resolve),
-      hint: addProjectRemoteSourcePathHint(flow.source, resolve),
-    }),
-  );
-}
-
-export function buildPaletteRemoteSourceReadiness(
-  discovery: SourceControlDiscoveryResult | null,
-  resolve: MessageResolver = m,
-): AddProjectRemoteSourceReadiness {
-  return buildAddProjectRemoteSourceReadiness(discovery, resolve);
-}
-
-export function errorMessage(error: unknown, resolve: MessageResolver = m): string {
-  return (
-    (error instanceof Error ? errorDisplayMessage(error, resolve) : null) ??
-    resolve(msg("An error occurred."))
-  );
 }
 
 const OVERLAY_MODE_BY_COMMAND = {
