@@ -304,11 +304,12 @@ it("keeps the view the user went back to when a folder add finishes late", async
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
   const finish = await startLateProjectAdd("Open local folder", "/workspace/existing");
   await page.getByRole("combobox").fill("");
-  await expect.element(page.getByText("New subject", { exact: true })).toBeVisible();
+  // Only the sources view has this heading; the root view lists "New subject" too.
+  await expect.element(page.getByText("Sources", { exact: true })).toBeVisible();
 
   await finish();
   expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
-  expect(page.getByText("New subject", { exact: true }).element()).toBeVisible();
+  expect(page.getByText("Sources", { exact: true }).element()).toBeVisible();
 });
 
 it.each(["/", "/?panel=files"])(

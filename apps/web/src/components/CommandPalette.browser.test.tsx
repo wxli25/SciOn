@@ -16,6 +16,8 @@ const entities = vi.hoisted(() => ({
   projects: [] as ReadonlyArray<Project>,
   threads: [] as ReadonlyArray<Thread>,
   activeThread: undefined as Thread | undefined,
+  /** The open thread's record, which the palette's thread actions read. */
+  threadShell: null as Thread | null,
   delegatedUnderParent: new Set<string>() as ReadonlySet<string>,
   handleNewThread: vi.fn(async () => undefined),
 }));
@@ -49,7 +51,18 @@ vi.mock("../state/entities", async (original) => ({
   useProjects: () => entities.projects,
   useVisibleThreadShells: () => entities.threads,
   useDelegatedUnderParent: () => entities.delegatedUnderParent,
+  readThreadShell: () => entities.threadShell,
+  readEnvironmentSupportsAutoSettleOptOut: () => true,
 }));
+vi.mock("../state/session", async (original) => {
+  const actual = await original<typeof import("../state/session")>();
+  return {
+    ...actual,
+    // A thread's actions are disabled until its environment grants them.
+    readEnvironmentScope: (...args: Parameters<typeof actual.readEnvironmentScope>) =>
+      entities.threadShell !== null || actual.readEnvironmentScope(...args),
+  };
+});
 
 function setup(state: Partial<typeof entities> = {}) {
   // Earlier browser test files share this origin's localStorage; a remembered project
@@ -59,6 +72,7 @@ function setup(state: Partial<typeof entities> = {}) {
   entities.projects = state.projects ?? [];
   entities.threads = state.threads ?? [];
   entities.activeThread = state.activeThread;
+  entities.threadShell = state.threadShell ?? null;
   entities.delegatedUnderParent = state.delegatedUnderParent ?? new Set();
   entities.handleNewThread.mockClear();
 }
@@ -308,6 +322,32 @@ describe("CommandPalette open intents", () => {
       }),
     );
   });
+
+  it.each([
+    { autoSettleDisabledAt: null, followSettings: "true", never: "false" },
+    { autoSettleDisabledAt: "2026-03-02T00:00:00.000Z", followSettings: "false", never: "true" },
+  ])(
+    "marks the thread's current auto-settle behavior as checked (disabled at $autoSettleDisabledAt)",
+    async ({ autoSettleDisabledAt, followSettings, never }) => {
+      const thread = makeThreadFixture({ autoSettleDisabledAt });
+      setup({ activeThread: thread, threadShell: thread });
+      await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+      openCommandPalette({});
+      await page.getByPlaceholder("Search commands, subjects, and threads...").fill(">Auto-settle");
+      const behavior = page.getByRole("option", { name: "Auto-settle behavior", exact: true });
+      await expect.element(behavior).toBeVisible();
+      expect(behavior.element()).not.toHaveAttribute("aria-checked");
+      await behavior.click();
+
+      await expect
+        .element(page.getByRole("option", { name: "Follow settings", exact: true }))
+        .toHaveAttribute("aria-checked", followSettings);
+      await expect
+        .element(page.getByRole("option", { name: "Never", exact: true }))
+        .toHaveAttribute("aria-checked", never);
+    },
+  );
 
   it("leaves a submenu only on a fresh, unmodified Backspace", async () => {
     setup({ projects: [makeProject("Acme"), makeProject("Beta")] });
